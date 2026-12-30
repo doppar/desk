@@ -118,6 +118,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Notifications
+    |--------------------------------------------------------------------------
+    |
+    | The bell shows what your application sends to the "database" channel of
+    | Doppar Notifier. This needs the "notifications" table. An open page looks
+    | for new messages every "poll" seconds, and 0 turns that off.
+    |
+    */
+
+    'notifications' => [
+        'bell' => true,
+        'poll' => 60,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Upload Limit
     |--------------------------------------------------------------------------
     |

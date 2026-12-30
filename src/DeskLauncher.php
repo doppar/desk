@@ -8,6 +8,7 @@ use Doppar\Desk\Http\AccountController;
 use Doppar\Desk\Http\AssetController;
 use Doppar\Desk\Http\GridController;
 use Doppar\Desk\Http\GuestController;
+use Doppar\Desk\Http\InboxController;
 use Doppar\Desk\Http\MediaController;
 use Doppar\Desk\Http\PageController;
 use Doppar\Desk\Http\RecordController;
@@ -100,6 +101,12 @@ class DeskLauncher extends ServiceLauncher
             ['post', '/account/password', [AccountController::class, 'password']],
             ['post', '/account/devices', [AccountController::class, 'devices']],
             ['post', '/account/two-factor/{step}', [AccountController::class, 'twoFactor']],
+            ['get', '/inbox', [InboxController::class, 'index']],
+            ['get', '/inbox/state', [InboxController::class, 'state']],
+            ['post', '/inbox/read', [InboxController::class, 'markAll']],
+            ['post', '/inbox/clear', [InboxController::class, 'clear']],
+            ['post', '/inbox/{id}', [InboxController::class, 'mark']],
+            ['post', '/inbox/{id}/delete', [InboxController::class, 'destroy']],
             ['get', '', [PageController::class, 'home']],
             ['get', '/{resource}', [PageController::class, 'show']],
             ['get', '/{resource}/options', [GridController::class, 'options']],

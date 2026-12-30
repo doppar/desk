@@ -56,6 +56,13 @@
             <header class="dk-topbar">
                 <button type="button" class="dk-round dk-menu" data-sidebar-open aria-label="Open the menu">[[! \Doppar\Desk\Support\Icon::svg('menu') !]]</button>
                 <a href="/" target="_blank" rel="noopener" class="dk-topbar__link">[[! \Doppar\Desk\Support\Icon::svg('external') !]]<span>View site</span></a>
+                #if ($bell !== null)
+                    <script type="application/json" id="desk-bell">[[! json_encode($bell, JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR) !]]</script>
+                    <details class="dk-drop" data-drop data-bell>
+                        <summary class="dk-round dk-bell" aria-label="Notifications" title="Notifications">[[! \Doppar\Desk\Support\Icon::svg('bell') !]]<b class="dk-bell__count" hidden></b></summary>
+                        <div class="dk-drop__list dk-inbox"></div>
+                    </details>
+                #endif
                 <details class="dk-drop" data-drop>
                     <summary class="dk-round" aria-label="Your account" title="Your account">[[! \Doppar\Desk\Support\Icon::svg('user') !]]</summary>
                     <div class="dk-drop__list dk-profile">
