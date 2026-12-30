@@ -1,0 +1,162 @@
+<?php
+
+namespace Doppar\Desk\Form\Fields;
+
+use Doppar\Desk\Support\Text;
+use Phaseolies\Database\Entity\Model;
+
+class TextField extends Field
+{
+    protected string $kind = 'text';
+
+    protected ?int $max = null;
+
+    protected string $prefix = '';
+
+    protected string $suffix = '';
+
+    protected ?string $source = null;
+
+    /**
+     * Ask for an email address
+     *
+     * @return static
+     */
+    public function email(): static
+    {
+        $this->kind = 'email';
+
+        return $this;
+    }
+
+    /**
+     * Ask for a web address
+     *
+     * @return static
+     */
+    public function url(): static
+    {
+        $this->kind = 'url';
+
+        return $this;
+    }
+
+    /**
+     * Ask for a phone number
+     *
+     * @return static
+     */
+    public function tel(): static
+    {
+        $this->kind = 'tel';
+
+        return $this;
+    }
+
+    /**
+     * Set how many characters the value may have
+     *
+     * @param int $max
+     * @return static
+     */
+    public function max(int $max): static
+    {
+        $this->max = $max;
+
+        return $this;
+    }
+
+    /**
+     * Set the text in front of the value
+     *
+     * @param string $prefix
+     * @return static
+     */
+    public function prefix(string $prefix): static
+    {
+        $this->prefix = $prefix;
+
+        return $this;
+    }
+
+    /**
+     * Set the text behind the value
+     *
+     * @param string $suffix
+     * @return static
+     */
+    public function suffix(string $suffix): static
+    {
+        $this->suffix = $suffix;
+
+        return $this;
+    }
+
+    /**
+     * Write the value for an address from another field, until somebody changes it
+     *
+     * @param string $field
+     * @return static
+     */
+    public function slugFrom(string $field): static
+    {
+        $this->source = $field;
+
+        return $this;
+    }
+
+    /**
+     * Get what is wrong with a value besides the validation rules
+     *
+     * @param string|list<string> $value
+     * @param Model $record
+     * @return string|null
+     */
+    public function problem(string|array $value, Model $record): ?string
+    {
+        $text = $this->line($value);
+
+        return match (true) {
+            $text === '' => null,
+            $this->max !== null && mb_strlen($text) > $this->max => "Use at most {$this->max} characters.",
+            $this->kind === 'email' && filter_var($text, FILTER_VALIDATE_EMAIL) === false => 'Write an email address such as name@example.com.',
+            $this->kind === 'url' && (filter_var($text, FILTER_VALIDATE_URL) === false || preg_match('#^https?://#i', $text) !== 1) => 'Write an address that starts with https://.',
+            default => null,
+        };
+    }
+
+    /**
+     * Get the HTML of the part that people fill in
+     *
+     * @param string|list<string> $value
+     * @param string $attributes
+     * @return string
+     */
+    protected function control(string|array $value, string $attributes): string
+    {
+        return $this->box($this->attributes([
+            'type' => $this->kind,
+            'value' => $this->line($value),
+            'placeholder' => $this->placeholder,
+            'maxlength' => $this->max,
+            'data-slug' => $this->source,
+            'autocomplete' => 'off',
+            'spellcheck' => $this->kind === 'text' && $this->source === null ? null : 'false',
+        ]) . $attributes);
+    }
+
+    /**
+     * Get the HTML of an input with what is in front of it and behind it
+     *
+     * @param string $attributes
+     * @return string
+     */
+    protected function box(string $attributes): string
+    {
+        return '<div class="dk-input">'
+            . ($this->prefix === '' ? '' : '<span>' . Text::escape($this->prefix) . '</span>')
+            . "<input data-control{$attributes}>"
+            . ($this->suffix === '' ? '' : '<span>' . Text::escape($this->suffix) . '</span>')
+            . '</div>';
+    }
+}

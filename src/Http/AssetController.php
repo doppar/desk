@@ -9,6 +9,7 @@ class AssetController
     private const FILES = [
         'desk.css' => 'text/css; charset=UTF-8',
         'desk.js' => 'text/javascript; charset=UTF-8',
+        'form.js' => 'text/javascript; charset=UTF-8',
         'inter.woff2' => 'font/woff2',
     ];
 
@@ -38,7 +39,7 @@ class AssetController
      */
     public static function version(): string
     {
-        return substr(md5(md5_file(self::path('desk.css')) . md5_file(self::path('desk.js'))), 0, 12);
+        return substr(md5(md5_file(self::path('desk.css')) . md5_file(self::path('desk.js')) . md5_file(self::path('form.js'))), 0, 12);
     }
 
     /**

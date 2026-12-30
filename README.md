@@ -13,11 +13,13 @@
 
 ## About Doppar Desk
 
-Doppar Desk is an admin panel for your entities. You describe the columns of a list in one class, and Desk gives you a fast data grid with search, filters, bulk actions, inline editing and a side panel.
+Doppar Desk is an admin panel for your entities. You describe the columns of a list and the fields of a form in one class, and Desk gives you a fast data grid with search, filters, bulk actions and inline editing, and a page to create, change and delete each row.
 
 The filter is the heart of it. Type `status:active author:ada created:last-30-days`, or click the same filter together. Every filter shows how many rows each option has, can be saved as a tab and lives in the address, so a link opens the same list for a colleague.
 
-The panel is private by default: [Guard](https://github.com/doppar/guard) abilities decide who may open it, and who may see, change or delete a row. It works on phones, in light and dark mode and from the keyboard, and there is nothing to build.
+Forms save only what a person changed. When two people edit the same row, nobody's work is lost: Desk asks before it replaces what somebody else wrote. Fields can be searched, depend on each other and check their values, and nothing typed is lost when saving fails.
+
+The panel is private by default: [Guard](https://github.com/doppar/guard) abilities decide who may open it, and who may see, create, change or delete a row. It works on phones, in light and dark mode and from the keyboard, and there is nothing to build.
 
 ## Documentation
 

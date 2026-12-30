@@ -7,6 +7,7 @@ use Doppar\Desk\Console\MakeResourceCommand;
 use Doppar\Desk\Http\AssetController;
 use Doppar\Desk\Http\GridController;
 use Doppar\Desk\Http\PageController;
+use Doppar\Desk\Http\RecordController;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Views\ViewStore;
 use Phaseolies\Launchers\ServiceLauncher;
@@ -68,17 +69,23 @@ class DeskLauncher extends ServiceLauncher
         $this->app['route']->get($path . '/assets/{file}', [AssetController::class, 'show']);
 
         $routes = [
-            '' => [PageController::class, 'home'],
-            '/{resource}' => [PageController::class, 'show'],
-            '/{resource}/options' => [GridController::class, 'options'],
-            '/{resource}/counts' => [GridController::class, 'counts'],
-            '/{resource}/count' => [GridController::class, 'count'],
-            '/{resource}/tree' => [GridController::class, 'tree'],
-            '/{resource}/question' => [GridController::class, 'question'],
+            ['get', '', [PageController::class, 'home']],
+            ['get', '/{resource}', [PageController::class, 'show']],
+            ['get', '/{resource}/options', [GridController::class, 'options']],
+            ['get', '/{resource}/counts', [GridController::class, 'counts']],
+            ['get', '/{resource}/count', [GridController::class, 'count']],
+            ['get', '/{resource}/tree', [GridController::class, 'tree']],
+            ['get', '/{resource}/question', [GridController::class, 'question']],
+            ['get', '/{resource}/choices', [RecordController::class, 'choices']],
+            ['get', '/{resource}/create', [RecordController::class, 'create']],
+            ['post', '/{resource}/create', [RecordController::class, 'store']],
+            ['get', '/{resource}/record/{key}', [RecordController::class, 'show']],
+            ['post', '/{resource}/record/{key}', [RecordController::class, 'update']],
+            ['post', '/{resource}/record/{key}/run', [RecordController::class, 'run']],
         ];
 
-        foreach ($routes as $uri => $action) {
-            $route = $this->app['route']->get($path . $uri, $action);
+        foreach ($routes as [$method, $uri, $action]) {
+            $route = $this->app['route']->{$method}($path . $uri, $action);
 
             if ($middleware !== []) {
                 $route->middleware($middleware);

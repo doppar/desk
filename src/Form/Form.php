@@ -1,0 +1,146 @@
+<?php
+
+namespace Doppar\Desk\Form;
+
+use Closure;
+use Doppar\Desk\Form\Fields\Field;
+use Phaseolies\Database\Entity\Model;
+
+class Form
+{
+    /**
+     * @var list<Section>
+     */
+    protected array $sections = [];
+
+    protected ?Closure $saving = null;
+
+    protected ?Closure $saved = null;
+
+    /**
+     * Set the fields of a form without sections
+     *
+     * @param list<Field> $fields
+     * @return static
+     */
+    public function fields(array $fields): static
+    {
+        return $this->sections([Section::make()->fields($fields)]);
+    }
+
+    /**
+     * Set the sections
+     *
+     * @param list<Section> $sections
+     * @return static
+     */
+    public function sections(array $sections): static
+    {
+        $this->sections = $sections;
+
+        return $this;
+    }
+
+    /**
+     * Change a row before it is saved, such as to set its owner
+     *
+     * @param Closure(Model, bool): mixed $saving
+     * @return static
+     */
+    public function saving(Closure $saving): static
+    {
+        $this->saving = $saving;
+
+        return $this;
+    }
+
+    /**
+     * Do something after a row is saved, before the change becomes final
+     *
+     * @param Closure(Model, bool): mixed $saved
+     * @return static
+     */
+    public function saved(Closure $saved): static
+    {
+        $this->saved = $saved;
+
+        return $this;
+    }
+
+    /**
+     * Get the sections
+     *
+     * @return list<Section>
+     */
+    public function getSections(): array
+    {
+        return $this->sections;
+    }
+
+    /**
+     * Get the fields by name
+     *
+     * @return array<string, Field>
+     */
+    public function getFields(): array
+    {
+        $fields = [];
+
+        foreach ($this->sections as $section) {
+            foreach ($section->getFields() as $field) {
+                $fields[$field->getName()] = $field;
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Get the fields of a new row, or of one that exists
+     *
+     * @param bool $isNew
+     * @return array<string, Field>
+     */
+    public function getFieldsFor(bool $isNew): array
+    {
+        return array_filter($this->getFields(), static fn(Field $field): bool => $field->isOffered($isNew));
+    }
+
+    /**
+     * Determine if there is nothing to fill in
+     *
+     * @return bool
+     */
+    public function isEmpty(): bool
+    {
+        return $this->getFields() === [];
+    }
+
+    /**
+     * Run the callback that comes before a row is saved
+     *
+     * @param Model $record
+     * @param bool $isNew
+     * @return void
+     */
+    public function beforeSave(Model $record, bool $isNew): void
+    {
+        if ($this->saving !== null) {
+            ($this->saving)($record, $isNew);
+        }
+    }
+
+    /**
+     * Run the callback that comes after a row is saved
+     *
+     * @param Model $record
+     * @param bool $isNew
+     * @return void
+     */
+    public function afterSave(Model $record, bool $isNew): void
+    {
+        if ($this->saved !== null) {
+            ($this->saved)($record, $isNew);
+        }
+    }
+}

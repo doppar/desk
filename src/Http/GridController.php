@@ -101,29 +101,4 @@ class GridController extends Controller
             'question' => $action instanceof Action ? $action->question(max(1, (int) $this->text($request, 'count'))) : null,
         ]);
     }
-
-    /**
-     * Get text from the address
-     *
-     * @param Request $request
-     * @param string $name
-     * @return string
-     */
-    private function text(Request $request, string $name): string
-    {
-        $value = $request->query->all()[$name] ?? '';
-
-        return is_scalar($value) ? (string) $value : '';
-    }
-
-    /**
-     * Send data that is never cached
-     *
-     * @param array<string, mixed> $data
-     * @return JsonResponse
-     */
-    private function json(array $data): JsonResponse
-    {
-        return new JsonResponse($data, 200, ['Cache-Control' => 'no-store, private']);
-    }
 }

@@ -74,6 +74,12 @@ abstract class TestCase extends BaseTestCase
              */
             public function __call(string $name, array $arguments): void {}
         });
+        $this->container->singleton('hash', static fn() => new class {
+            public function make(string $value): string
+            {
+                return "hashed:{$value}";
+            }
+        });
         $this->container->instance('translator', new Translator(new FileLoader(__DIR__ . '/Support/lang'), 'en'));
         $this->container->instance('request', new Request());
 
@@ -109,10 +115,15 @@ abstract class TestCase extends BaseTestCase
             $this->pdo->exec("DROP TABLE IF EXISTS {$table}");
         }
 
+        $key = match ($this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) {
+            'mysql' => 'INTEGER PRIMARY KEY AUTO_INCREMENT',
+            'pgsql' => 'SERIAL PRIMARY KEY',
+            default => 'INTEGER PRIMARY KEY',
+        };
         $statements = [
             'CREATE TABLE authors (id INTEGER PRIMARY KEY, name VARCHAR(255))',
             'CREATE TABLE labels (id INTEGER PRIMARY KEY, name VARCHAR(255))',
-            'CREATE TABLE articles (id INTEGER PRIMARY KEY, title VARCHAR(255), status INTEGER, views INTEGER, author_id INTEGER, created_at TIMESTAMP NULL)',
+            "CREATE TABLE articles (id {$key}, title VARCHAR(255), status INTEGER, views INTEGER, author_id INTEGER, created_at TIMESTAMP NULL)",
             'CREATE TABLE article_label (article_id INTEGER, label_id INTEGER)',
             'INSERT INTO authors VALUES (1, \'Ada\'), (2, \'Grace Hopper\')',
             'INSERT INTO labels VALUES (1, \'PHP\'), (2, \'News\'), (3, \'Unused\')',
@@ -122,6 +133,10 @@ abstract class TestCase extends BaseTestCase
 
         foreach ($statements as $statement) {
             $this->pdo->exec($statement);
+        }
+
+        if (str_starts_with($key, 'SERIAL')) {
+            $this->pdo->exec("SELECT setval('articles_id_seq', 4)");
         }
 
         $migration = require dirname(__DIR__) . '/database/migrations/2026_12_30_000000_create_desk_views_table.php';

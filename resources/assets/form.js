@@ -1,0 +1,396 @@
+(() => {
+  'use strict';
+
+  const { el, schema, memory, toast, ask, load, openPop, closePop, monthView, dayOf, dayText } = window.Desk;
+  const form = document.querySelector('[data-dk-form]');
+  const find = (name) => form.querySelector(`[data-dk-${name}]`);
+  const isNew = schema.record === '';
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const plain = (text) => text.trim().replace(/\r\n?/g, '\n');
+  let versions = schema.versions || {};
+  let isSaving = false;
+  let isLeaving = false;
+
+  /* Kinds of fields. Each one can read its value, show another one and take the focus. */
+
+  function textKind(entry) {
+    const box = entry.querySelector('[data-control]');
+    const read = entry.dataset.type === 'password' ? () => box.value : () => plain(box.value);
+    const limit = box.maxLength;
+    if (limit > 0) {
+      const count = el('span', { class: 'dk-entry__count', 'aria-hidden': 'true' });
+      const paint = () => { count.textContent = box.value.length >= limit * 0.8 ? `${box.value.length} / ${limit}` : ''; };
+      entry.querySelector('.dk-entry__label').append(count);
+      box.addEventListener('input', paint);
+      paint();
+    }
+    return { get: read, set: (value) => { box.value = value; }, focus: () => box.focus(), mark: box, problem: () => (box.validity.badInput ? 'Write a number.' : '') };
+  }
+
+  function toggleKind(entry) {
+    const box = entry.querySelector('[data-control]');
+    return { get: () => (box.checked ? '1' : '0'), set: (value) => { box.checked = value === '1'; }, focus: () => box.focus(), mark: box };
+  }
+
+  function radioKind(entry) {
+    const boxes = [...entry.querySelectorAll('input')];
+    return {
+      get: () => boxes.find((box) => box.checked)?.value ?? '',
+      set: (value) => boxes.forEach((box) => { box.checked = box.value === value; }),
+      focus: () => (boxes.find((box) => box.checked) || boxes[0]).focus(),
+      mark: entry.querySelector('[data-control]'),
+    };
+  }
+
+  function selectKind(entry, changed) {
+    const button = entry.querySelector('[data-control]');
+    const options = JSON.parse(button.dataset.options);
+    const isRequired = button.getAttribute('aria-required') === 'true';
+    let now = button.dataset.value;
+    const face = (option) => (option.color ? el('i', { class: `dk-badge dk-badge--${option.color}`, icon: option.icon }, option.label) : option.label);
+    const paint = () => {
+      const option = options.find((item) => item.value === now);
+      button.querySelector('span').replaceWith(option
+        ? el('span', {}, face(option))
+        : el('span', { class: now === '' ? 'is-blank' : '' }, now || button.dataset.placeholder || 'Pick one'));
+    };
+    const pick = (value) => { closePop(); now = value; paint(); button.focus(); changed(); };
+    button.addEventListener('click', () => {
+      if (button.classList.contains('is-open')) return void closePop();
+      const items = options.map((option) => el('button', {
+        type: 'button', class: 'dk-option', role: 'radio', 'data-text': option.label.toLowerCase(), 'aria-checked': String(option.value === now), onclick: () => pick(option.value),
+      }, el('span', {}, face(option)), el('i', { class: 'dk-option__tick', icon: 'check' })));
+      const finder = options.length > 8 ? searchBox('Search', (typed) => items.forEach((item) => { item.hidden = !item.dataset.text.includes(typed.toLowerCase()); })) : null;
+      const pop = openPop(button, [
+        finder,
+        el('div', { class: 'dk-pop__list' }, items),
+        isRequired || now === '' ? null : el('div', { class: 'dk-pop__foot' }, el('button', { type: 'button', class: 'dk-text-button', onclick: () => pick('') }, 'Clear')),
+      ], { label: entry.dataset.label, width: button.offsetWidth });
+      (finder?.querySelector('input') || pop.node.querySelector('[aria-checked="true"]') || pop.node.querySelector('button')).focus();
+    });
+    paint();
+    return { get: () => now, set: (value) => { now = value; paint(); }, focus: () => button.focus(), mark: button };
+  }
+
+  function searchBox(label, typed) {
+    return el('div', { class: 'dk-form__row' }, el('label', { class: 'dk-input' }, el('i', { icon: 'search' }).firstChild,
+      el('input', { type: 'text', autocomplete: 'off', placeholder: label, 'aria-label': label, oninput: (event) => typed(event.target.value.trim()) })));
+  }
+
+  function relationKind(entry, changed) {
+    const box = entry.querySelector('[data-control]');
+    const button = box.querySelector('button');
+    const isMany = 'many' in box.dataset;
+    const isRequired = button.getAttribute('aria-required') === 'true';
+    const chips = el('div', { class: 'dk-relation__chips' });
+    let chosen = JSON.parse(box.dataset.chosen);
+    const get = () => chosen.map((item) => item.value).sort();
+    const paint = () => {
+      const [first] = chosen;
+      const label = isMany ? `${chosen.length || 'None'} picked` : first?.label;
+      button.querySelector('span').replaceWith(chosen.length
+        ? el('span', {}, label, !isMany && first.note ? el('small', {}, first.note) : null)
+        : el('span', { class: 'is-blank' }, box.dataset.placeholder));
+      if (!isMany) return;
+      chips.hidden = chosen.length === 0;
+      chips.replaceChildren(...chosen.map((item) => el('span', { class: 'dk-chosen' }, item.label, button.disabled ? null : el('button', {
+        type: 'button', icon: 'close', 'aria-label': `Remove ${item.label}`,
+        onclick: () => { chosen = chosen.filter((other) => other !== item); paint(); button.focus(); changed(); },
+      }))));
+    };
+    const toggle = (item) => {
+      const has = chosen.some((other) => other.value === item.value);
+      if (isMany) chosen = has ? chosen.filter((other) => other.value !== item.value) : [...chosen, item];
+      else chosen = [item];
+      paint();
+      changed();
+      if (!isMany) { closePop(); button.focus(); }
+    };
+
+    button.addEventListener('click', () => {
+      if (button.classList.contains('is-open')) return void closePop();
+      const list = el('div', { class: 'dk-pop__list dk-form__list' }, el('p', { class: 'dk-pop__note' }, 'Loading…'));
+      let timer;
+      let turn = 0;
+      let choices = [];
+      let typed = '';
+      const show = () => {
+        const focused = document.activeElement?.dataset?.value;
+        const top = list.scrollTop;
+        const items = typed ? choices : [...chosen.filter((item) => !choices.some((choice) => choice.value === item.value)), ...choices];
+        list.replaceChildren(...items.map((item) => {
+          const isOn = chosen.some((other) => other.value === item.value);
+          return el('button', {
+            type: 'button', class: 'dk-option', role: isMany ? 'checkbox' : 'radio', 'data-value': item.value, 'aria-checked': String(isOn),
+            onclick: () => { toggle(item); if (isMany) show(); },
+          }, isMany ? el('i', { class: 'dk-option__box', icon: 'check' }) : null,
+          el('span', {}, item.label), item.note ? el('small', {}, item.note) : null, isMany ? null : el('i', { class: 'dk-option__tick', icon: 'check' }));
+        }), items.length ? '' : el('p', { class: 'dk-pop__note' }, typed ? `Nothing found for "${typed}"` : 'There is nothing to pick yet.'));
+        if (focused != null) list.querySelector(`[data-value="${CSS.escape(focused)}"]`)?.focus();
+        list.scrollTop = top;
+      };
+      const search = async () => {
+        const mine = ++turn;
+        try {
+          const data = await load('choices', { name: entry.dataset.field, key: schema.record, search: typed }, pop.abort.signal);
+          if (mine !== turn) return;
+          choices = data.choices;
+          show();
+        } catch (error) {
+          if (error.name !== 'AbortError' && mine === turn) list.replaceChildren(el('p', { class: 'dk-pop__note' }, 'The list could not be loaded.'));
+        }
+      };
+      const finder = searchBox(`Search ${entry.dataset.label.toLowerCase()}`, (text) => { typed = text; clearTimeout(timer); timer = setTimeout(search, 160); });
+      const clear = isRequired || isMany || !chosen.length ? null : el('div', { class: 'dk-pop__foot' }, el('button', {
+        type: 'button', class: 'dk-text-button', onclick: () => { chosen = []; paint(); closePop(); button.focus(); changed(); },
+      }, 'Clear'));
+      const pop = openPop(button, [finder, list, clear], { label: entry.dataset.label, width: Math.max(260, button.offsetWidth) });
+      finder.querySelector('input').focus();
+      search();
+    });
+    if (isMany) box.append(chips);
+    paint();
+    return { get, set: (value) => { chosen = value; paint(); }, focus: () => button.focus(), mark: button };
+  }
+
+  function dateKind(entry, changed) {
+    const box = entry.querySelector('[data-control]');
+    const button = entry.querySelector('[data-calendar]');
+    const hasTime = 'time' in box.dataset;
+    const day = () => (dayOf(box.value.slice(0, 10)) ? box.value.slice(0, 10) : '');
+    button.addEventListener('click', () => {
+      if (box.parentElement.classList.contains('is-open')) return void closePop();
+      const month = dayOf(day()) || new Date();
+      month.setDate(1);
+      const time = hasTime ? el('input', { type: 'time', value: box.value.slice(11, 16) || '00:00', 'aria-label': 'Time', oninput: () => { if (day() && time.value) { box.value = `${day()} ${time.value}`; changed(); } } }) : null;
+      const choose = (text) => {
+        box.value = hasTime ? `${text} ${time.value || '00:00'}` : text;
+        changed();
+        if (hasTime) calendar.paint();
+        else { closePop(); box.focus(); }
+      };
+      const calendar = monthView({ month, range: () => [day(), day()], choose });
+      const now = () => {
+        const date = new Date();
+        month.setFullYear(date.getFullYear(), date.getMonth(), 1);
+        if (time) time.value = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+        choose(dayText(date));
+      };
+      const pop = openPop(box.parentElement, [
+        el('div', { class: 'dk-date__calendar' }, calendar.head, calendar.days, time ? el('label', { class: 'dk-input dk-date__time' }, el('i', { icon: 'clock' }).firstChild, time) : null),
+        el('div', { class: 'dk-pop__foot' },
+          el('button', { type: 'button', class: 'dk-text-button', onclick: now }, hasTime ? 'Now' : 'Today'),
+          el('button', { type: 'button', class: 'dk-text-button dk-text-button--quiet', onclick: () => { box.value = ''; closePop(); box.focus(); changed(); } }, 'Clear')),
+      ], { label: entry.dataset.label, width: 290, back: button });
+      calendar.paint();
+      pop.node.querySelector('.dk-days [tabindex="0"]').focus();
+    });
+    return { get: () => plain(box.value).replace('T', ' '), set: (value) => { box.value = value; }, focus: () => box.focus(), mark: box };
+  }
+
+  const kinds = { toggle: toggleKind, radio: radioKind, select: selectKind, relation: relationKind, date: dateKind };
+  const fields = new Map([...form.querySelectorAll('[data-field]')].map((entry) => {
+    const name = entry.dataset.field;
+    const kind = (kinds[entry.dataset.type] || textKind)(entry, () => change(name));
+    return [name, { ...kind, entry, when: JSON.parse(entry.dataset.when || 'null'), error: entry.querySelector('.dk-entry__error') }];
+  }));
+  const read = () => Object.fromEntries([...fields].map(([name, field]) => [name, field.get()]));
+  let before = read();
+
+  /* What is shown and what has changed */
+
+  function isShown(field) {
+    if (!field.when) return true;
+    const other = fields.get(field.when.field);
+    return isShown(other) && [other.get()].flat().some((value) => field.when.values.includes(value));
+  }
+
+  const isDirty = () => [...fields].some(([name, field]) => !same(field.get(), before[name]) || field.problem?.());
+
+  function paint() {
+    fields.forEach((field) => { field.entry.hidden = !isShown(field); });
+    if (!find('state')) return;
+    const dirty = isDirty();
+    find('state').textContent = isSaving ? 'Saving…' : dirty && !isNew ? 'Unsaved changes' : '';
+    find('state').classList.toggle('is-dirty', dirty && !isNew && !isSaving);
+    form.querySelectorAll('[data-dk-submit]').forEach((button) => { button.disabled = isSaving || (!isNew && !dirty); });
+    if (find('discard')) {
+      find('discard').hidden = !dirty;
+      find('discard').disabled = isSaving;
+    }
+  }
+
+  function setError(field, message) {
+    field.error.textContent = message;
+    field.error.hidden = !message;
+    if (message) field.mark.setAttribute('aria-invalid', 'true');
+    else field.mark.removeAttribute('aria-invalid');
+  }
+
+  function change(name) {
+    setError(fields.get(name), '');
+    writeSlugs(name);
+    paint();
+  }
+
+  form.addEventListener('input', (event) => {
+    const name = event.target.closest('[data-field]')?.dataset.field;
+    if (name) change(name);
+  });
+
+  /* A slug follows its source until somebody writes one */
+
+  const slugs = [...form.querySelectorAll('[data-slug]')].map((box) => ({ box, name: box.closest('[data-field]').dataset.field, source: box.dataset.slug, isOwn: box.value !== '' }));
+  const slugOf = (text) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+
+  function writeSlugs(name) {
+    slugs.forEach((slug) => {
+      if (slug.name === name) slug.isOwn = slug.box.value !== '';
+      if (slug.source !== name || slug.isOwn) return;
+      const limit = slug.box.maxLength > 0 ? slug.box.maxLength : undefined;
+      slug.box.value = slugOf(fields.get(name).get()).slice(0, limit);
+      setError(fields.get(slug.name), '');
+    });
+  }
+
+  /* Sending */
+
+  async function post(path, body) {
+    const token = document.querySelector('meta[name="csrf-token"]');
+    const attempt = () => fetch(path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': token?.content || '' },
+      body: JSON.stringify(body),
+    });
+    let response = await attempt();
+    if (response.status === 419 && token) {
+      const page = new DOMParser().parseFromString(await (await fetch(location.href, { credentials: 'same-origin' })).text(), 'text/html');
+      const fresh = page.querySelector('meta[name="csrf-token"]')?.content;
+      if (fresh && page.querySelector('[data-dk-form]')) {
+        token.content = fresh;
+        response = await attempt();
+      }
+    }
+    const isJson = (response.headers.get('content-type') || '').includes('json');
+    if ([401, 419].includes(response.status) || response.redirected || (response.ok && !isJson)) {
+      return { status: 401, data: { message: 'You are logged out. Log in again in another tab, then come back and save.' } };
+    }
+    const data = isJson ? await response.json() : {};
+    const fallback = { 403: 'You do not have access to do this.', 404: 'This row does not exist any more.' }[response.status] || 'Something went wrong. Nothing was saved.';
+    return { status: response.status, data: response.ok || data.errors || [409, 422].includes(response.status) ? data : { message: fallback } };
+  }
+
+  function leave(url, message = '') {
+    isLeaving = true;
+    if (message) memory.set('desk-flash', message);
+    location.assign(url);
+  }
+
+  function showErrors(errors, message) {
+    fields.forEach((field, name) => setError(field, errors[name] || ''));
+    const [first] = [...fields.entries()].filter(([name]) => errors[name]);
+    toast(message, 'danger');
+    first?.[1].focus();
+    first?.[1].entry.scrollIntoView({ block: 'center' });
+  }
+
+  async function save(again = false, force = false) {
+    if (isSaving || (!isNew && !isDirty())) return;
+    closePop();
+    const shown = [...fields].filter(([, field]) => isShown(field));
+    const wrong = Object.fromEntries(shown.map(([name, field]) => [name, field.problem?.() || '']).filter(([, problem]) => problem));
+    if (Object.keys(wrong).length) return void showErrors(wrong, 'One field needs your attention.');
+
+    const sent = read();
+    isSaving = true;
+    paint();
+    let answer;
+    try {
+      answer = await post(schema.submit, { values: Object.fromEntries(shown.map(([name]) => [name, sent[name]])), versions, force });
+    } catch {
+      answer = { status: 0, data: { message: 'There is no connection. Nothing was saved.' } };
+    }
+    isSaving = false;
+    paint();
+    const { status, data } = answer;
+
+    if (status === 409) {
+      if (await ask({ title: 'Changed by somebody else', text: `${data.message} Do you want to replace it with what you wrote?`, button: 'Replace it' })) save(again, true);
+      return;
+    }
+    if (data.errors) return void showErrors(data.errors, data.message);
+    if (status < 200 || status > 299) return void toast(data.message, 'danger');
+    if (data.url) return void leave(again ? location.href : data.url, data.message);
+
+    versions = data.versions;
+    schema.actions = data.actions;
+    fields.forEach((field, name) => {
+      setError(field, '');
+      const isTouched = !same(field.get(), sent[name]);
+      const typed = isTouched ? field.get() : null;
+      if (!isTouched || typeof typed === 'string') field.set(data.values[name]);
+      before[name] = field.get();
+      if (typeof typed === 'string') field.set(typed);
+    });
+    Object.entries(data.details).forEach(([name, html]) => { form.querySelector(`[data-detail="${CSS.escape(name)}"]`).innerHTML = html; });
+    find('title').textContent = data.title;
+    document.title = document.title.replace(/^.* - /s, `${data.title} - `);
+    toast(data.message);
+    paint();
+  }
+
+  async function runAction(name) {
+    const action = schema.actions[name];
+    if (isDirty()) return void toast('Save or discard your changes first.', 'danger');
+    if (action.question != null && !(await ask({ title: action.label, text: action.question, button: action.label, danger: action.danger }))) return;
+    const { status, data } = await post(`${schema.submit}/run`, { name }).catch(() => ({ status: 0, data: { message: 'There is no connection. Nothing was changed.' } }));
+    if (status === 200) leave(data.url, data.message);
+    else toast(data.message, 'danger');
+  }
+
+  async function discard() {
+    if (!(await ask({ title: 'Discard your changes?', text: 'The form goes back to what was saved last.', button: 'Discard', danger: true }))) return;
+    leave(location.href);
+  }
+
+  /* Events of the page */
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    save(event.submitter?.dataset.dkSubmit === 'again');
+  });
+  find('discard')?.addEventListener('click', discard);
+  find('actions')?.addEventListener('click', (event) => {
+    const button = event.currentTarget;
+    if (button.classList.contains('is-open')) return void closePop();
+    const pop = openPop(button, [el('div', { class: 'dk-pop__list' }, Object.entries(schema.actions).map(([name, action]) => el('button', {
+      type: 'button', class: `dk-option${action.danger ? ' is-danger' : ''}`, onclick: () => { closePop(); runAction(name); },
+    }, el('i', { icon: action.icon || 'right' }).firstChild, el('span', {}, action.label))))], { label: 'Actions' });
+    pop.node.querySelector('button')?.focus();
+  });
+  if (find('actions')) find('actions').hidden = Object.keys(schema.actions).length === 0;
+
+  form.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-reveal]');
+    if (!button) return;
+    const box = button.parentElement.querySelector('input');
+    const isOpen = box.type === 'password';
+    box.type = isOpen ? 'text' : 'password';
+    button.setAttribute('aria-pressed', String(isOpen));
+    button.setAttribute('aria-label', isOpen ? 'Hide the password' : 'Show the password');
+  });
+  document.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' && !document.querySelector('dialog[open]')) {
+      event.preventDefault();
+      if (find('submit')) save();
+    }
+  });
+  window.addEventListener('beforeunload', (event) => { if (!isLeaving && fields.size && isDirty()) event.preventDefault(); });
+  window.addEventListener('pageshow', (event) => { if (event.persisted) isLeaving = false; });
+
+  const list = find('list');
+  list.href += memory.get(`desk-list:${schema.url}`) || '';
+  if (isNew) [...fields.values()].find((field) => !field.mark.disabled)?.focus();
+  paint();
+})();

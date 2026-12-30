@@ -2,6 +2,12 @@
 
 namespace Doppar\Desk\Tests\Support;
 
+use Doppar\Desk\Form\Fields\DateField;
+use Doppar\Desk\Form\Fields\NumberField;
+use Doppar\Desk\Form\Fields\RelationField;
+use Doppar\Desk\Form\Fields\SelectField;
+use Doppar\Desk\Form\Fields\TextField;
+use Doppar\Desk\Form\Form;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Actions\DeleteAction;
 use Doppar\Desk\Grid\Columns\BadgeColumn;
@@ -49,5 +55,17 @@ class ArticleResource extends Resource
                 }),
                 DeleteAction::make(),
             ]);
+    }
+
+    public function form(Form $form): Form
+    {
+        return $form->fields([
+            TextField::make('title')->required()->rules('min:3')->max(60)->unique(),
+            SelectField::make('status')->options([1 => 'Active', 0 => 'Draft'])->required()->default(0),
+            NumberField::make('views')->between(0)->when('status', 1),
+            DateField::make('created_at')->label('Published')->withTime(),
+            RelationField::make('author'),
+            RelationField::make('labels'),
+        ]);
     }
 }

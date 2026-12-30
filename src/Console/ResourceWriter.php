@@ -40,10 +40,16 @@ final class ResourceWriter
             $lines[] = str_repeat(' ', 16) . "{$type}::make({$chain},";
         }
 
-        $imports = array_map(
-            static fn(string $type): string => "use Doppar\\Desk\\Grid\\Columns\\{$type};",
-            array_values(array_unique($used))
-        );
+        $fields = array_filter(array_map(fn(string $column): ?array => $this->field($model, $column, $title), $columns));
+        $imports = [
+            ...array_map(static fn(string $type): string => "use Doppar\\Desk\\Grid\\Columns\\{$type};", array_values(array_unique($used))),
+            ...array_map(static fn(string $type): string => "use Doppar\\Desk\\Form\\Fields\\{$type};", array_values(array_unique(array_column($fields, 0)))),
+        ];
+
+        if ($fields !== []) {
+            $imports[] = 'use Doppar\\Desk\\Form\\Form;';
+        }
+
         array_push(
             $imports,
             "use {$entity};",
@@ -60,6 +66,9 @@ final class ResourceWriter
             '{title}' => $title === null ? '' : "\n    protected ?string \$title = '{$title}';\n",
             '{columns}' => implode("\n", $lines),
             '{sort}' => $model->getKeyName(),
+            '{form}' => $fields === [] ? '' : strtr($this->formTemplate(), [
+                '{fields}' => implode("\n", array_map(static fn(array $field): string => str_repeat(' ', 12) . "{$field[0]}::make({$field[1]},", $fields)),
+            ]),
         ]);
     }
 
@@ -95,6 +104,41 @@ final class ResourceWriter
             preg_match('/^(is|has)_/', $column) === 1 => ['BooleanColumn', "{$name}->sortable()->filterable()"],
             preg_match('/(price|cost|total|amount|stock|quantity|count)$/', $column) === 1 => ['NumberColumn', "{$name}->sortable()->filterable()"],
             default => ['TextColumn', "{$name}->sortable()->filterable()"],
+        };
+    }
+
+    /**
+     * Get the field class and its settings for a column of the table
+     *
+     * @param Model $model
+     * @param string $column
+     * @param string|null $title
+     * @return array{0: string, 1: string}|null
+     */
+    private function field(Model $model, string $column, ?string $title): ?array
+    {
+        if (!$model->isCreatable($column) || $column === $model->getKeyName()) {
+            return null;
+        }
+
+        $name = "'{$column}')";
+        $related = $this->relatedTitle($model, $column);
+
+        if ($related !== null) {
+            return ['RelationField', "'" . strstr($related, '.', true) . "')"];
+        }
+
+        return match (true) {
+            $column === 'password' => ['PasswordField', "{$name}->required()"],
+            preg_match(self::SECRETS, $column) === 1, in_array($column, ['created_at', 'updated_at', 'deleted_at'], true) => null,
+            $column === 'email' => ['TextField', "{$name}->email()->required()->unique()"],
+            $column === $title => ['TextField', "{$name}->required()"],
+            str_ends_with($column, '_at') => ['DateField', "{$name}->withTime()"],
+            preg_match('/^(is|has)_/', $column) === 1 => ['ToggleField', $name],
+            preg_match('/(price|cost|total|amount)$/', $column) === 1 => ['NumberField', "{$name}->decimals(2)"],
+            preg_match('/(stock|quantity|count)$/', $column) === 1 => ['NumberField', $name],
+            preg_match('/(body|content|description|excerpt|notes|summary)$/', $column) === 1 => ['TextareaField', $name],
+            default => ['TextField', $name],
         };
     }
 
@@ -154,9 +198,34 @@ final class ResourceWriter
                             DeleteAction::make(),
                         ])
                         ->sort('-{sort}');
-                }
+                }{form}
             }
 
+            PHP;
+    }
+
+    /**
+     * Get the text around the fields
+     *
+     * @return string
+     */
+    private function formTemplate(): string
+    {
+        return <<<'PHP'
+
+
+                /**
+                 * Describe the form that creates and changes a row
+                 *
+                 * @param Form $form
+                 * @return Form
+                 */
+                public function form(Form $form): Form
+                {
+                    return $form->fields([
+            {fields}
+                    ]);
+                }
             PHP;
     }
 }

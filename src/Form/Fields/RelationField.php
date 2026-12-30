@@ -1,0 +1,341 @@
+<?php
+
+namespace Doppar\Desk\Form\Fields;
+
+use Closure;
+use Doppar\Desk\Query\Related;
+use Doppar\Desk\Support\Icon;
+use Doppar\Desk\Support\Like;
+use Doppar\Desk\Support\Text;
+use Phaseolies\Database\Entity\Builder;
+use Phaseolies\Database\Entity\Model;
+
+class RelationField extends Field
+{
+    private const LIMIT = 30;
+
+    protected string $title = 'name';
+
+    protected ?string $subtitle = null;
+
+    protected ?Closure $scope = null;
+
+    protected ?Model $owner = null;
+
+    /**
+     * @var array{related: Model, key: string, column: string|null}|null
+     */
+    protected ?array $link = null;
+
+    /**
+     * Set the column that names the related rows
+     *
+     * @param string $column
+     * @return static
+     */
+    public function title(string $column): static
+    {
+        $this->title = $column;
+
+        return $this;
+    }
+
+    /**
+     * Set a second column to tell related rows apart, such as an email address
+     *
+     * @param string $column
+     * @return static
+     */
+    public function subtitle(string $column): static
+    {
+        $this->subtitle = $column;
+
+        return $this;
+    }
+
+    /**
+     * Offer only some of the related rows
+     *
+     * @param Closure(Builder): mixed $scope
+     * @return static
+     */
+    public function scope(Closure $scope): static
+    {
+        $this->scope = $scope;
+
+        return $this;
+    }
+
+    /**
+     * Set the entity that has the relation
+     *
+     * @param Model $owner
+     * @return static
+     */
+    public function of(Model $owner): static
+    {
+        $this->owner = $owner;
+
+        return $this;
+    }
+
+    /**
+     * Get the kind of field for the browser
+     *
+     * @return string
+     */
+    public function type(): string
+    {
+        return 'relation';
+    }
+
+    /**
+     * Determine if the value is a list
+     *
+     * @return bool
+     */
+    public function isList(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Determine if a row can have many related rows
+     *
+     * @return bool
+     */
+    public function isMany(): bool
+    {
+        return $this->link()['column'] === null;
+    }
+
+    /**
+     * Get the keys of the related rows
+     *
+     * @param Model $record
+     * @return list<string>
+     */
+    public function value(Model $record): array
+    {
+        ['key' => $key, 'column' => $column] = $this->link();
+
+        if ($column !== null) {
+            return $this->read([Text::plain($record->{$column})]);
+        }
+
+        $keys = [];
+
+        foreach ($record->{$this->name}()->get() as $related) {
+            $keys[] = Text::plain($related->{$key});
+        }
+
+        return $this->read($keys);
+    }
+
+    /**
+     * Bring what the browser sent into the form that is compared and checked
+     *
+     * @param mixed $input
+     * @return list<string>
+     */
+    public function read(mixed $input): array
+    {
+        $keys = array_map(Text::plain(...), array_filter(is_array($input) ? $input : [$input], is_scalar(...)));
+        $keys = array_values(array_unique(array_filter($keys, static fn(string $key): bool => $key !== '')));
+        sort($keys, SORT_STRING);
+
+        return $keys;
+    }
+
+    /**
+     * Get the related rows with their names
+     *
+     * @param string|list<string> $value
+     * @return list<array{value: string, label: string, note: string}>
+     */
+    public function state(string|array $value): array
+    {
+        $keys = $this->read($value);
+
+        if ($keys === []) {
+            return [];
+        }
+
+        $found = array_column($this->options($this->link()['related']->newQuery()->whereIn($this->link()['key'], $keys)), null, 'value');
+
+        return array_map(static fn(string $key): array => $found[$key] ?? ['value' => $key, 'label' => $key, 'note' => 'missing'], $keys);
+    }
+
+    /**
+     * Get the related rows to pick from
+     *
+     * @param string $search
+     * @return list<array{value: string, label: string, note: string}>
+     */
+    public function choices(string $search = ''): array
+    {
+        $query = $this->offered();
+
+        if ($search !== '') {
+            $like = '%' . Like::escape($query, $search) . '%';
+            $columns = array_filter([$this->title, $this->subtitle]);
+            $operator = $query->getDriver() === 'pgsql' ? 'ILIKE' : 'LIKE';
+
+            $query->whereNested(static function (Builder $nested) use ($columns, $operator, $like): void {
+                foreach ($columns as $column) {
+                    $nested->orWhere($column, $operator, $like);
+                }
+            });
+        }
+
+        return $this->options($query->orderBy($this->title)->limit(self::LIMIT));
+    }
+
+    /**
+     * Get what is wrong with a value besides the validation rules
+     *
+     * @param string|list<string> $value
+     * @param Model $record
+     * @return string|null
+     */
+    public function problem(string|array $value, Model $record): ?string
+    {
+        $keys = $this->read($value);
+
+        if (!$this->isMany() && count($keys) > 1) {
+            return 'Pick one row.';
+        }
+
+        $added = array_values(array_diff($keys, $record->getKey() === null ? [] : $this->value($record)));
+
+        if ($added === []) {
+            return null;
+        }
+
+        $known = 0;
+
+        foreach (array_chunk($added, 500) as $some) {
+            $known += $this->offered()->whereIn($this->link()['key'], $some)->count();
+        }
+
+        return $known === count($added) ? null : 'Pick from the list. A row that you picked is gone.';
+    }
+
+    /**
+     * Put the value in the row before it is saved
+     *
+     * @param Model $record
+     * @param string|list<string> $value
+     * @param bool $isNew
+     * @return void
+     */
+    public function fill(Model $record, string|array $value, bool $isNew): void
+    {
+        $column = $this->link()['column'];
+        $key = $this->read($value)[0] ?? null;
+
+        if ($column !== null && ($key !== null || !$isNew)) {
+            $this->put($record, $column, $key);
+        }
+    }
+
+    /**
+     * Link the related rows after the row is saved
+     *
+     * @param Model $record
+     * @param string|list<string> $value
+     * @return void
+     */
+    public function store(Model $record, string|array $value): void
+    {
+        if ($this->isMany()) {
+            $record->{$this->name}()->relate($this->read($value));
+        }
+    }
+
+    /**
+     * Get the HTML of the part that people fill in
+     *
+     * @param string|list<string> $value
+     * @param string $attributes
+     * @return string
+     */
+    protected function control(string|array $value, string $attributes): string
+    {
+        $chosen = $this->state($value);
+        $isMany = $this->isMany();
+        $names = implode(', ', array_column($chosen, 'label'));
+        $empty = $this->placeholder !== '' ? $this->placeholder : 'Pick ' . lcfirst($this->getLabel());
+
+        return '<div class="dk-relation" data-control data-chosen="' . $this->json($chosen) . '"' . ($isMany ? ' data-many' : '') . ' data-placeholder="' . Text::escape($empty) . '">'
+            . "<button type=\"button\" class=\"dk-select\" aria-haspopup=\"dialog\"{$attributes}><span" . ($names === '' ? ' class="is-blank"' : '') . '>'
+            . Text::escape($names === '' ? $empty : $names) . '</span>' . Icon::svg('down') . '</button></div>';
+    }
+
+    /**
+     * Get the related rows that may be picked
+     *
+     * @return Builder
+     */
+    private function offered(): Builder
+    {
+        $query = $this->link()['related']->newQuery();
+
+        if ($this->scope !== null) {
+            $query->whereNested($this->scope);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Read related rows as options
+     *
+     * @param Builder $query
+     * @return list<array{value: string, label: string, note: string}>
+     */
+    private function options(Builder $query): array
+    {
+        $options = [];
+
+        foreach ($query->get() as $row) {
+            $value = Text::plain($row->{$this->link()['key']});
+            $label = Text::plain($row->{$this->title});
+            $options[] = [
+                'value' => $value,
+                'label' => $label === '' ? $value : $label,
+                'note' => $this->subtitle === null ? '' : Text::plain($row->{$this->subtitle}),
+            ];
+        }
+
+        return $options;
+    }
+
+    /**
+     * Get how the rows are related, with the column of the row when it can have one only
+     *
+     * @return array{related: Model, key: string, column: string|null}
+     */
+    private function link(): array
+    {
+        if ($this->link !== null) {
+            return $this->link;
+        }
+
+        $owner = $this->owner ?? throw new \LogicException("The field \"{$this->name}\" does not know its entity yet.");
+
+        if (!method_exists($owner, $this->name)) {
+            throw new \LogicException($owner::class . " has no relation \"{$this->name}\".");
+        }
+
+        $owner->{$this->name}();
+        $type = $owner->getLastRelationType();
+        $related = Related::entity($owner);
+
+        return $this->link = match ($type) {
+            'bindTo' => ['related' => $related, 'key' => $owner->getLastForeignKey(), 'column' => $owner->getLastLocalKey()],
+            'bindToMany' => ['related' => $related, 'key' => $related->getKeyName(), 'column' => null],
+            default => throw new \LogicException("The field \"{$this->name}\" needs a relation defined with bindTo or bindToMany."),
+        };
+    }
+}
