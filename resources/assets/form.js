@@ -2,7 +2,8 @@
 
 /** Bring a form to life. In a modal, the caller hears when it is saved instead of the page being left. */
 window.Desk.mount = (form, schema, modal = null) => {
-  const { el, memory, toast, ask, load, openPop, closePop, monthView, dayOf, dayText, topDialog, post, sendFile, pickMedia } = window.Desk;
+  const { el, memory, toast, ask, openPop, closePop, monthView, dayOf, dayText, topDialog, post, sendFile, pickMedia } = window.Desk;
+  const load = (path, query, signal) => window.Desk.load(path, query, signal, schema.url);
   const alive = new AbortController();
   const { signal } = alive;
   const find = (name) => form.querySelector(`[data-dk-${name}]`);

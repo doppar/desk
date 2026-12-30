@@ -289,13 +289,23 @@ class RelationField extends Field
      */
     private function offered(): Builder
     {
-        $query = $this->link()['related']->newQuery();
+        $query = $this->candidates();
 
         if ($this->scope !== null) {
             $query->whereNested($this->scope);
         }
 
         return $query;
+    }
+
+    /**
+     * Get the rows to pick from, before the scope of the field
+     *
+     * @return Builder
+     */
+    protected function candidates(): Builder
+    {
+        return $this->link()['related']->newQuery();
     }
 
     /**
@@ -326,7 +336,7 @@ class RelationField extends Field
      *
      * @return array{related: Model, key: string, column: string|null}
      */
-    private function link(): array
+    protected function link(): array
     {
         if ($this->link !== null) {
             return $this->link;

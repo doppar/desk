@@ -37,7 +37,7 @@ class Access
      */
     public function allows(Resource $resource, string $action, ?Model $record = null): bool
     {
-        if (!$this->canOpen()) {
+        if (!$this->canOpen() || !$resource->permits($action)) {
             return false;
         }
 

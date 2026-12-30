@@ -31,7 +31,7 @@ class MediaResource extends Resource
 
     protected string $directory = 'media';
 
-    protected float $max = 20;
+    protected ?float $max = null;
 
     /**
      * @var list<string>
@@ -86,6 +86,8 @@ class MediaResource extends Resource
      */
     final public function field(): FileField
     {
-        return FileField::make('file')->accept($this->types)->max($this->max)->disk($this->disk);
+        $field = FileField::make('file')->accept($this->types)->disk($this->disk);
+
+        return $this->max === null ? $field : $field->max($this->max);
     }
 }

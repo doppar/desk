@@ -2,7 +2,11 @@
 
 namespace Doppar\Desk;
 
+use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\Media\MediaResource;
+use Doppar\Desk\Query\Related;
+use Doppar\Desk\Related\RelatedGrid;
+use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Support\Access;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Http\Exceptions\HttpException;
@@ -92,7 +96,19 @@ class DeskManager
      */
     public function recordUrl(Resource $resource, ?Model $record = null): string
     {
-        return $this->url($resource->slug() . ($record === null ? '/create' : '/record/' . rawurlencode((string) $record->getKey())));
+        return $this->resourceUrl($resource, $record === null ? 'create' : 'record/' . rawurlencode((string) $record->getKey()));
+    }
+
+    /**
+     * Get the address of a resource or of something in it
+     *
+     * @param Resource $resource
+     * @param string $path
+     * @return string
+     */
+    public function resourceUrl(Resource $resource, string $path = ''): string
+    {
+        return $this->url(str_replace('%3A', ':', rawurlencode($resource->path())) . "/{$path}");
     }
 
     /**
@@ -117,7 +133,7 @@ class DeskManager
     {
         $menu = ['' => []];
 
-        foreach ($this->visible() as $resource) {
+        foreach (array_filter($this->visible(), static fn(Resource $resource): bool => $resource->isInMenu()) as $resource) {
             $menu[$resource->group() ?? ''][] = $resource;
         }
 
@@ -132,7 +148,34 @@ class DeskManager
      */
     public function find(string $slug): ?Resource
     {
-        return $this->all()[$slug] ?? null;
+        return str_contains($slug, ':') ? $this->findRelated($slug) : ($this->all()[$slug] ?? null);
+    }
+
+    /**
+     * Get the grids to show on the page of a row
+     *
+     * @param Resource $resource
+     * @param Model $record
+     * @return array<string, RelatedResource>
+     */
+    public function related(Resource $resource, Model $record): array
+    {
+        $parent = $resource->origin();
+        $related = [];
+
+        if (($this->all()[$parent->slug()] ?? null) !== $parent) {
+            return [];
+        }
+
+        foreach ($parent->related() as $definition) {
+            $source = $definition->isVisibleFor($record) ? $this->relate($parent, $record, $definition) : null;
+
+            if ($source !== null && $this->access->allows($source, 'view')) {
+                $related[$definition->getName()] = $source;
+            }
+        }
+
+        return $related;
     }
 
     /**
@@ -185,6 +228,59 @@ class DeskManager
         if (config('desk.media', true) && !$hasOwn) {
             $this->resources['media'] ??= new MediaResource();
         }
+    }
+
+    /**
+     * Find the rows of a relation by their address, such as "posts:5:comments"
+     *
+     * @param string $path
+     * @return RelatedResource|null
+     */
+    protected function findRelated(string $path): ?RelatedResource
+    {
+        $start = (int) strpos($path, ':');
+        $end = (int) strrpos($path, ':');
+        $name = substr($path, $end + 1);
+        $parent = $this->all()[substr($path, 0, $start)] ?? null;
+        $definition = array_find($parent?->related() ?? [], static fn(RelatedGrid $definition): bool => $definition->getName() === $name);
+
+        if ($parent === null || $definition === null || !$this->access->allows($parent, 'view')) {
+            return null;
+        }
+
+        $record = (new GridQuery($parent, $parent->getGrid()))->find(substr($path, $start + 1, max(0, $end - $start - 1)));
+        $isOpen = $record !== null && $this->access->allows($parent, 'view', $record) && $definition->isVisibleFor($record);
+
+        return $isOpen ? $this->relate($parent, $record, $definition) : null;
+    }
+
+    /**
+     * Get the resource of the rows of a relation
+     *
+     * @param Resource $parent
+     * @param Model $record
+     * @param RelatedGrid $definition
+     * @return RelatedResource
+     */
+    protected function relate(Resource $parent, Model $record, RelatedGrid $definition): RelatedResource
+    {
+        $name = $definition->getName();
+
+        if (!method_exists($record, $name)) {
+            throw new \LogicException($record::class . " has no relation \"{$name}\".");
+        }
+
+        $record->{$name}();
+        $entity = Related::entity($record);
+        $class = $definition->getResource();
+        $child = array_find($this->all(), static fn(Resource $resource): bool => !$resource instanceof MediaResource
+            && ($class === null ? $resource->entity() === $entity::class : $resource::class === $class));
+
+        if ($child === null) {
+            throw new \LogicException("There is no resource for the relation \"{$name}\". Create one with \"php pool make:desk " . class_basename($entity) . '".');
+        }
+
+        return new RelatedResource($child, $parent, $record, $definition, $this->access);
     }
 
     /**

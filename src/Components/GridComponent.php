@@ -9,6 +9,7 @@ use Doppar\Desk\Grid\Filters\SelectFilter;
 use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\Grid\View;
+use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\ChangesRecords;
@@ -26,6 +27,9 @@ class GridComponent extends Component
 
     #[Locked]
     public string $resource = '';
+
+    #[Locked]
+    public bool $embedded = false;
 
     #[QueryString]
     public string $filter = '';
@@ -207,7 +211,7 @@ class GridComponent extends Component
         }
 
         try {
-            $this->view = $this->store()->save($userId, $this->resource, $name, $this->filter, $this->sort);
+            $this->view = $this->store()->save($userId, $this->source()->storageKey(), $name, $this->filter, $this->sort);
             $this->savedViews = null;
             $this->toast("Saved as \"{$name}\".");
         } catch (\InvalidArgumentException $exception) {
@@ -231,7 +235,7 @@ class GridComponent extends Component
             return;
         }
 
-        $this->store()->delete($userId, $this->resource, $id);
+        $this->store()->delete($userId, $this->source()->storageKey(), $id);
         $this->savedViews = null;
         $this->openView('');
         $this->toast('View removed.');
@@ -430,6 +434,11 @@ class GridComponent extends Component
             'actionsOf' => fn(Model $record): array => array_values($this->actionsFor($this->access(), $this->source(), $grid->getActions(), $record)),
             'createUrl' => $hasForm && $this->access()->allows($this->source(), 'create') ? $this->desk()->recordUrl($this->source()) : null,
             'editUrl' => fn(Model $record): ?string => $hasForm && $this->canUpdate($record) ? $this->desk()->recordUrl($this->source(), $record) : null,
+            'parentUrl' => $this->source() instanceof RelatedResource
+                ? $this->desk()->recordUrl($this->source()->parent(), $this->source()->parentRecord()) . '?related=' . rawurlencode($this->source()->name())
+                : null,
+            'parentTitle' => $this->source() instanceof RelatedResource ? $this->source()->parent()->titleOf($this->source()->parentRecord()) : '',
+            'attachUrl' => $this->source() instanceof RelatedResource && $this->source()->canAttach() ? $this->desk()->resourceUrl($this->source(), 'attach') : null,
             'canEdit' => fn(Column $column, Model $record): bool => $column->isEditable() && $this->canUpdate($record),
             'opened' => $this->opened(),
             'example' => $this->example(),
@@ -587,7 +596,7 @@ class GridComponent extends Component
     {
         if ($this->savedViews === null) {
             $userId = $this->canSaveViews() ? $this->access()->userId() : null;
-            $this->savedViews = $userId === null ? [] : $this->store()->all($userId, $this->resource);
+            $this->savedViews = $userId === null ? [] : $this->store()->all($userId, $this->source()->storageKey());
         }
 
         return [...$this->grid()->getViews(), ...$this->savedViews];

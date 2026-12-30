@@ -23,7 +23,7 @@
                         <h2>[[ $group ]]</h2>
                     #endif
                     #foreach ($items as $item)
-                        <a href="[[ $desk->url($item->slug()) ]]" class="dk-nav__link" [[! $source !== null && $item->slug() === $source->slug() ? 'aria-current="page"' : '' !]]>
+                        <a href="[[ $desk->url($item->slug()) ]]" class="dk-nav__link" [[! $source !== null && $item->slug() === ($parent ?? $source)->slug() ? 'aria-current="page"' : '' !]]>
                             [[! \Doppar\Desk\Support\Icon::svg($item->icon()) !]]
                             <span>[[ $item->label() ]]</span>
                         </a>
