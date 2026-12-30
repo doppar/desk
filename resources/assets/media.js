@@ -502,7 +502,7 @@
     fetchPage(true);
     paintLayout();
     paint();
-    return { choose: () => chooser.click(), isSending: () => queue.length > 0, focus: () => search.focus(), stop: () => { alive.abort(); observer.disconnect(); loading?.abort(); queue.forEach((item) => item.abort.abort()); } };
+    return { open: openFile, choose: () => chooser.click(), isSending: () => queue.length > 0, focus: () => search.focus(), stop: () => { alive.abort(); observer.disconnect(); loading?.abort(); queue.forEach((item) => item.abort.abort()); } };
   }
 
   /** Let somebody pick from the library. The answer is a list, which is empty when they changed their mind. */
@@ -530,7 +530,9 @@
 
   const page = document.querySelector('[data-dk-media]');
   if (page) {
+    const asked = new URLSearchParams(location.search).get('file');
     const view = mount(page, window.Desk.schema.library, { memory: true });
+    if (/^\d+$/.test(asked || '')) view.open(asked);
     document.querySelector('[data-dk-upload]')?.addEventListener('click', view.choose);
   }
 })();

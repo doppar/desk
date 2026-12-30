@@ -46,6 +46,11 @@ class Grid
 
     protected ?bool $restorable = null;
 
+    /**
+     * @var list<string>|bool|null
+     */
+    protected array|bool|null $quickSearch = null;
+
     protected ?string $emptyText = null;
 
     /**
@@ -224,6 +229,19 @@ class Grid
     }
 
     /**
+     * Let people find rows from any page, in the searchable columns of the table or in the ones listed here
+     *
+     * @param list<string>|bool $columns
+     * @return static
+     */
+    public function quickSearch(array|bool $columns = true): static
+    {
+        $this->quickSearch = $columns;
+
+        return $this;
+    }
+
+    /**
      * Get the columns
      *
      * @return array<string, Column>
@@ -291,6 +309,16 @@ class Grid
     public function getSearchable(): array
     {
         return array_keys(array_filter($this->columns, static fn(Column $column): bool => $column->isSearchable()));
+    }
+
+    /**
+     * Get the columns to look in from any page, or whether to do that at all
+     *
+     * @return list<string>|bool|null
+     */
+    public function getQuickSearch(): array|bool|null
+    {
+        return $this->quickSearch;
     }
 
     /**

@@ -235,6 +235,22 @@ class MediaLibrary
     }
 
     /**
+     * Get the address of a file for the browser
+     *
+     * @param Media $media
+     * @param bool $isSmall
+     * @return string
+     */
+    public function address(Media $media, bool $isSmall = false): string
+    {
+        if ($media->disk === 'public') {
+            return Uploads::url($isSmall && $media->thumb !== null ? $media->thumb : $media->path);
+        }
+
+        return $this->desk->url($this->resource()->slug() . "/files/{$media->id}/content") . ($isSmall ? '?small=1' : '');
+    }
+
+    /**
      * Add an uploaded file
      *
      * @param File $file

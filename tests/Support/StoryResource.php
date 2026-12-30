@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Tests\Support;
 
 use Doppar\Desk\Form\Fields\ImageField;
+use Doppar\Desk\Form\Fields\MarkdownField;
 use Doppar\Desk\Form\Fields\RichTextField;
 use Doppar\Desk\Form\Form;
 use Phaseolies\Database\Entity\Builder;
@@ -16,6 +17,7 @@ class StoryResource extends ArticleResource
         return $form->fields([
             ImageField::make('title')->directory('articles'),
             RichTextField::make('status')->images('articles'),
+            MarkdownField::make('preview')->notSaved(),
         ]);
     }
 

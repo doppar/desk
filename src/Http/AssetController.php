@@ -12,6 +12,7 @@ class AssetController
         'desk.js' => 'text/javascript; charset=UTF-8',
         'editor.js' => 'text/javascript; charset=UTF-8',
         'fields.js' => 'text/javascript; charset=UTF-8',
+        'finder.js' => 'text/javascript; charset=UTF-8',
         'form.js' => 'text/javascript; charset=UTF-8',
         'media.js' => 'text/javascript; charset=UTF-8',
         'transfer.js' => 'text/javascript; charset=UTF-8',

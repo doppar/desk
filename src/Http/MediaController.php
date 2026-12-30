@@ -4,7 +4,6 @@ namespace Doppar\Desk\Http;
 
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Files\FileType;
-use Doppar\Desk\Files\Uploads;
 use Doppar\Desk\Media\Media;
 use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Media\MediaResource;
@@ -286,9 +285,6 @@ class MediaController extends Controller
      */
     private function describe(Media $media): array
     {
-        $isPublic = $media->disk === 'public';
-        $private = $this->desk->url(($this->desk->media()?->slug() ?? 'media') . "/files/{$media->id}/content");
-
         return [
             'id' => (int) $media->id,
             'name' => $media->name,
@@ -300,9 +296,9 @@ class MediaController extends Controller
             'size' => FileType::size((int) $media->size),
             'width' => $media->width === null ? null : (int) $media->width,
             'height' => $media->height === null ? null : (int) $media->height,
-            'url' => $isPublic ? Uploads::url($media->path) : $private,
-            'small' => $isPublic ? Uploads::url($media->thumb ?? $media->path) : "{$private}?small=1",
-            'public' => $isPublic,
+            'url' => $this->library->address($media),
+            'small' => $this->library->address($media, true),
+            'public' => $media->disk === 'public',
             'added' => $media->created_at === null ? '' : date('j M Y', (int) strtotime((string) $media->created_at)),
         ];
     }

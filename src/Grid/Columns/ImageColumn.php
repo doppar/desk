@@ -46,6 +46,19 @@ class ImageColumn extends Column
     }
 
     /**
+     * Get a small picture of a row as HTML
+     *
+     * @param Model $record
+     * @return string|null
+     */
+    public function picture(Model $record): ?string
+    {
+        $value = Text::plain($this->value($record));
+
+        return $value === '' ? null : $this->format($value, $record);
+    }
+
+    /**
      * Turn a value into HTML
      *
      * @param mixed $value

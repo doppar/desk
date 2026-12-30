@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="[[ $desk->url('assets/desk.css') ]]?v=[[ $version ]]">
     [[! ripple_scripts() !]]
     <script src="[[ $desk->url('assets/desk.js') ]]?v=[[ $version ]]" defer></script>
+    <script src="[[ $desk->url('assets/finder.js') ]]?v=[[ $version ]]" defer></script>
 </head>
 <body>
     <div class="dk-shell">
@@ -55,6 +56,7 @@
         <div class="dk-frame">
             <header class="dk-topbar">
                 <button type="button" class="dk-round dk-menu" data-sidebar-open aria-label="Open the menu">[[! \Doppar\Desk\Support\Icon::svg('menu') !]]</button>
+                <button type="button" class="dk-finder-open" data-finder="[[ $desk->url() ]]" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Search or jump to">[[! \Doppar\Desk\Support\Icon::svg('search') !]]<span>Search or jump to…</span><kbd>Ctrl K</kbd></button>
                 <a href="/" target="_blank" rel="noopener" class="dk-topbar__link">[[! \Doppar\Desk\Support\Icon::svg('external') !]]<span>View site</span></a>
                 #if ($bell !== null)
                     <script type="application/json" id="desk-bell">[[! json_encode($bell, JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR) !]]</script>

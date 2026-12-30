@@ -44,6 +44,7 @@ class RoleResource extends Resource
         return $grid
             ->exportable(false)
             ->importable(false)
+            ->quickSearch(app(Roles::class)->isActive())
             ->columns([
                 TextColumn::make('name')->strong()->sortable()->searchable()->filterable(),
                 TextColumn::make('description')->searchable(),

@@ -285,6 +285,17 @@ abstract class Resource
     }
 
     /**
+     * Get the line under the name of a row in the search
+     *
+     * @param Model $record
+     * @return string
+     */
+    public function detailOf(Model $record): string
+    {
+        return ($this->getGrid()->getColumns()[$this->title ?? ''] ?? null)?->describe($record) ?? '';
+    }
+
+    /**
      * Get the finished grid
      *
      * @return Grid

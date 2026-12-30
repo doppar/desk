@@ -18,6 +18,7 @@ use Doppar\Desk\Http\MediaController;
 use Doppar\Desk\Http\PageController;
 use Doppar\Desk\Http\RecordController;
 use Doppar\Desk\Http\RelatedController;
+use Doppar\Desk\Http\SearchController;
 use Doppar\Desk\Http\WidgetController;
 use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Roles\ForgetRoles;
@@ -132,6 +133,8 @@ class DeskLauncher extends ServiceLauncher
             ['post', '/inbox/clear', [InboxController::class, 'clear']],
             ['post', '/inbox/{id}', [InboxController::class, 'mark']],
             ['post', '/inbox/{id}/delete', [InboxController::class, 'destroy']],
+            ['get', '/search', [SearchController::class, 'index']],
+            ['get', '/search/rows', [SearchController::class, 'rows']],
             ['get', '', [PageController::class, 'home']],
             ['get', '/dashboard/{widget}', [WidgetController::class, 'show']],
             ['get', '/{resource}', [PageController::class, 'show']],
