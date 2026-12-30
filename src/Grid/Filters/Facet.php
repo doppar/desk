@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Grid\Filters;
 
 use Doppar\Desk\Query\Related;
+use Doppar\Desk\Query\Unordered;
 use Doppar\Desk\Support\Like;
 use Doppar\Desk\Support\Text;
 use Phaseolies\Database\Database;
@@ -40,7 +41,7 @@ final readonly class Facet
      */
     public static function ofColumn(Builder $rows, string $column): array
     {
-        return self::count(clone $rows, $column);
+        return self::count($rows, $column);
     }
 
     /**
@@ -87,7 +88,7 @@ final readonly class Facet
         }
 
         $titles = $search === '' ? null : $this->titles($search, $limit);
-        $counts = $titles === [] ? [] : self::count(clone $this->links, $this->linkKey, $titles === null ? null : array_keys($titles), $limit);
+        $counts = $titles === [] ? [] : self::count($this->links, $this->linkKey, $titles === null ? null : array_keys($titles), $limit);
         $titles ??= $counts === [] ? [] : $this->titles('', $limit, array_keys($counts));
         $choices = [];
 
@@ -168,6 +169,7 @@ final readonly class Facet
      */
     private static function count(BaseBuilder $query, string $column, ?array $values = null, ?int $limit = null): array
     {
+        $query = Unordered::copy($query);
         $query->select($column)->selectRaw('COUNT(*) as ' . self::TOTAL)->whereNotNull($column)->groupBy($column);
 
         if ($values !== null) {

@@ -25,6 +25,16 @@ class DateFilter extends Filter
     }
 
     /**
+     * Get the format in which the column stores its dates
+     *
+     * @return string
+     */
+    public function getFormat(): string
+    {
+        return $this->format;
+    }
+
+    /**
      * Get the kind of filter for the browser
      *
      * @return string

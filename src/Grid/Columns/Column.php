@@ -4,6 +4,7 @@ namespace Doppar\Desk\Grid\Columns;
 
 use Closure;
 use Doppar\Desk\Grid\Concerns\HasLabel;
+use Doppar\Desk\Grid\Concerns\HasTotals;
 use Doppar\Desk\Grid\Filters\Filter;
 use Doppar\Desk\Support\Text;
 use Phaseolies\Database\Entity\Model;
@@ -11,6 +12,7 @@ use Phaseolies\Database\Entity\Model;
 abstract class Column
 {
     use HasLabel;
+    use HasTotals;
 
     protected bool $sortable = false;
 

@@ -12,6 +12,8 @@ use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Roles\RoleResource;
 use Doppar\Desk\Roles\Roles;
 use Doppar\Desk\Support\Access;
+use Doppar\Desk\Widgets\Board;
+use Doppar\Desk\Widgets\StarterDashboard;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Http\Exceptions\HttpException;
 
@@ -25,6 +27,8 @@ class DeskManager
     protected bool $discovered = false;
 
     protected ?string $brand = null;
+
+    protected ?Dashboard $dashboard = null;
 
     /**
      * @param Access $access
@@ -58,6 +62,51 @@ class DeskManager
         $this->brand = $brand;
 
         return $this;
+    }
+
+    /**
+     * Set the dashboard
+     *
+     * @param Dashboard $dashboard
+     * @return static
+     */
+    public function dashboard(Dashboard $dashboard): static
+    {
+        $this->dashboard = $dashboard;
+
+        return $this;
+    }
+
+    /**
+     * Get the widgets of the dashboard
+     *
+     * @return Board
+     */
+    public function board(): Board
+    {
+        return new Board($this->getDashboard(), $this, $this->access);
+    }
+
+    /**
+     * Get the dashboard of the application, or one that fits its resources
+     *
+     * @return Dashboard|null
+     */
+    public function getDashboard(): ?Dashboard
+    {
+        $class = config('desk.dashboard', 'App\\Desk\\Dashboard');
+
+        if ($this->dashboard !== null || !is_string($class)) {
+            return $this->dashboard;
+        }
+
+        if (!class_exists($class)) {
+            return new StarterDashboard($this);
+        }
+
+        return is_subclass_of($class, Dashboard::class)
+            ? new $class()
+            : throw new \LogicException("The dashboard [{$class}] has to extend " . Dashboard::class . '.');
     }
 
     /**
@@ -250,7 +299,18 @@ class DeskManager
      */
     public function hasOwnResources(): bool
     {
-        return array_any($this->all(), static fn(Resource $resource): bool => !in_array($resource::class, [UserResource::class, RoleResource::class, MediaResource::class], true));
+        return array_any($this->all(), $this->isOwn(...));
+    }
+
+    /**
+     * Determine if a resource belongs to the application, and does not come with the panel
+     *
+     * @param Resource $resource
+     * @return bool
+     */
+    public function isOwn(Resource $resource): bool
+    {
+        return !in_array($resource::class, [UserResource::class, RoleResource::class, MediaResource::class], true);
     }
 
     /**

@@ -10,6 +10,7 @@ use Doppar\Desk\Form\InvalidForm;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Filters\Filter;
+use Doppar\Desk\Grid\Total;
 use Doppar\Desk\Notifications\Inbox;
 use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
@@ -208,6 +209,10 @@ abstract class Controller
                 'sortable' => $column->isSortable(),
                 'filter' => $column->filter()?->getName(),
                 'icon' => $column->icon(),
+                'totals' => array_map(
+                    static fn(Total $total): array => ['name' => $total->value, 'label' => $column->totalLabel($total)],
+                    $grid->totalsOf($column)
+                ),
             ], $grid->getColumns())),
             'actions' => (object) array_map(static fn(Action $action): array => [
                 'one' => $action->question(1),

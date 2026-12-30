@@ -8,10 +8,12 @@ use Doppar\Desk\Query\Compiler;
 use Doppar\Desk\Query\ParsedFilter;
 use Doppar\Desk\Query\Parser;
 use Doppar\Desk\Query\Related;
+use Doppar\Desk\Query\Unordered;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Roles\Roles;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
+use Phaseolies\Database\Entity\Query\BaseBuilder;
 
 final class GridQuery
 {
@@ -87,6 +89,46 @@ final class GridQuery
         app(Roles::class)->load($rows);
 
         return $rows;
+    }
+
+    /**
+     * Get the totals of all rows that meet the filter
+     *
+     * @param array<string, Total> $totals
+     * @return array<string, mixed>
+     */
+    public function totals(array $totals): array
+    {
+        $columns = $this->grid->getColumns();
+        $query = Unordered::copy($this->rows()->withoutEagerLoad());
+        $places = [];
+        $values = [];
+
+        foreach ($totals as $name => $total) {
+            $summary = $columns[$name]->getSummary();
+
+            if ($total === Total::Own) {
+                $values[$name] = $summary === null ? null : $summary($this->rows());
+
+                continue;
+            }
+
+            if ($columns[$name]->relation() !== null) {
+                throw new \LogicException("The column \"{$name}\" cannot have a total, because its value comes from another table.");
+            }
+
+            $counts = $columns[$name]->counts();
+            $places[$name] = 'desk_total_' . count($places);
+            $query->selectRaw($total->expression($counts === null ? $query->quoteIdentifier($name) : $this->countOf($query, $counts)) . " as {$places[$name]}");
+        }
+
+        if ($places !== []) {
+            $row = array_values($query->get()->all())[0] ?? null;
+            $found = $row instanceof Model ? $row->getAttributes() : (array) $row;
+            $values += array_map(static fn(string $place): mixed => $found[$place] ?? null, $places);
+        }
+
+        return $values;
     }
 
     /**
@@ -203,7 +245,7 @@ final class GridQuery
 
         match (true) {
             $column === null => $query->orderBy($name, $direction),
-            $column->counts() !== null => $this->sortByCount($query, $column->counts(), $direction),
+            $column->counts() !== null => $query->orderByRaw($this->countOf($query, $column->counts()) . " {$direction}"),
             $column->relation() !== null => $this->sortByRelation($query, $column, $direction),
             default => $query->orderBy($name, $direction),
         };
@@ -212,14 +254,13 @@ final class GridQuery
     }
 
     /**
-     * Sort by the number of related rows
+     * Write the number of related rows in SQL
      *
-     * @param Builder $query
+     * @param Builder|BaseBuilder $query
      * @param string $relation
-     * @param string $direction
-     * @return void
+     * @return string
      */
-    private function sortByCount(Builder $query, string $relation, string $direction): void
+    private function countOf(Builder|BaseBuilder $query, string $relation): string
     {
         $model = $this->resource->newEntity();
         $model->{$relation}();
@@ -240,7 +281,7 @@ final class GridQuery
             . $quote($isPivot ? $model->getKeyName() : $model->getLastLocalKey());
         $kept = $deletedAt === null ? '' : " AND {$counted}.{$quote($deletedAt)} IS NULL";
 
-        $query->orderByRaw("(SELECT COUNT(*) FROM {$from} WHERE {$link}{$kept}) {$direction}");
+        return "(SELECT COUNT(*) FROM {$from} WHERE {$link}{$kept})";
     }
 
     /**

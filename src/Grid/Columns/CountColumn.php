@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Grid\Columns;
 
 use Doppar\Desk\Grid\Filters\Filter;
+use Doppar\Desk\Grid\Total;
 use Phaseolies\Database\Entity\Model;
 
 class CountColumn extends NumberColumn
@@ -36,6 +37,16 @@ class CountColumn extends NumberColumn
     public function isEditable(): bool
     {
         return false;
+    }
+
+    /**
+     * Get the totals that fit the kind of column
+     *
+     * @return list<Total>
+     */
+    protected function fittingTotals(): array
+    {
+        return $this->using === null ? [Total::Sum, Total::Average, Total::Lowest, Total::Highest] : [];
     }
 
     /**

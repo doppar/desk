@@ -143,7 +143,7 @@
         getSelection().collapseToEnd();
       };
       input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); save(); } });
-      openPop(buttons.link, el('div', { class: 'dk-link' }, el('label', { class: 'dk-input' }, input),
+      openPop(buttons.link, el('div', { class: 'dk-insert' }, el('label', { class: 'dk-input' }, input),
         el('button', { type: 'button', class: 'dk-button dk-button--main', onclick: save }, 'Apply'),
         open ? el('button', { type: 'button', class: 'dk-round', icon: 'trash', title: 'Remove the link', 'aria-label': 'Remove the link', onclick: () => { input.value = ''; save(); } }) : null), { label: 'Link', width: 360, back: text });
       input.focus();
@@ -188,7 +188,7 @@
       const input = el('input', { type: 'text', autocomplete: 'off', maxlength: '250', placeholder: 'What the picture shows', 'aria-label': 'Description', value: image.alt });
       const save = () => { if (image.alt !== input.value.trim()) { image.alt = input.value.trim(); touch(); } closePop(); };
       input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); save(); } });
-      openPop(image, el('div', { class: 'dk-link' }, el('label', { class: 'dk-input' }, input),
+      openPop(image, el('div', { class: 'dk-insert' }, el('label', { class: 'dk-input' }, input),
         el('button', { type: 'button', class: 'dk-button dk-button--main', onclick: save }, 'Apply'),
         el('button', { type: 'button', class: 'dk-round', icon: 'trash', title: 'Remove the picture', 'aria-label': 'Remove the picture', onclick: () => { closePop(); image.remove(); touch(); text.focus(); } })), { label: 'Picture', width: 380, back: text });
       input.focus();

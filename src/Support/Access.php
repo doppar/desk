@@ -103,6 +103,17 @@ class Access
     }
 
     /**
+     * Determine if the current user may do something that belongs to no resource, such as "dashboard.revenue"
+     *
+     * @param string $ability
+     * @return bool
+     */
+    public function allowsAbility(string $ability): bool
+    {
+        return $this->canOpen() && $this->isGranted($ability) && (!$this->isDefined($ability) || $this->guard->allows($ability));
+    }
+
+    /**
      * Determine if the current user may give somebody a role
      *
      * @param Role $role

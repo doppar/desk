@@ -1,4 +1,4 @@
-<section class="dk-grid" data-dk-grid data-total="[[ $total ?? '' ]]" data-sort="[[ $sorted ]]">
+<section class="dk-grid" data-dk-grid data-total="[[ $total ?? '' ]]" data-sort="[[ $sorted ]]" data-totals="[[ json_encode((object) $chosen) ]]">
     <button type="button" hidden data-dk-trigger ripple:call=""></button>
     #if (!$embedded)
     <header class="dk-heading">
@@ -126,6 +126,25 @@
                         </tr>
                     #endforeach
                 </tbody>
+                #if ($totals !== [])
+                    <tfoot>
+                        <tr data-ripple-key="totals" aria-label="Totals of all rows">
+                            #if ($selectable !== [])
+                                <td class="dk-check" data-ripple-key="total-check"></td>
+                            #endif
+                            #foreach ($shown as $name => $column)
+                                <td data-ripple-key="total-[[ $name ]]" data-label="[[ $column->getLabel() ]]" class="dk-align-[[ $column->getAlign() ]][[ isset($totals[$name]) ? '' : ' is-blank' ]]">
+                                    #if ($grid->totalsOf($column) !== [])
+                                        <button type="button" class="dk-total" data-dk-total="[[ $name ]]" aria-haspopup="dialog" title="[[ isset($totals[$name]) ? $totals[$name]['label'] . ' of all rows that match' : 'Show a total' ]]" aria-label="[[ isset($totals[$name]) ? $column->getLabel() . ', ' . $totals[$name]['label'] : 'Show a total of ' . $column->getLabel() ]]">
+                                            <small>[[ $totals[$name]['label'] ?? 'Total' ]]</small>[[! $totals[$name]['html'] ?? \Doppar\Desk\Support\Icon::svg('plus') !]]
+                                        </button>
+                                    #endif
+                                </td>
+                            #endforeach
+                            <td class="dk-more" data-ripple-key="total-more"></td>
+                        </tr>
+                    </tfoot>
+                #endif
             </table>
             #if ($rows === [])
                 <div class="dk-blank" data-ripple-key="blank">

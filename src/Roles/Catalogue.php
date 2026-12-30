@@ -4,6 +4,7 @@ namespace Doppar\Desk\Roles;
 
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Resource;
+use Doppar\Desk\Widgets\Board;
 
 final class Catalogue
 {
@@ -18,7 +19,7 @@ final class Catalogue
     public function __construct(private readonly DeskManager $desk) {}
 
     /**
-     * Get every resource with what people can be allowed to do with it, in the order of the menu
+     * Get the dashboard and every resource with what people can be allowed to do, in the order of the menu
      *
      * @return list<array{slug: string, label: string, icon: string, group: string, abilities: array<string, string>}>
      */
@@ -33,13 +34,16 @@ final class Catalogue
         uasort($resources, static fn(Resource $a, Resource $b): int => [$groups[$a->group() ?? ''] ?? count($groups), $a->group() ?? '', $a->order(), $a->label()]
             <=> [$groups[$b->group() ?? ''] ?? count($groups), $b->group() ?? '', $b->order(), $b->label()]);
 
-        return $this->entries = array_values(array_map(static fn(Resource $resource): array => [
+        $widgets = $this->desk->board()->abilities();
+        $dashboard = $widgets === [] ? [] : [['slug' => Board::SLUG, 'label' => 'Dashboard', 'icon' => 'grid', 'group' => '', 'abilities' => $widgets]];
+
+        return $this->entries = [...$dashboard, ...array_values(array_map(static fn(Resource $resource): array => [
             'slug' => $resource->slug(),
             'label' => $resource->label(),
             'icon' => $resource->icon(),
             'group' => $resource->group() ?? '',
             'abilities' => ['view' => 'View'] + $resource->abilities(),
-        ], $resources));
+        ], $resources))];
     }
 
     /**

@@ -5,6 +5,7 @@ namespace Doppar\Desk;
 use Doppar\Authorizer\Authorizer;
 use Doppar\Desk\Account\Users;
 use Doppar\Desk\Console\MakeAdministratorCommand;
+use Doppar\Desk\Console\MakeDashboardCommand;
 use Doppar\Desk\Console\MakeResourceCommand;
 use Doppar\Desk\Http\AccountController;
 use Doppar\Desk\Http\AssetController;
@@ -15,6 +16,7 @@ use Doppar\Desk\Http\MediaController;
 use Doppar\Desk\Http\PageController;
 use Doppar\Desk\Http\RecordController;
 use Doppar\Desk\Http\RelatedController;
+use Doppar\Desk\Http\WidgetController;
 use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Roles\ForgetRoles;
 use Doppar\Desk\Roles\Roles;
@@ -64,7 +66,7 @@ class DeskLauncher extends ServiceLauncher
             __DIR__ . '/../config/desk.php' => config_path('desk.php'),
         ], 'config');
 
-        $this->commands([MakeResourceCommand::class, MakeAdministratorCommand::class]);
+        $this->commands([MakeResourceCommand::class, MakeDashboardCommand::class, MakeAdministratorCommand::class]);
 
         $this->followUsers();
         $this->registerRoutes();
@@ -129,6 +131,7 @@ class DeskLauncher extends ServiceLauncher
             ['post', '/inbox/{id}', [InboxController::class, 'mark']],
             ['post', '/inbox/{id}/delete', [InboxController::class, 'destroy']],
             ['get', '', [PageController::class, 'home']],
+            ['get', '/dashboard/{widget}', [WidgetController::class, 'show']],
             ['get', '/{resource}', [PageController::class, 'show']],
             ['get', '/{resource}/options', [GridController::class, 'options']],
             ['get', '/{resource}/counts', [GridController::class, 'counts']],

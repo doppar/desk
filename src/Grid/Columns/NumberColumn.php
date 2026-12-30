@@ -2,70 +2,57 @@
 
 namespace Doppar\Desk\Grid\Columns;
 
+use Doppar\Desk\Grid\Concerns\HasNumberFormat;
 use Doppar\Desk\Grid\Filters\Filter;
 use Doppar\Desk\Grid\Filters\NumberFilter;
+use Doppar\Desk\Grid\Total;
 use Doppar\Desk\Support\Text;
 use Phaseolies\Database\Entity\Model;
 
 class NumberColumn extends Column
 {
+    use HasNumberFormat;
+
     protected string $align = 'end';
 
-    protected int $decimals = 0;
-
-    protected string $prefix = '';
-
-    protected string $suffix = '';
-
     /**
-     * Show this many decimals
+     * Show the sum of all rows under the column
      *
-     * @param int $decimals
      * @return static
      */
-    public function decimals(int $decimals): static
+    public function sum(): static
     {
-        $this->decimals = $decimals;
-
-        return $this;
+        return $this->total(Total::Sum);
     }
 
     /**
-     * Show the number as money
+     * Show the average of all rows under the column
      *
-     * @param string $symbol
-     * @param int $decimals
      * @return static
      */
-    public function money(string $symbol = '$', int $decimals = 2): static
+    public function average(): static
     {
-        return $this->prefix($symbol)->decimals($decimals);
+        return $this->total(Total::Average);
     }
 
     /**
-     * Show text before the number
+     * Show the lowest value of all rows under the column
      *
-     * @param string $prefix
      * @return static
      */
-    public function prefix(string $prefix): static
+    public function lowest(): static
     {
-        $this->prefix = $prefix;
-
-        return $this;
+        return $this->total(Total::Lowest);
     }
 
     /**
-     * Show text after the number
+     * Show the highest value of all rows under the column
      *
-     * @param string $suffix
      * @return static
      */
-    public function suffix(string $suffix): static
+    public function highest(): static
     {
-        $this->suffix = $suffix;
-
-        return $this;
+        return $this->total(Total::Highest);
     }
 
     /**
@@ -101,10 +88,38 @@ class NumberColumn extends Column
             return Text::escape(Text::plain($value));
         }
 
-        $sign = $value < 0 ? '−' : '';
-        $number = $sign . $this->prefix . number_format(abs($value + 0), $this->decimals) . $this->suffix;
+        return '<span class="dk-number">' . Text::escape($this->written($value + 0)) . '</span>';
+    }
 
-        return '<span class="dk-number">' . Text::escape($number) . '</span>';
+    /**
+     * Get the totals that fit the kind of column
+     *
+     * @return list<Total>
+     */
+    protected function fittingTotals(): array
+    {
+        $totals = [Total::Filled, Total::Missing, Total::Different];
+
+        return $this->using === null ? [Total::Sum, Total::Average, Total::Lowest, Total::Highest, ...$totals] : $totals;
+    }
+
+    /**
+     * Turn a value of the column that stands for all rows into HTML
+     *
+     * @param Total $total
+     * @param mixed $value
+     * @return string
+     */
+    protected function formatTotal(Total $total, mixed $value): string
+    {
+        if (!is_numeric($value)) {
+            return parent::formatTotal($total, $value);
+        }
+
+        $isWhole = round($value + 0, 1) === round($value + 0);
+        $decimals = $total === Total::Average && !$isWhole ? max(1, $this->decimals) : null;
+
+        return '<span class="dk-number">' . Text::escape($this->written($value + 0, $decimals)) . '</span>';
     }
 
     /**

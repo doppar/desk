@@ -10,6 +10,8 @@ use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Roles\RoleResource;
 use Doppar\Desk\Roles\Roles;
+use Doppar\Desk\Widgets\Board;
+use Doppar\Desk\Widgets\Widget;
 use Doppar\Ripple\Facade\Ripple;
 use Phaseolies\Application;
 use Phaseolies\Http\Request;
@@ -21,15 +23,24 @@ class PageController extends Controller
     /**
      * Show the dashboard
      *
+     * @param Request $request
      * @return Response
      */
-    public function home(): Response
+    public function home(Request $request): Response
     {
         $this->authorize();
+        $board = $this->desk->board();
+        $widgets = $board->visible();
+        $period = $board->period($this->text($request, 'period'));
 
         return $this->page('desk::dashboard', [
             'title' => 'Dashboard',
             'isHome' => true,
+            'widgets' => $widgets,
+            'periods' => array_any($widgets, static fn(Widget $widget): bool => $widget->isDated()) ? $board->periods() : [],
+            'period' => $period,
+            'hasWelcome' => $board->hasWelcome() || $widgets === [],
+            'schema' => ['url' => $this->desk->url(Board::SLUG), 'period' => $period],
             'isNew' => !$this->desk->hasOwnResources(),
             'isShut' => app(Roles::class)->isActive() && $this->desk->visible() === [],
             'release' => $this->release(),
