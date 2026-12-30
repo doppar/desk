@@ -1,0 +1,89 @@
+<?php
+
+namespace Doppar\Desk\Support;
+
+final class Icon
+{
+    private const PATHS = [
+        'table' => '<path d="M3 4h18v16H3zM3 10h18M9 4v16"/>',
+        'file' => '<path d="M5 3h9l5 5v13H5zM14 3v5h5M9 13h6M9 17h6"/>',
+        'users' => '<path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/>',
+        'tag' => '<path d="M3 3h9l9 9-9 9-9-9zM7.5 7.5h.01"/>',
+        'box' => '<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/>',
+        'cart' => '<path d="M2 3h3l3 13h11l2-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/>',
+        'folder' => '<path d="M3 5h6l2 3h10v11H3z"/>',
+        'message' => '<path d="M3 4h18v13H10l-5 4v-4H3z"/>',
+        'settings' => '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+        'filter' => '<path d="M3 5h18M6 12h12M10 19h4"/>',
+        'search' => '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+        'columns' => '<path d="M3 4h18v16H3zM9 4v16M15 4v16"/>',
+        'more' => '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
+        'close' => '<path d="M5 5l14 14M19 5 5 19"/>',
+        'left' => '<path d="m15 5-7 7 7 7"/>',
+        'right' => '<path d="m9 5 7 7-7 7"/>',
+        'up' => '<path d="m6 15 6-6 6 6"/>',
+        'down' => '<path d="m6 9 6 6 6-6"/>',
+        'sort' => '<path d="m8 9 4-4 4 4M8 15l4 4 4-4"/>',
+        'pencil' => '<path d="M4 20h4L20 8l-4-4L4 16z"/>',
+        'trash' => '<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 11v6M14 11v6"/>',
+        'check' => '<path d="m4 12 5 5L20 6"/>',
+        'eye' => '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+        'eye-off' => '<path d="M4 4l16 16M9 5.5A9 9 0 0 1 12 5c6 0 10 7 10 7a18 18 0 0 1-3 3.6M6 7.500A18 18 0 0 0 2 12s4 7 10 7a9 9 0 0 0 4-1"/>',
+        'sun' => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500 19 19M5 19l1.500-1.500M17.500 6.500 19 5"/>',
+        'moon' => '<path d="M20 14A8.500 8.500 0 1 1 10 4a7 7 0 0 0 10 10z"/>',
+        'screen' => '<path d="M3 4h18v12H3zM8 21h8M12 16v5"/>',
+        'menu' => '<path d="M3 6h18M3 12h18M3 18h18"/>',
+        'leave' => '<path d="M14 4h6v16h-6M10 8l-4 4 4 4M6 12h10"/>',
+        'text' => '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+        'hash' => '<path d="M5 9h15M4 15h15M10 4 8 20M16 4l-2 16"/>',
+        'calendar' => '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',
+        'status' => '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.500"/>',
+        'success' => '<circle cx="12" cy="12" r="9"/><path d="m8 12.500 3 3 5-6"/>',
+        'danger' => '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
+        'warning' => '<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>',
+        'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+        'draft' => '<circle cx="12" cy="12" r="9" stroke-dasharray="3.500 3.570"/>',
+        'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        'star' => '<path d="m12 3 2.800 5.700 6.200.900-4.500 4.400 1 6.200-5.500-2.900-5.500 2.900 1-6.200L3 9.600l6.200-.900z"/>',
+        'shield' => '<path d="M12 3 4 6v6c0 5 3.500 8 8 9 4.500-1 8-4 8-9V6zM8.500 12l2.500 2.500 4.500-5"/>',
+        'send' => '<path d="M21 3 3 10l7 4 4 7zM21 3 10 14"/>',
+        'lock' => '<path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/>',
+        'order' => '<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>',
+        'sliders' => '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h9M17 18h3"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>',
+        'plus' => '<path d="M12 5v14M5 12h14"/>',
+        'grip' => '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
+        'arrow-up' => '<path d="M12 20V4M5 11l7-7 7 7"/>',
+        'arrow-down' => '<path d="M12 4v16M5 13l7 7 7-7"/>',
+        'arrow-left' => '<path d="M20 12H4M11 5l-7 7 7 7"/>',
+        'arrow-right' => '<path d="M4 12h16M13 5l7 7-7 7"/>',
+        'code' => '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>',
+        'open' => '<path d="M4 4h16v16H4zM14 4v16"/>',
+        'external' => '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
+        'bookmark' => '<path d="M6 3h12v18l-6-5-6 5z"/>',
+        'keyboard' => '<path d="M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>',
+        'link' => '<path d="M10 14a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l1-1"/>',
+    ];
+
+    /**
+     * Get an icon as HTML
+     *
+     * @param string $name
+     * @return string
+     */
+    public static function svg(string $name): string
+    {
+        $path = self::PATHS[$name] ?? self::PATHS['table'];
+
+        return '<svg class="dk-icon" viewBox="0 0 24 24" aria-hidden="true">' . $path . '</svg>';
+    }
+
+    /**
+     * Get every icon for the browser
+     *
+     * @return array<string, string>
+     */
+    public static function all(): array
+    {
+        return array_map(self::svg(...), array_combine(array_keys(self::PATHS), array_keys(self::PATHS)));
+    }
+}

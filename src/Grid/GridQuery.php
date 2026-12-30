@@ -1,0 +1,273 @@
+<?php
+
+namespace Doppar\Desk\Grid;
+
+use Doppar\Desk\Grid\Columns\Column;
+use Doppar\Desk\Grid\Filters\Filter;
+use Doppar\Desk\Query\Compiler;
+use Doppar\Desk\Query\ParsedFilter;
+use Doppar\Desk\Query\Parser;
+use Doppar\Desk\Query\Related;
+use Doppar\Desk\Resource;
+use Phaseolies\Database\Entity\Builder;
+use Phaseolies\Database\Entity\Model;
+
+final class GridQuery
+{
+    /**
+     * @var array<string, Filter>
+     */
+    private array $filters;
+
+    private Compiler $compiler;
+
+    private ParsedFilter $filter;
+
+    /**
+     * @param Resource $resource
+     * @param Grid $grid
+     * @param string $filter
+     */
+    public function __construct(
+        private readonly Resource $resource,
+        private readonly Grid $grid,
+        string $filter = '',
+    ) {
+        $this->filters = $grid->getFilters();
+        $this->compiler = new Compiler($this->filters, $grid->getSearchable());
+        $this->filter = $this->compiler->check((new Parser())->parse($filter));
+    }
+
+    /**
+     * Get the filter as it was understood
+     *
+     * @return ParsedFilter
+     */
+    public function filter(): ParsedFilter
+    {
+        return $this->filter;
+    }
+
+    /**
+     * Get the filters of the grid
+     *
+     * @return array<string, Filter>
+     */
+    public function filters(): array
+    {
+        return $this->filters;
+    }
+
+    /**
+     * Get the rows that meet the filter, in no particular order
+     *
+     * @return Builder
+     */
+    public function rows(): Builder
+    {
+        return $this->compiler->apply($this->resource->query(), $this->filter);
+    }
+
+    /**
+     * Get the rows of one page, and one more when another page follows
+     *
+     * @param list<Column> $columns
+     * @param string $sort
+     * @param int $page
+     * @param int $perPage
+     * @return list<Model>
+     */
+    public function page(array $columns, string $sort, int $page, int $perPage): array
+    {
+        $query = $this->load($this->rows(), $columns);
+        $this->sort($query, $sort);
+
+        return array_values($query->limit($perPage + 1)->offset(($page - 1) * $perPage)->get()->all());
+    }
+
+    /**
+     * Find one row of the resource
+     *
+     * @param string $key
+     * @param list<Column> $columns
+     * @return Model|null
+     */
+    public function find(string $key, array $columns = []): ?Model
+    {
+        if ($key === '') {
+            return null;
+        }
+
+        $record = $this->load($this->resource->query(), $columns)
+            ->where($this->keyName(), $this->castKey($key))
+            ->first();
+
+        return $record instanceof Model ? $record : null;
+    }
+
+    /**
+     * Get the options of a filter, counted among the rows that meet the other filters
+     *
+     * @param string $name
+     * @param string $search
+     * @return list<array{value: string, label: string, count: int|null, color: string|null, icon: string|null}>
+     */
+    public function choices(string $name, string $search = ''): array
+    {
+        if (!isset($this->filters[$name])) {
+            return [];
+        }
+
+        $others = $this->filter->isValid() ? $this->filter->without($name) : new ParsedFilter(null);
+
+        return $this->filters[$name]->choices(
+            $this->compiler->apply($this->resource->query(), $others),
+            $search,
+            $this->grid->isCounted()
+        );
+    }
+
+    /**
+     * Get the name of the primary key
+     *
+     * @return string
+     */
+    public function keyName(): string
+    {
+        return $this->resource->newEntity()->getKeyName();
+    }
+
+    /**
+     * Get a key of the browser in the type of the database
+     *
+     * @param string $key
+     * @return int|string
+     */
+    public function castKey(string $key): int|string
+    {
+        return preg_match('/^(0|[1-9]\d{0,17})$/', $key) === 1 ? (int) $key : $key;
+    }
+
+    /**
+     * Load what the columns need together with the rows
+     *
+     * @param Builder $query
+     * @param list<Column> $columns
+     * @return Builder
+     */
+    private function load(Builder $query, array $columns): Builder
+    {
+        $relations = [];
+        $counts = [];
+
+        foreach ($columns as $column) {
+            $relations[] = $column->relation();
+            $counts[] = $column->counts();
+        }
+
+        foreach (array_unique(array_filter($relations)) as $relation) {
+            $query->embed($relation);
+        }
+
+        foreach (array_unique(array_filter($counts)) as $relation) {
+            $query->embedCount($relation);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Sort a query, always with the primary key at the end so that pages do not overlap
+     *
+     * @param Builder $query
+     * @param string $sort
+     * @return void
+     */
+    private function sort(Builder $query, string $sort): void
+    {
+        $key = $this->keyName();
+        $descending = str_starts_with($sort, '-');
+        $name = ltrim($sort, '-');
+        $column = $this->grid->getColumns()[$name] ?? null;
+        $direction = $descending ? 'DESC' : 'ASC';
+
+        if ($name === '' || $name === $key) {
+            $query->orderBy($key, $sort === '' ? 'DESC' : $direction);
+
+            return;
+        }
+
+        match (true) {
+            $column === null => $query->orderBy($name, $direction),
+            $column->counts() !== null => $this->sortByCount($query, $column->counts(), $direction),
+            $column->relation() !== null => $this->sortByRelation($query, $column, $direction),
+            default => $query->orderBy($name, $direction),
+        };
+
+        $query->orderBy($key, $direction);
+    }
+
+    /**
+     * Sort by the number of related rows
+     *
+     * @param Builder $query
+     * @param string $relation
+     * @param string $direction
+     * @return void
+     */
+    private function sortByCount(Builder $query, string $relation, string $direction): void
+    {
+        $model = $this->resource->newEntity();
+        $model->{$relation}();
+        $related = Related::entity($model);
+        $quote = $query->quoteIdentifier(...);
+        $isPivot = $model->getLastRelationType() === 'bindToMany';
+        $rows = $quote('desk_rows');
+        $counted = $quote('desk_related');
+        $table = $quote($related->getTable());
+        $foreignKey = $quote($model->getLastForeignKey());
+        $deletedAt = $related->getSoftDeleteColumn();
+
+        $from = $isPivot
+            ? "{$quote((string) $model->getLastPivotTable())} AS {$rows} INNER JOIN {$table} AS {$counted}"
+                . " ON {$counted}.{$quote($related->getKeyName())} = {$rows}.{$quote((string) $model->getLastRelatedKey())}"
+            : "{$table} AS {$counted}";
+        $link = ($isPivot ? $rows : $counted) . ".{$foreignKey} = {$quote($model->getTable())}."
+            . $quote($isPivot ? $model->getKeyName() : $model->getLastLocalKey());
+        $kept = $deletedAt === null ? '' : " AND {$counted}.{$quote($deletedAt)} IS NULL";
+
+        $query->orderByRaw("(SELECT COUNT(*) FROM {$from} WHERE {$link}{$kept}) {$direction}");
+    }
+
+    /**
+     * Sort by a column of the row that each row belongs to
+     *
+     * @param Builder $query
+     * @param Column $column
+     * @param string $direction
+     * @return void
+     */
+    private function sortByRelation(Builder $query, Column $column, string $direction): void
+    {
+        $model = $this->resource->newEntity();
+        $relation = (string) $column->relation();
+
+        if (!str_contains($relation, '.') && method_exists($model, $relation)) {
+            $model->{$relation}();
+        }
+
+        if (str_contains($relation, '.') || $model->getLastRelationType() !== 'bindTo') {
+            throw new \LogicException("The column \"{$column->getName()}\" cannot be sorted. Only a relation defined with bindTo can.");
+        }
+
+        $related = Related::entity($model);
+        $table = $related->getTable();
+        $alias = 'desk_sort';
+        $quote = $query->quoteIdentifier(...);
+
+        $query->orderByRaw(
+            "(SELECT {$quote($alias)}.{$quote($column->attribute())} FROM {$quote($table)} AS {$quote($alias)}"
+            . " WHERE {$quote($alias)}.{$quote($model->getLastForeignKey())} = {$quote($model->getTable())}.{$quote($model->getLastLocalKey())}) {$direction}"
+        );
+    }
+}

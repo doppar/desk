@@ -1,0 +1,111 @@
+<?php
+
+namespace Doppar\Desk\Grid\Concerns;
+
+use Doppar\Desk\Support\Text;
+
+trait HasOptions
+{
+    /**
+     * @var array<int|string, string>
+     */
+    protected array $options = [];
+
+    /**
+     * @var array<int|string, string>
+     */
+    protected array $colors = [];
+
+    /**
+     * @var array<int|string, string>
+     */
+    protected array $icons = [];
+
+    /**
+     * Set the stored values and the text to show for each, from an array or an enum class
+     *
+     * @param array<int|string, string>|class-string<\BackedEnum> $options
+     * @return static
+     */
+    public function options(array|string $options): static
+    {
+        if (is_string($options)) {
+            $cases = $options::cases();
+            $options = array_combine(
+                array_map(static fn(\BackedEnum $case): int|string => $case->value, $cases),
+                array_map(static fn(\BackedEnum $case): string => Text::headline($case->name), $cases)
+            );
+        }
+
+        $this->options = array_is_list($options) && $options !== []
+            ? array_combine($options, array_map(Text::headline(...), $options))
+            : $options;
+
+        return $this;
+    }
+
+    /**
+     * Set the color of each stored value: success, warning, danger, info, accent or neutral
+     *
+     * @param array<int|string, string> $colors
+     * @return static
+     */
+    public function colors(array $colors): static
+    {
+        $this->colors = $colors;
+
+        return $this;
+    }
+
+    /**
+     * Set the icon of each stored value, in place of the one that fits its color
+     *
+     * @param array<int|string, string> $icons
+     * @return static
+     */
+    public function icons(array $icons): static
+    {
+        $this->icons = $icons;
+
+        return $this;
+    }
+
+    /**
+     * Get the stored values with their text
+     *
+     * @return array<int|string, string>
+     */
+    public function getOptions(): array
+    {
+        return $this->options;
+    }
+
+    /**
+     * Get the color of a stored value
+     *
+     * @param int|string $value
+     * @return string
+     */
+    public function colorOf(int|string $value): string
+    {
+        return $this->colors[$value] ?? 'neutral';
+    }
+
+    /**
+     * Get the icon of a stored value
+     *
+     * @param int|string $value
+     * @return string
+     */
+    public function iconOf(int|string $value): string
+    {
+        return $this->icons[$value] ?? match ($this->colorOf($value)) {
+            'success' => 'success',
+            'warning' => 'warning',
+            'danger' => 'danger',
+            'info' => 'info',
+            'accent' => 'star',
+            default => 'draft',
+        };
+    }
+}

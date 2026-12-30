@@ -1,0 +1,302 @@
+<?php
+
+namespace Doppar\Desk\Grid;
+
+use Doppar\Desk\Grid\Actions\Action;
+use Doppar\Desk\Grid\Columns\Column;
+use Doppar\Desk\Grid\Filters\Filter;
+
+class Grid
+{
+    /**
+     * @var array<string, Column>
+     */
+    protected array $columns = [];
+
+    /**
+     * @var array<string, Column>
+     */
+    protected array $details = [];
+
+    /**
+     * @var array<string, Filter>
+     */
+    protected array $filters = [];
+
+    /**
+     * @var array<string, View>
+     */
+    protected array $views = [];
+
+    /**
+     * @var array<string, Action>
+     */
+    protected array $actions = [];
+
+    protected string $sort = '';
+
+    protected int $perPage = 25;
+
+    protected bool $counted = true;
+
+    protected ?string $emptyText = null;
+
+    /**
+     * Set the columns
+     *
+     * @param list<Column> $columns
+     * @return static
+     */
+    public function columns(array $columns): static
+    {
+        $this->columns = [];
+
+        foreach ($columns as $column) {
+            $this->columns[$column->getName()] = $column;
+        }
+
+        return $this;
+    }
+
+    /**
+     * Add filters besides those of the filterable columns
+     *
+     * @param list<Filter> $filters
+     * @return static
+     */
+    public function filters(array $filters): static
+    {
+        $this->filters = [];
+
+        foreach ($filters as $filter) {
+            $this->filters[$filter->getName()] = $filter;
+        }
+
+        return $this;
+    }
+
+    /**
+     * Set the tabs above the grid
+     *
+     * @param list<View> $views
+     * @return static
+     */
+    public function views(array $views): static
+    {
+        $this->views = [];
+
+        foreach ($views as $view) {
+            $this->views[$view->getName()] = $view;
+        }
+
+        return $this;
+    }
+
+    /**
+     * Set what people can do with rows
+     *
+     * @param list<Action> $actions
+     * @return static
+     */
+    public function actions(array $actions): static
+    {
+        $this->actions = [];
+
+        foreach ($actions as $action) {
+            $this->actions[$action->getName()] = $action;
+        }
+
+        return $this;
+    }
+
+    /**
+     * Show more values in the side panel than there are columns
+     *
+     * @param list<Column> $details
+     * @return static
+     */
+    public function details(array $details): static
+    {
+        $this->details = [];
+
+        foreach ($details as $column) {
+            $this->details[$column->getName()] = $column;
+        }
+
+        return $this;
+    }
+
+    /**
+     * Set the column to sort by at first, with a minus in front for the highest first
+     *
+     * @param string $sort
+     * @return static
+     */
+    public function sort(string $sort): static
+    {
+        $this->sort = $sort;
+
+        return $this;
+    }
+
+    /**
+     * Set the number of rows on a page
+     *
+     * @param int $perPage
+     * @return static
+     */
+    public function perPage(int $perPage): static
+    {
+        $this->perPage = max(1, $perPage);
+
+        return $this;
+    }
+
+    /**
+     * Leave out every count, so that a huge table stays fast
+     *
+     * @return static
+     */
+    public function countless(): static
+    {
+        $this->counted = false;
+
+        return $this;
+    }
+
+    /**
+     * Set the text for a grid without rows
+     *
+     * @param string $text
+     * @return static
+     */
+    public function emptyText(string $text): static
+    {
+        $this->emptyText = $text;
+
+        return $this;
+    }
+
+    /**
+     * Get the columns
+     *
+     * @return array<string, Column>
+     */
+    public function getColumns(): array
+    {
+        return $this->columns;
+    }
+
+    /**
+     * Get the values of the side panel
+     *
+     * @return array<string, Column>
+     */
+    public function getDetails(): array
+    {
+        return $this->columns + $this->details;
+    }
+
+    /**
+     * Get every filter by the name that is typed
+     *
+     * @return array<string, Filter>
+     */
+    public function getFilters(): array
+    {
+        $filters = [];
+
+        foreach ($this->columns as $column) {
+            $filter = $column->filter();
+
+            if ($filter !== null) {
+                $filters[$filter->getName()] = $filter;
+            }
+        }
+
+        return [...$filters, ...$this->filters];
+    }
+
+    /**
+     * Get the tabs above the grid
+     *
+     * @return array<string, View>
+     */
+    public function getViews(): array
+    {
+        return $this->views;
+    }
+
+    /**
+     * Get what people can do with rows
+     *
+     * @return array<string, Action>
+     */
+    public function getActions(): array
+    {
+        return $this->actions;
+    }
+
+    /**
+     * Get the columns that are searched
+     *
+     * @return list<string>
+     */
+    public function getSearchable(): array
+    {
+        return array_keys(array_filter($this->columns, static fn(Column $column): bool => $column->isSearchable()));
+    }
+
+    /**
+     * Get the column to sort by at first
+     *
+     * @return string
+     */
+    public function getSort(): string
+    {
+        return $this->sort;
+    }
+
+    /**
+     * Get the number of rows on a page
+     *
+     * @return int
+     */
+    public function getPerPage(): int
+    {
+        return $this->perPage;
+    }
+
+    /**
+     * Get the page sizes to pick from
+     *
+     * @return list<int>
+     */
+    public function getPageSizes(): array
+    {
+        $sizes = array_unique([10, 25, 50, 100, $this->perPage]);
+        sort($sizes);
+
+        return $sizes;
+    }
+
+    /**
+     * Determine if rows are counted
+     *
+     * @return bool
+     */
+    public function isCounted(): bool
+    {
+        return $this->counted;
+    }
+
+    /**
+     * Get the text for a grid without rows
+     *
+     * @return string|null
+     */
+    public function getEmptyText(): ?string
+    {
+        return $this->emptyText;
+    }
+}

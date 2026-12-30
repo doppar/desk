@@ -1,0 +1,148 @@
+<?php
+
+namespace Doppar\Desk\Tests;
+
+use Doppar\Authorizer\Authorizer;
+use Doppar\Desk\DeskManager;
+use Doppar\Desk\Grid\GridQuery;
+use Doppar\Desk\Support\Access;
+use Doppar\Desk\Tests\Support\Article;
+use Doppar\Desk\Tests\Support\ArticleResource;
+use Doppar\Desk\Tests\Support\TestContainer;
+use Doppar\Desk\Views\ViewStore;
+use PDO;
+use Phaseolies\Config\Config;
+use Phaseolies\Database\Database;
+use Phaseolies\DI\Container;
+use Phaseolies\Http\Exceptions\HttpException;
+use Phaseolies\Http\Request;
+use Phaseolies\Translation\FileLoader;
+use Phaseolies\Translation\Translator;
+use PHPUnit\Framework\TestCase as BaseTestCase;
+
+abstract class TestCase extends BaseTestCase
+{
+    protected TestContainer $container;
+
+    protected PDO $pdo;
+
+    protected Authorizer $guard;
+
+    protected function setUp(): void
+    {
+        $this->container = new TestContainer();
+        Container::setInstance($this->container);
+
+        $dsn = getenv('DESK_TEST_DSN') ?: 'sqlite::memory:';
+        $driver = strstr($dsn, ':', true);
+
+        $config = [
+            'database' => ['default' => 'default', 'connections' => ['default' => ['driver' => $driver]]],
+            'desk' => ['path' => 'desk', 'ability' => 'viewDesk', 'saved_views' => true, 'selection_limit' => 3],
+        ];
+
+        $this->container->singleton('config', static fn() => new class($config) {
+            /**
+             * @param array<string, mixed> $items
+             */
+            public function __construct(private readonly array $items) {}
+
+            public function get(?string $key = null, mixed $default = null): mixed
+            {
+                $value = $this->items;
+
+                foreach (explode('.', (string) $key) as $segment) {
+                    if (!is_array($value) || !array_key_exists($segment, $value)) {
+                        return $default;
+                    }
+
+                    $value = $value[$segment];
+                }
+
+                return $value;
+            }
+        });
+        $this->container->singleton('abort', static fn() => new class {
+            public function abort(int $code, string $message = ''): never
+            {
+                throw HttpException::fromStatusCode($code, $message);
+            }
+        });
+        $this->container->singleton('log', static fn() => new class {
+            /**
+             * @param array<int, mixed> $arguments
+             */
+            public function __call(string $name, array $arguments): void {}
+        });
+        $this->container->instance('translator', new Translator(new FileLoader(__DIR__ . '/Support/lang'), 'en'));
+        $this->container->instance('request', new Request());
+
+        Config::initialize();
+        (new \ReflectionProperty(Config::class, 'config'))->setValue(null, $config);
+
+        $this->pdo = new PDO($dsn, getenv('DESK_TEST_USER') ?: null, getenv('DESK_TEST_PASSWORD') ?: null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        (new \ReflectionProperty(Database::class, 'connections'))->setValue(null, ['default' => $this->pdo]);
+        $this->container->singleton('schema', static fn() => new \Phaseolies\Database\Migration\Schema());
+        $this->container->singleton('db', static fn() => new Database('default'));
+
+        $this->createTables();
+
+        $this->guard = new Authorizer();
+        $this->guard->resolveUserUsing(static fn(): object => (object) ['id' => 7]);
+        $this->guard->define('viewDesk', static fn(object $user): bool => true);
+
+        $access = new Access($this->guard);
+        $this->container->instance(Access::class, $access);
+        $this->container->instance(ViewStore::class, new ViewStore());
+        $this->container->instance(DeskManager::class, (new DeskManager($access))->resources([ArticleResource::class]));
+    }
+
+    protected function tearDown(): void
+    {
+        (new \ReflectionProperty(Database::class, 'connections'))->setValue(null, []);
+        Container::forgetInstance();
+    }
+
+    protected function createTables(): void
+    {
+        foreach (['article_label', 'articles', 'labels', 'authors', 'desk_views'] as $table) {
+            $this->pdo->exec("DROP TABLE IF EXISTS {$table}");
+        }
+
+        $statements = [
+            'CREATE TABLE authors (id INTEGER PRIMARY KEY, name VARCHAR(255))',
+            'CREATE TABLE labels (id INTEGER PRIMARY KEY, name VARCHAR(255))',
+            'CREATE TABLE articles (id INTEGER PRIMARY KEY, title VARCHAR(255), status INTEGER, views INTEGER, author_id INTEGER, created_at TIMESTAMP NULL)',
+            'CREATE TABLE article_label (article_id INTEGER, label_id INTEGER)',
+            'INSERT INTO authors VALUES (1, \'Ada\'), (2, \'Grace Hopper\')',
+            'INSERT INTO labels VALUES (1, \'PHP\'), (2, \'News\'), (3, \'Unused\')',
+            'INSERT INTO articles VALUES (1, \'First steps\', 1, 10, 2, \'2026-12-01 10:00:00\'), (2, \'Second look\', 0, 500, 1, \'2026-12-30 08:00:00\'), (3, \'Third time\', 1, NULL, 1, \'2025-06-15 12:00:00\'), (4, \'Fourth "one"\', NULL, 40, NULL, NULL)',
+            'INSERT INTO article_label VALUES (1, 1), (1, 2), (2, 1)',
+        ];
+
+        foreach ($statements as $statement) {
+            $this->pdo->exec($statement);
+        }
+
+        $migration = require dirname(__DIR__) . '/database/migrations/2026_12_30_000000_create_desk_views_table.php';
+        $migration->up();
+    }
+
+    protected function query(string $filter = ''): GridQuery
+    {
+        $resource = new ArticleResource();
+
+        return new GridQuery($resource, $resource->getGrid(), $filter);
+    }
+
+    /**
+     * @return list<int>
+     */
+    protected function ids(string $filter): array
+    {
+        $query = $this->query($filter);
+        $this->assertSame([], $query->filter()->problems, $filter);
+
+        return array_map(static fn(Article $article): int => (int) $article->id, $query->rows()->orderBy('id')->get()->all());
+    }
+}
