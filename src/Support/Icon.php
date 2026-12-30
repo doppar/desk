@@ -59,6 +59,7 @@ final class Icon
         'order' => '<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>',
         'sliders' => '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h9M17 18h3"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>',
         'plus' => '<path d="M12 5v14M5 12h14"/>',
+        'sum' => '<path d="M18 7V4H6l7 8-7 8h12v-3"/>',
         'grip' => '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
         'arrow-up' => '<path d="M12 20V4M5 11l7-7 7 7"/>',
         'arrow-down' => '<path d="M12 4v16M5 13l7 7 7-7"/>',

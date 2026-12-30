@@ -1222,7 +1222,7 @@
     };
 
     return {
-      nodes: [el('div', { class: 'dk-date' },
+      nodes: [el('div', { class: 'dk-dates' },
         el('div', { class: 'dk-date__periods' }, presets),
         el('div', { class: 'dk-date__calendar' },
           el('div', { class: 'dk-form__pair' }, start, end),
@@ -1589,10 +1589,25 @@
       group(column.filter ? item('filter', 'Filter by this', () => openFacet(column.filter, button)) : null,
         at > 0 ? item('arrow-left', 'Move left', () => move(-1)) : null,
         at < shown.length - 1 ? item('arrow-right', 'Move right', () => move(1)) : null),
+      group(column.totals.length ? item('sum', 'Total', () => openTotal(name, button)) : null),
       group(shown.length > 1 ? item('eye-off', 'Hide column', () => showColumns(shown.filter((other) => other !== name))) : null,
         shown.length > 1 ? item('columns', 'Hide all others', () => showColumns([name])) : null),
     ].filter(Boolean), { label: column.label });
     pop.node.querySelector('button').focus();
+  }
+
+  /** Pick what shows under a column for all rows that match. */
+  function openTotal(name, button) {
+    const { label, totals } = columns.get(name);
+    const now = JSON.parse(grid().dataset.totals)[name] || '';
+    const pick = (value, text) => el('button', {
+      type: 'button', class: 'dk-option', role: 'radio', 'aria-checked': String(now === value), onclick: () => { closePop(); if (now !== value) call('totalBy', name, value); },
+    }, el('span', {}, text), el('i', { class: 'dk-option__tick', icon: 'check' }));
+    openPop(button, [
+      el('div', { class: 'dk-pop__head' }, `Total of ${label}`),
+      el('div', { class: 'dk-pop__list', role: 'radiogroup', 'aria-label': `Total of ${label}` }, pick('', 'None'), totals.map((total) => pick(total.name, total.label))),
+    ], { label: `Total of ${label}`, width: 220 });
+    (pop.node.querySelector('[aria-checked="true"]') || pop.node.querySelector('button')).focus();
   }
 
   function openColumns(button) {
@@ -2098,6 +2113,7 @@
       else openFilters(target);
     } else if ((target = hit('[data-dk-sort]'))) openSort(target);
     else if ((target = hit('[data-dk-head]'))) openHead(target.dataset.dkHead, target);
+    else if ((target = hit('[data-dk-total]'))) openTotal(target.dataset.dkTotal, target);
     else if (hit('[data-dk-keys]')) openKeys();
     else if ((target = hit('[data-dk-columns]'))) openColumns(target);
     else if (hit('[data-dk-save]')) {

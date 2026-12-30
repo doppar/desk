@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Tests;
 
 use Doppar\Authorizer\Authorizer;
+use Doppar\Desk\Dashboard;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Form\FormWriter;
 use Doppar\Desk\Form\InvalidForm;
@@ -20,6 +21,7 @@ use Doppar\Desk\Support\ChangesRecords;
 use Doppar\Desk\Tests\Support\Article;
 use Doppar\Desk\Tests\Support\ArticleResource;
 use Doppar\Desk\Tests\Support\Member;
+use Doppar\Desk\Widgets\NumberWidget;
 use Phaseolies\Config\Config;
 use Phaseolies\Database\Entity\Hooks\HookHandler;
 use Phaseolies\Database\Entity\Model;
@@ -439,6 +441,26 @@ class RolesTest extends TestCase
         $email = "{$name}@example.com";
 
         return Member::query()->where('email', $email)->first() ?? Member::create(['name' => $name, 'email' => $email, 'password' => 'x']);
+    }
+
+    public function test_a_widget_without_a_resource_needs_a_permission_of_its_own(): void
+    {
+        $desk = $this->desk();
+        $desk->dashboard(new class extends Dashboard {
+            public function widgets(): array
+            {
+                return [NumberWidget::make('Articles')->of(ArticleResource::class), NumberWidget::make('Revenue')->using(fn(): int => 5)];
+            }
+        });
+        $this->hire('ann', 'Reader', ['articles.view']);
+        $this->assertSame(['articles'], array_keys($desk->board()->visible()));
+
+        $this->role('Reader', [])->update(['permissions' => json_encode(['dashboard.revenue'])]);
+        $this->roles()->flush();
+        $this->assertSame(['revenue'], array_keys($desk->board()->visible()));
+
+        $entries = array_column((new Catalogue($desk))->entries(), 'abilities', 'slug');
+        $this->assertSame(['revenue' => 'Revenue'], $entries['dashboard']);
     }
 
     /**

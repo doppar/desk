@@ -281,6 +281,17 @@ class Grid
     }
 
     /**
+     * Get the totals to pick from for a column, which are only the chosen ones when counting is too slow
+     *
+     * @param Column $column
+     * @return list<Total>
+     */
+    public function totalsOf(Column $column): array
+    {
+        return $this->isCounted() ? $column->totals() : array_filter([$column->getTotal()]);
+    }
+
+    /**
      * Determine if rows are counted
      *
      * @return bool

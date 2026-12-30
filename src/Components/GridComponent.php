@@ -8,6 +8,7 @@ use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Filters\SelectFilter;
 use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\Grid\GridQuery;
+use Doppar\Desk\Grid\Total;
 use Doppar\Desk\Grid\View;
 use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
@@ -48,6 +49,9 @@ class GridComponent extends Component
 
     #[QueryString]
     public string $columns = '';
+
+    #[QueryString]
+    public string $totals = '';
 
     #[QueryString]
     public string $record = '';
@@ -260,6 +264,38 @@ class GridComponent extends Component
     }
 
     /**
+     * Show a total under a column, or none
+     *
+     * @param string $name
+     * @param string $total
+     * @return void
+     */
+    #[Invokable]
+    public function totalBy(string $name, string $total): void
+    {
+        $name = $this->decode($name);
+        $column = $this->grid()->getColumns()[$name] ?? null;
+        $wanted = Total::tryFrom($this->decode($total));
+
+        if ($column === null || ($wanted !== null && !in_array($wanted, $this->grid()->totalsOf($column), true))) {
+            return;
+        }
+
+        $chosen = $this->chosenTotals();
+        unset($chosen[$name]);
+
+        if ($wanted !== null) {
+            $chosen[$name] = $wanted;
+        }
+
+        $this->totals = match (true) {
+            $chosen == $this->defaultTotals() => '',
+            $chosen === [] => 'none',
+            default => implode(',', array_map(static fn(string $name, Total $total): string => "{$name}:{$total->value}", array_keys($chosen), $chosen)),
+        };
+    }
+
+    /**
      * Open a row in the side panel
      *
      * @param string $key
@@ -420,6 +456,8 @@ class GridComponent extends Component
             'shown' => $columns,
             'rows' => $rows,
             'total' => $total,
+            'chosen' => $this->chosenTotals(),
+            'totals' => $rows === [] ? [] : $this->totalsOf($query, $columns),
             'first' => $rows === [] ? 0 : ($this->page - 1) * $perPage + 1,
             'last' => $rows === [] ? 0 : ($this->page - 1) * $perPage + count($rows),
             'hasMore' => $hasMore,
@@ -646,6 +684,62 @@ class GridComponent extends Component
         }
 
         return $shown === [] ? $known : $shown;
+    }
+
+    /**
+     * Get the totals under the shown columns, ready to show
+     *
+     * @param GridQuery $query
+     * @param array<string, Column> $columns
+     * @return array<string, array{label: string, html: string}>
+     */
+    private function totalsOf(GridQuery $query, array $columns): array
+    {
+        $chosen = array_intersect_key($this->chosenTotals(), $columns);
+        $values = $chosen === [] ? [] : $query->totals($chosen);
+        $totals = [];
+
+        foreach ($chosen as $name => $total) {
+            $totals[$name] = ['label' => $columns[$name]->totalLabel($total), 'html' => $columns[$name]->totalHtml($total, $values[$name])];
+        }
+
+        return $totals;
+    }
+
+    /**
+     * Get the totals of the address, or those that show at first
+     *
+     * @return array<string, Total>
+     */
+    private function chosenTotals(): array
+    {
+        if ($this->totals === '' || $this->totals === 'none') {
+            return $this->totals === '' ? $this->defaultTotals() : [];
+        }
+
+        $known = $this->grid()->getColumns();
+        $chosen = [];
+
+        foreach (explode(',', $this->totals) as $part) {
+            [$name, $total] = [...explode(':', $part, 2), ''];
+            $total = Total::tryFrom($total);
+
+            if (isset($known[$name]) && $total !== null && in_array($total, $this->grid()->totalsOf($known[$name]), true)) {
+                $chosen[$name] = $total;
+            }
+        }
+
+        return $chosen;
+    }
+
+    /**
+     * Get the totals that show at first
+     *
+     * @return array<string, Total>
+     */
+    private function defaultTotals(): array
+    {
+        return array_filter(array_map(static fn(Column $column): ?Total => $column->getTotal(), $this->grid()->getColumns()));
     }
 
     /**

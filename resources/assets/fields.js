@@ -209,8 +209,8 @@
     rows.forEach((row) => {
       const view = row.boxes.find((item) => item.dataset.ability === 'view');
       row.boxes.forEach((item) => item.addEventListener('input', () => {
-        if (item === view && !item.checked) open(row).forEach((other) => { other.checked = false; });
-        else if (item.checked) view.checked = true;
+        if (view && item === view && !item.checked) open(row).forEach((other) => { other.checked = false; });
+        else if (item.checked && view) view.checked = true;
         paint();
       }));
       row.all.addEventListener('click', () => {

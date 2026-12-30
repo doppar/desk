@@ -6,6 +6,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Doppar\Desk\Grid\Filters\DateFilter;
 use Doppar\Desk\Grid\Filters\Filter;
+use Doppar\Desk\Grid\Total;
 use Doppar\Desk\Support\Text;
 use Phaseolies\Database\Entity\Model;
 
@@ -41,6 +42,26 @@ class DateColumn extends Column
     }
 
     /**
+     * Show the earliest date of all rows under the column
+     *
+     * @return static
+     */
+    public function earliest(): static
+    {
+        return $this->total(Total::Earliest);
+    }
+
+    /**
+     * Show the latest date of all rows under the column
+     *
+     * @return static
+     */
+    public function latest(): static
+    {
+        return $this->total(Total::Latest);
+    }
+
+    /**
      * Create the filter that fits the kind of column
      *
      * @return Filter
@@ -68,6 +89,39 @@ class DateColumn extends Column
      * @return string
      */
     protected function format(mixed $value, Model $record): string
+    {
+        return $this->written($value);
+    }
+
+    /**
+     * Get the totals that fit the kind of column
+     *
+     * @return list<Total>
+     */
+    protected function fittingTotals(): array
+    {
+        return [Total::Earliest, Total::Latest, Total::Filled, Total::Missing];
+    }
+
+    /**
+     * Turn a value of the column that stands for all rows into HTML
+     *
+     * @param Total $total
+     * @param mixed $value
+     * @return string
+     */
+    protected function formatTotal(Total $total, mixed $value): string
+    {
+        return $this->written($value);
+    }
+
+    /**
+     * Write a date the way people see it
+     *
+     * @param mixed $value
+     * @return string
+     */
+    private function written(mixed $value): string
     {
         $date = $this->date($value);
 

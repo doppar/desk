@@ -78,6 +78,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Dashboard
+    |--------------------------------------------------------------------------
+    |
+    | The class that lists the widgets of the dashboard. Create it with "php
+    | pool make:desk-dashboard". Until then the widgets fit your resources,
+    | and false shows none.
+    |
+    */
+
+    'dashboard' => 'App\\Desk\\Dashboard',
+
+    /*
+    |--------------------------------------------------------------------------
     | Menu Groups
     |--------------------------------------------------------------------------
     |

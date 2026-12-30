@@ -1,8 +1,24 @@
 #extends('desk::layout')
 #section('content')
+#if ($widgets !== [])
+    <script type="application/json" id="desk-schema">[[! json_encode($schema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) !]]</script>
+    <script type="application/json" id="desk-icons">[[! json_encode(\Doppar\Desk\Support\Icon::all(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR) !]]</script>
+#endif
 <div class="dk-sheet">
     <div class="dk-home">
-        <h1>Welcome to [[ $desk->getBrand() ]]</h1>
+        <div class="dk-home__head">
+            <h1>[[ $hasWelcome ? 'Welcome to ' . $desk->getBrand() : 'Dashboard' ]]</h1>
+            #if ($periods !== [])
+                <label class="dk-period">Period
+                    <select data-dk-period aria-label="Period">
+                        #foreach ($periods as $value => $name)
+                            <option value="[[ $value ]]" [[! (string) $value === $period ? 'selected' : '' !]]>[[ $name ]]</option>
+                        #endforeach
+                    </select>
+                </label>
+            #endif
+        </div>
+        #if ($hasWelcome)
         <div class="dk-home__cards">
             <section class="dk-section dk-intro" aria-label="Your account">
                 #if ($account['name'] !== '')
@@ -22,16 +38,40 @@
                 </div>
             </section>
         </div>
-        #if ($isShut)
+        #endif
+        #if ($isShut && $widgets === [])
             <section class="dk-section dk-intro" aria-label="Your access">
                 <div class="dk-intro__text"><b>There is nothing here for you yet</b><p>Ask an administrator to give you a role.</p></div>
             </section>
-        #elseif ($isNew)
+        #endif
+        #if ($isNew && !$isShut)
             <section class="dk-section dk-intro" aria-label="Your first page">
                 <div class="dk-intro__text"><b>Add your first page</b><p>This command makes a grid and a form for one of your models.</p></div>
                 <code>php pool make:desk Post</code>
             </section>
         #endif
+        #if ($widgets !== [])
+            <div class="dk-widgets">
+                #foreach ($widgets as $name => $widget)
+                    <section class="dk-section dk-widget dk-widget--[[ $widget->kind() ]] is-loading" style="--span: [[ $widget->getWidth() ]]" data-widget="[[ $name ]]" data-kind="[[ $widget->kind() ]]" data-refresh="[[ $widget->getRefresh() ]]" [[! $widget->isDated() ? 'data-dated' : '' !]] aria-label="[[ $widget->getLabel() ]]">
+                        <header class="dk-widget__head">
+                            [[! $widget->getIcon() === null ? '' : \Doppar\Desk\Support\Icon::svg($widget->getIcon()) !]]
+                            <div>
+                                <h2>[[ $widget->getLabel() ]]</h2>
+                                #if ($widget->getDescription() !== null)
+                                    <p>[[ $widget->getDescription() ]]</p>
+                                #endif
+                            </div>
+                            <div class="dk-widget__tools"></div>
+                        </header>
+                        <div class="dk-widget__body" aria-busy="true"></div>
+                    </section>
+                #endforeach
+            </div>
+        #endif
     </div>
 </div>
+#if ($widgets !== [])
+    <script src="[[ $desk->url('assets/widgets.js') ]]?v=[[ $version ]]" defer></script>
+#endif
 #endsection

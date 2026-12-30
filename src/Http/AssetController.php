@@ -14,6 +14,7 @@ class AssetController
         'fields.js' => 'text/javascript; charset=UTF-8',
         'form.js' => 'text/javascript; charset=UTF-8',
         'media.js' => 'text/javascript; charset=UTF-8',
+        'widgets.js' => 'text/javascript; charset=UTF-8',
         'inter.woff2' => 'font/woff2',
     ];
 
