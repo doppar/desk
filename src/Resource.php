@@ -5,6 +5,7 @@ namespace Doppar\Desk;
 use Doppar\Desk\Form\Fields\RelationField;
 use Doppar\Desk\Form\Form;
 use Doppar\Desk\Grid\Grid;
+use Doppar\Desk\Related\RelatedGrid;
 use Doppar\Desk\Support\Text;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
@@ -32,6 +33,8 @@ abstract class Resource
 
     protected int $order = 0;
 
+    protected bool $menu = true;
+
     /**
      * Describe the grid of the resource
      *
@@ -49,6 +52,16 @@ abstract class Resource
     public function form(Form $form): Form
     {
         return $form;
+    }
+
+    /**
+     * List the relations whose rows show on the page of a row
+     *
+     * @return list<RelatedGrid>
+     */
+    public function related(): array
+    {
+        return [];
     }
 
     /**
@@ -72,6 +85,16 @@ abstract class Resource
     }
 
     /**
+     * Create the entity that a form fills in for a new row
+     *
+     * @return Model
+     */
+    public function newRecord(): Model
+    {
+        return $this->newEntity();
+    }
+
+    /**
      * Get the class of the entity
      *
      * @return class-string<Model>
@@ -89,6 +112,67 @@ abstract class Resource
     public function slug(): string
     {
         return $this->slug ?? Text::slug($this->label());
+    }
+
+    /**
+     * Get the resource without a relation around it
+     *
+     * @return Resource
+     */
+    public function origin(): Resource
+    {
+        return $this;
+    }
+
+    /**
+     * Get the part of the address after the panel
+     *
+     * @return string
+     */
+    public function path(): string
+    {
+        return $this->slug();
+    }
+
+    /**
+     * Get the name that saved views and other settings are kept under
+     *
+     * @return string
+     */
+    public function storageKey(): string
+    {
+        return $this->slug();
+    }
+
+    /**
+     * Determine if the resource itself lets people do something, before the access rules are asked
+     *
+     * @param string $action
+     * @return bool
+     */
+    public function permits(string $action): bool
+    {
+        return true;
+    }
+
+    /**
+     * Determine if the menu lists the resource
+     *
+     * @return bool
+     */
+    public function isInMenu(): bool
+    {
+        return $this->menu;
+    }
+
+    /**
+     * Get the column that names a row
+     *
+     * @return string|null
+     */
+    public function titleColumn(): ?string
+    {
+        return $this->title;
     }
 
     /**

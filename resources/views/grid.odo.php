@@ -1,16 +1,26 @@
 <section class="dk-grid" data-dk-grid data-total="[[ $total ?? '' ]]" data-sort="[[ $sorted ]]">
     <button type="button" hidden data-dk-trigger ripple:call=""></button>
+    #if (!$embedded)
     <header class="dk-heading">
         <div>
+            #if ($parentUrl !== null)
+                <a class="dk-back" href="[[ $parentUrl ]]">[[! \Doppar\Desk\Support\Icon::svg('arrow-left') !]]<span>[[ $parentTitle ]]</span></a>
+            #endif
             <h1>[[ $source->label() ]]</h1>
             #if ($source->description() !== null)
                 <p>[[ $source->description() ]]</p>
             #endif
         </div>
-        #if ($createUrl !== null)
-            <a class="dk-button dk-button--main" href="[[ $createUrl ]]" data-dk-new>[[! \Doppar\Desk\Support\Icon::svg('plus') !]]<span>New [[ lcfirst($source->singular()) ]]</span></a>
-        #endif
+        <div class="dk-heading__end">
+            #if ($attachUrl !== null)
+                <button type="button" class="dk-button" data-dk-attach="[[ $attachUrl ]]" data-ripple-key="attach">[[! \Doppar\Desk\Support\Icon::svg('link') !]]<span>Attach</span></button>
+            #endif
+            #if ($createUrl !== null)
+                <a class="dk-button dk-button--main" href="[[ $createUrl ]]" data-dk-new data-ripple-key="new">[[! \Doppar\Desk\Support\Icon::svg('plus') !]]<span>New [[ lcfirst($source->singular()) ]]</span></a>
+            #endif
+        </div>
     </header>
+    #endif
     <div class="dk-card">
         <div class="dk-bar">
             <nav class="dk-tabs" aria-label="Views">
@@ -29,6 +39,12 @@
                 <button type="button" class="dk-tool" data-dk-filters aria-haspopup="dialog">[[! \Doppar\Desk\Support\Icon::svg('filter') !]]<span>Filter</span><b data-dk-filter-count hidden></b></button>
                 <button type="button" class="dk-tool" data-dk-sort aria-haspopup="dialog">[[! \Doppar\Desk\Support\Icon::svg('order') !]]<span>Sort</span></button>
                 <button type="button" class="dk-tool" data-dk-columns data-shown="[[ implode(',', array_keys($shown)) ]]" aria-haspopup="dialog">[[! \Doppar\Desk\Support\Icon::svg('sliders') !]]<span>Display</span></button>
+                #if ($embedded && $attachUrl !== null)
+                    <button type="button" class="dk-tool" data-dk-attach="[[ $attachUrl ]]" data-ripple-key="attach">[[! \Doppar\Desk\Support\Icon::svg('link') !]]<span>Attach</span></button>
+                #endif
+                #if ($embedded && $createUrl !== null)
+                    <a class="dk-button dk-button--main dk-button--small" href="[[ $createUrl ]]" aria-label="New [[ lcfirst($source->singular()) ]]" data-dk-new data-ripple-key="new">[[! \Doppar\Desk\Support\Icon::svg('plus') !]]<span>New [[ lcfirst($source->singular()) ]]</span></a>
+                #endif
             </div>
         </div>
         <div class="dk-rules" data-dk-rules [[! $filter === '' ? 'hidden' : '' !]]>

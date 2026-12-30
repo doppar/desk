@@ -131,7 +131,7 @@ abstract class TestCase extends BaseTestCase
         };
         $statements = [
             'CREATE TABLE authors (id INTEGER PRIMARY KEY, name VARCHAR(255))',
-            'CREATE TABLE labels (id INTEGER PRIMARY KEY, name VARCHAR(255))',
+            "CREATE TABLE labels (id {$key}, name VARCHAR(255))",
             "CREATE TABLE articles (id {$key}, title VARCHAR(255), status INTEGER, views INTEGER, author_id INTEGER, created_at TIMESTAMP NULL)",
             'CREATE TABLE article_label (article_id INTEGER, label_id INTEGER)',
             'INSERT INTO authors VALUES (1, \'Ada\'), (2, \'Grace Hopper\')',
@@ -145,7 +145,7 @@ abstract class TestCase extends BaseTestCase
         }
 
         if (str_starts_with($key, 'SERIAL')) {
-            $this->pdo->exec("SELECT setval('articles_id_seq', 4)");
+            $this->pdo->exec("SELECT setval('articles_id_seq', 4), setval('labels_id_seq', 3)");
         }
 
         foreach (glob(dirname(__DIR__) . '/database/migrations/*.php') ?: [] as $file) {

@@ -19,6 +19,7 @@ use Doppar\Desk\Support\Access;
 use Doppar\Desk\Tests\Support\Article;
 use Doppar\Desk\Tests\Support\LibraryResource;
 use Doppar\Desk\Tests\Support\StoryResource;
+use Phaseolies\Config\Config;
 use Phaseolies\Http\Exceptions\HttpException;
 use Phaseolies\Http\Request;
 use Phaseolies\Support\File;
@@ -62,6 +63,37 @@ final class MediaTest extends TestCase
         $this->assertMatchesRegularExpression('#^/storage/media/\d{4}/\d\d/summer-1-[0-9a-f]{12}\.png$#', $data['file']['url']);
         $this->assertFileExists($this->pathOf($data['file']['id']));
         $this->assertSame('7', (string) $this->media($data['file']['id'])->user_id);
+    }
+
+    public function test_the_largest_size_comes_from_the_config(): void
+    {
+        $this->limitUploads('0.0001');
+        $large = str_repeat('a', 200);
+
+        [$status, $data] = $this->send('store', files: $this->file('notes.txt', $large));
+        $this->assertSame([422, 'Choose a file of at most 104 B.'], [$status, $data['message']]);
+        $this->assertSame(200, $this->send('store', files: $this->file('short.txt', 'Hello'))[0]);
+
+        $field = FileField::make('title')->accept(['txt']);
+        $this->assertSame(104, $field->limits()['limit']);
+        $this->assertSame(1024, $field->max(1 / 1024)->limits()['limit']);
+
+        foreach ([[(new RichTextField('title'))->images(), false], [(new RichTextField('title'))->images('images', 1), true]] as [$editor, $fits]) {
+            try {
+                $editor->upload(new File($this->file('photo.png', base64_decode(self::PIXEL) . $large)['file']));
+                $this->assertTrue($fits);
+            } catch (\InvalidArgumentException) {
+                $this->assertFalse($fits);
+            }
+        }
+    }
+
+    public function test_a_limit_that_makes_no_sense_is_ignored(): void
+    {
+        foreach ([null, '', 'large', 0, -5] as $limit) {
+            $this->limitUploads($limit);
+            $this->assertSame(20.0, Uploads::limit());
+        }
     }
 
     public function test_files_that_do_not_fit_are_refused(): void
@@ -429,6 +461,11 @@ final class MediaTest extends TestCase
         file_put_contents($path, $content);
 
         return ['file' => ['name' => $name, 'type' => 'image/png', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => strlen($content)]];
+    }
+
+    private function limitUploads(mixed $megabytes): void
+    {
+        Config::set('desk.upload_limit', $megabytes);
     }
 
     private function upload(FileField|RichTextField $field): string

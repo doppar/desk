@@ -73,6 +73,7 @@ final class Icon
         'numbers' => '<path d="M10 6h11M10 12h11M10 18h11M3 5l2-1v5M3 15h3l-3 4h3"/>',
         'quote' => '<path d="M4 5v14M9 7h11M9 12h11M9 17h7"/>',
         'line' => '<path d="M3 12h18"/>',
+        'unlink' => '<path d="M9 15l6-6M11 6l1.500-1.500a4 4 0 0 1 6 6L17 12M7 12l-1.500 1.500a4 4 0 0 0 6 6L13 18M4 4l3 3M17 17l3 3"/>',
         'undo' => '<path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12h-3"/>',
         'redo' => '<path d="m16 5 5 5-5 5M21 10H10a6 6 0 0 0 0 12h3"/>',
         'link' => '<path d="M10 14a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l1-1"/>',

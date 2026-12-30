@@ -25,11 +25,12 @@ final class FormWriter
      * @param array<string, mixed> $input
      * @param array<string, mixed> $versions
      * @param bool $force
+     * @param \Closure(Model): mixed|null $created
      * @return Model
      * @throws InvalidForm
      * @throws ChangedMeanwhile
      */
-    public function save(Model $record, array $input, array $versions = [], bool $force = false): Model
+    public function save(Model $record, array $input, array $versions = [], bool $force = false, ?\Closure $created = null): Model
     {
         $isNew = $record->getKey() === null;
         $offered = $this->form->getFieldsFor($isNew);
@@ -75,7 +76,13 @@ final class FormWriter
         $files = array_filter($written, static fn(Field $field): bool => $field instanceof TakesFiles);
 
         try {
-            $this->atomically($record, fn() => $this->write($record, $written, $given, $isNew));
+            $this->atomically($record, function () use ($record, $written, $given, $isNew, $created): void {
+                $this->write($record, $written, $given, $isNew);
+
+                if ($isNew && $created !== null) {
+                    $created($record);
+                }
+            });
         } catch (\Throwable $exception) {
             foreach ($files as $field) {
                 $field->undo();

@@ -15,6 +15,7 @@ use Doppar\Desk\Form\Section;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\GridQuery;
+use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\ChangesRecords;
 use Phaseolies\Database\Entity\Model;
@@ -53,6 +54,9 @@ class RecordController extends Controller
             'fields' => $form->getFieldsFor(true),
             'values' => array_map(static fn(Field $field): string|array => $field->initial(), $form->getFieldsFor(true)),
             'details' => [],
+            'related' => [],
+            'opened' => null,
+            'allFields' => array_values($form->getFieldsFor(true)),
             'schema' => $this->schema($source, null),
         ]);
     }
@@ -70,13 +74,17 @@ class RecordController extends Controller
         $form = $this->creatableForm($source);
 
         return $this->answer(function () use ($request, $source, $form): array {
-            $record = (new FormWriter($form))->save($source->newEntity(), $this->body($request)['values']);
+            $record = (new FormWriter($form))->save(
+                $source->newRecord(),
+                $this->body($request)['values'],
+                created: $source instanceof RelatedResource ? $source->link(...) : null
+            );
             $canOpen = $this->find($source, (string) $record->getKey()) !== null && $this->access->allows($source, 'view', $record);
 
             return [
                 'message' => "{$source->singular()} created.",
                 'key' => (string) $record->getKey(),
-                'url' => $canOpen ? $this->desk->recordUrl($source, $record) : $this->desk->url($source->slug()),
+                'url' => $canOpen ? $this->desk->recordUrl($source, $record) : $this->desk->resourceUrl($source),
             ];
         });
     }
@@ -100,6 +108,9 @@ class RecordController extends Controller
             return $fields === [] ? $this->json(['message' => 'You cannot change this row.'], 403) : $this->modal($source, $form, $record);
         }
 
+        $related = $this->desk->related($source, $record);
+        $opened = $related[$this->text($request, 'related')] ?? array_values($related)[0] ?? null;
+
         return $this->page('desk::record', [
             'title' => $source->titleOf($record),
             'source' => $source,
@@ -107,7 +118,12 @@ class RecordController extends Controller
             'form' => $form,
             'fields' => $fields,
             'values' => array_map(static fn(Field $field): string|array => $field->value($record), $fields),
-            'details' => $this->details($source, $fields),
+            'details' => array_filter($this->details($source, $fields), static fn(Column $column): bool => !isset($related[$column->counts() ?? $column->relation() ?? ''])),
+            'related' => $related,
+            'opened' => $opened,
+            'counts' => array_map($this->countOf(...), $related),
+            'allFields' => array_merge(array_values($fields), ...array_values(array_map(static fn(RelatedResource $item): array => array_values($item->getForm()->getFields()), $related))),
+            'gridSchema' => $opened === null ? null : $this->gridSchema($opened),
             'schema' => $this->schema($source, $record) + ['versions' => (new FormWriter($form))->versions($record)],
         ]);
     }
@@ -136,7 +152,7 @@ class RecordController extends Controller
             $fresh = $this->find($source, (string) $record->getKey());
 
             if ($fresh === null || !$this->access->allows($source, 'view', $fresh)) {
-                return ['message' => "{$source->singular()} saved.", 'url' => $this->desk->url($source->slug())];
+                return ['message' => "{$source->singular()} saved.", 'url' => $this->desk->resourceUrl($source)];
             }
 
             $fields = $form->getFieldsFor(false);
@@ -176,7 +192,7 @@ class RecordController extends Controller
 
             return [
                 'message' => $action->message(1),
-                'url' => $this->find($source, $key) === null ? $this->desk->url($source->slug()) : $this->desk->recordUrl($source, $record),
+                'url' => $this->find($source, $key) === null ? $this->desk->resourceUrl($source) : $this->desk->recordUrl($source, $record),
             ];
         });
     }
@@ -247,6 +263,19 @@ class RecordController extends Controller
         }
 
         return $this->fileResponse($path);
+    }
+
+    /**
+     * Get the number of rows of a relation
+     *
+     * @param RelatedResource $related
+     * @return string
+     */
+    private function countOf(RelatedResource $related): string
+    {
+        $grid = $related->getGrid();
+
+        return $grid->isCounted() ? number_format((new GridQuery($related, $grid))->rows()->count()) : '';
     }
 
     /**
@@ -397,7 +426,7 @@ class RecordController extends Controller
     {
         return [
             'record' => $record === null ? '' : (string) $record->getKey(),
-            'url' => $this->desk->url($source->slug()),
+            'url' => $this->desk->resourceUrl($source),
             'submit' => $this->desk->recordUrl($source, $record),
             'actions' => $record === null ? (object) [] : $this->questions($source, $record),
         ];

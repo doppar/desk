@@ -2,13 +2,15 @@
 
 namespace Doppar\Desk\Http;
 
-use Doppar\Desk\Grid\Actions\Action;
-use Doppar\Desk\Grid\Columns\Column;
-use Doppar\Desk\Grid\Filters\Filter;
+use Doppar\Desk\Components\GridComponent;
 use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Media\MediaResource;
+use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
+use Doppar\Ripple\Facade\Ripple;
+use Phaseolies\Http\Request;
 use Phaseolies\Http\Response;
+use Phaseolies\Http\Response\JsonResponse;
 
 class PageController extends Controller
 {
@@ -31,10 +33,11 @@ class PageController extends Controller
     /**
      * Show the grid of a resource
      *
+     * @param Request $request
      * @param string $resource
-     * @return Response
+     * @return Response|JsonResponse
      */
-    public function show(string $resource): Response
+    public function show(Request $request, string $resource): Response|JsonResponse
     {
         $source = $this->resource($resource);
 
@@ -42,34 +45,18 @@ class PageController extends Controller
             return $this->media($source);
         }
 
-        $grid = $source->getGrid();
-        $form = $source->getForm();
+        if ($source instanceof RelatedResource && $this->text($request, 'part') !== '') {
+            return $this->json([
+                'html' => Ripple::mount(GridComponent::class, ['resource' => $source->path(), 'embedded' => true]),
+                'schema' => $this->gridSchema($source),
+            ]);
+        }
 
         return $this->page('desk::resource', [
             'title' => $source->label(),
             'source' => $source,
-            'form' => $form,
-            'schema' => [
-                'modal' => $form->getModal() !== null,
-                'url' => $this->desk->url($source->slug()),
-                'searchable' => $grid->getSearchable() !== [],
-                'counted' => $grid->isCounted(),
-                'limit' => $this->desk->selectionLimit(),
-                'filters' => array_values(array_map(static fn(Filter $filter): array => $filter->toArray(), $grid->getFilters())),
-                'columns' => array_values(array_map(static fn(Column $column): array => [
-                    'name' => $column->getName(),
-                    'label' => $column->getLabel(),
-                    'hidden' => $column->isHidden(),
-                    'sortable' => $column->isSortable(),
-                    'filter' => $column->filter()?->getName(),
-                    'icon' => $column->icon(),
-                ], $grid->getColumns())),
-                'actions' => array_map(static fn(Action $action): array => [
-                    'one' => $action->question(1),
-                    'label' => $action->getLabel(),
-                    'danger' => $action->isDanger(),
-                ], $grid->getActions()),
-            ],
+            'form' => $source->getForm(),
+            'schema' => $this->gridSchema($source),
         ]);
     }
 

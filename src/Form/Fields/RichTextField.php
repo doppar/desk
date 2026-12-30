@@ -63,13 +63,17 @@ class RichTextField extends Field implements TakesFiles
      * Allow pictures in the text, stored in a folder of the public disk
      *
      * @param string $directory
-     * @param int|float $megabytes
+     * @param int|float|null $megabytes
      * @return static
      */
-    public function images(string $directory = 'images', int|float $megabytes = 10): static
+    public function images(string $directory = 'images', int|float|null $megabytes = null): static
     {
         $this->directory = trim($directory, '/');
-        $this->images = ImageField::make($this->name)->max($megabytes);
+        $this->images = ImageField::make($this->name);
+
+        if ($megabytes !== null) {
+            $this->images->max($megabytes);
+        }
 
         return $this;
     }

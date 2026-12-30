@@ -3,7 +3,8 @@
 
   const root = document.documentElement;
   const readJson = (id) => JSON.parse(document.getElementById(id)?.textContent || 'null');
-  const schema = readJson('desk-schema');
+  const page = readJson('desk-schema');
+  let schema = readJson('desk-grid') || page;
   const icons = readJson('desk-icons') || {};
   const number = new Intl.NumberFormat();
 
@@ -82,8 +83,18 @@
 
   /* Page state */
 
-  const filters = new Map((schema.filters || []).map((filter) => [filter.name, filter]));
-  const columns = new Map((schema.columns || []).map((column) => [column.name, column]));
+  const filters = new Map();
+  const columns = new Map();
+
+  function describe(next) {
+    schema = next;
+    filters.clear();
+    columns.clear();
+    (schema.filters || []).forEach((filter) => filters.set(filter.name, filter));
+    (schema.columns || []).forEach((column) => columns.set(column.name, column));
+  }
+
+  describe(schema);
   const selected = new Set();
   let everything = false;
   let focusedKey = null;
@@ -111,8 +122,8 @@
     trigger.click();
   }
 
-  async function load(path, query = {}, signal = undefined) {
-    const response = await fetch(`${schema.url}/${path}?${new URLSearchParams(query)}`, {
+  async function load(path, query = {}, signal = undefined, url = schema.url) {
+    const response = await fetch(`${url}/${path}?${new URLSearchParams(query)}`, {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
       signal,
@@ -1000,15 +1011,15 @@
 
   const hints = { select: 'options', relation: 'names', date: 'today, 2026-12', number: '>100, 10..50', text: 'words, start*' };
 
-  const recentKey = `desk-recent:${schema.url}`;
+  const recentKey = () => `desk-recent:${schema.key}`;
 
   function recent() {
-    try { return JSON.parse(store.get(recentKey) || '[]').filter((text) => typeof text === 'string'); } catch { return []; }
+    try { return JSON.parse(store.get(recentKey()) || '[]').filter((text) => typeof text === 'string'); } catch { return []; }
   }
 
   function remember() {
     const text = input().value.trim();
-    if (wordsOf(text).length > 1) store.set(recentKey, JSON.stringify([text, ...recent().filter((other) => other !== text)].slice(0, 5)));
+    if (wordsOf(text).length > 1) store.set(recentKey(), JSON.stringify([text, ...recent().filter((other) => other !== text)].slice(0, 5)));
   }
 
   async function suggestValues(filter, term, typing) {
@@ -1159,7 +1170,7 @@
       const data = await loadForm();
       const isNew = data.schema.record === '';
       const body = el('div', { class: 'dk-modal' });
-      const again = isNew ? el('button', { type: 'button', class: 'dk-button', 'data-dk-submit': 'again' }, el('span', {}, 'Create ', el('span', { class: 'dk-dialog__more' }, 'and add '), 'another')) : null;
+      const again = isNew && data.again !== false ? el('button', { type: 'button', class: 'dk-button', 'data-dk-submit': 'again' }, el('span', {}, 'Create ', el('span', { class: 'dk-dialog__more' }, 'and add '), 'another')) : null;
       const submit = el('div', { class: 'dk-dialog__end' }, again, el('button', { type: 'submit', class: 'dk-button dk-button--main', 'data-dk-submit': '' }, data.submit));
       let form = null;
 
@@ -1400,7 +1411,7 @@
 
   let isResizing = false;
   let widths = {};
-  const widthKey = `desk-widths:${schema.url}`;
+  const widthKey = () => `desk-widths:${schema.key}`;
   const widthRules = el('style');
   document.head.append(widthRules);
 
@@ -1417,7 +1428,7 @@
 
   function setWidths(next) {
     widths = next;
-    store.set(widthKey, JSON.stringify(widths));
+    store.set(widthKey(), JSON.stringify(widths));
     paintWidths();
   }
 
@@ -1443,10 +1454,15 @@
     event.target.addEventListener('pointercancel', stop, { once: true });
   }
 
-  try { widths = JSON.parse(store.get(widthKey) || '{}') || {}; } catch { widths = {}; }
+  function readWidths() {
+    try { widths = JSON.parse(store.get(widthKey()) || '{}') || {}; } catch { widths = {}; }
+  }
+
+  readWidths();
   document.addEventListener('pointerdown', (event) => { if (event.button === 0 && event.target.matches?.('[data-dk-grip]')) startResize(event); });
   document.addEventListener('dblclick', (event) => { if (event.target.matches?.('[data-dk-grip]')) setWidths({}); });
-  dragging(document.querySelector('.dk-main'), 'th[data-col]', (from, to, isAfter) => {
+  const stage = document.querySelector('[data-dk-stage]') || document.querySelector('.dk-main');
+  if (grid()) dragging(stage, 'th[data-col]', (from, to, isAfter) => {
     const names = shownColumns().filter((name) => name !== from);
     names.splice(names.indexOf(to) + (isAfter ? 1 : 0), 0, from);
     showColumns(names);
@@ -1645,6 +1661,8 @@
   }
 
   function paintCounts() {
+    const own = document.querySelector('[data-dk-related][aria-current] b');
+    if (own && tabCounts[''] != null) own.textContent = number.format(tabCounts['']);
     grid().querySelectorAll('[data-view]').forEach((tab) => {
       const count = tabCounts[tab.dataset.view];
       const text = count == null ? '' : number.format(count);
@@ -1723,7 +1741,7 @@
       return;
     }
 
-    if (event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName) && event.target.type !== 'checkbox' || pop || !grid()) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName) && event.target.type !== 'checkbox' || event.target.isContentEditable || pop || !grid()) return;
     const row = rows().find((item) => item.dataset.key === focusedKey);
     const actions = {
       '/': () => { search().focus(); search().select(); },
@@ -1769,10 +1787,11 @@
     const hit = (name) => event.target.closest(name);
     let target;
 
-    if (schema.modal && (target = hit('[data-dk-new], [data-dk-open]')) && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    if (schema.modal && (target = hit(schema.pages ? '[data-dk-new]' : '[data-dk-new], [data-dk-open]')) && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
       openRecord(target.href);
-    } else if (hit('[data-dk-clear]')) { commit(''); input().focus(); }
+    } else if ((target = hit('[data-dk-attach]'))) openRecord(target.dataset.dkAttach);
+    else if (hit('[data-dk-clear]')) { commit(''); input().focus(); }
     else if (hit('[data-dk-search-clear]')) { search().value = ''; applySearch(''); search().focus(); }
     else if (hit('[data-dk-reset]')) { isText = false; commit(''); }
     else if (hit('[data-dk-text]')) setText(!isText);
@@ -1861,7 +1880,7 @@
     paintCounts();
     paintWidths();
     rows().find((row) => row.dataset.key === savedKey)?.animate([{ backgroundColor: getComputedStyle(root).getPropertyValue('--brand-row') }, {}], { duration: 1600, easing: 'ease-in' });
-    memory.set(`desk-list:${schema.url}`, location.search);
+    if (schema === page) memory.set(`desk-list:${schema.url}`, location.search);
     const views = grid().querySelectorAll('[data-view]').length;
     if (shownView !== null && shownView !== views) loadCounts();
     shownView = views;
@@ -1872,9 +1891,53 @@
     refresh();
     watch();
   });
-  const watch = () => observer.observe(document.querySelector('.dk-main'), { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ripple-state', 'data-total'] });
+  const watch = () => observer.observe(stage, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ripple-state', 'data-total'] });
 
-  window.Desk = { store, el, schema, memory, toast, ask, load, openPop, closePop, openModal, topDialog, monthView, dayOf, dayText, post, sendFile };
+  /* The rows of another relation, on the page of a row */
+
+  let relatedTurn = 0;
+
+  async function openRelated(tab) {
+    const mine = ++relatedTurn;
+    stage.classList.add('is-loading');
+    try {
+      const response = await fetch(`${tab.dataset.dkRelated}?part=1`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+      if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+      const { html, schema: described } = await response.json();
+      if (mine !== relatedTurn) return;
+      closePop();
+      clearSelection();
+      focusedKey = null;
+      tabCounts = {};
+      shownView = null;
+      isText = false;
+      rest = '';
+      describe(described);
+      readWidths();
+      document.querySelectorAll('[data-dk-related]').forEach((other) => (other === tab ? other.setAttribute('aria-current', 'true') : other.removeAttribute('aria-current')));
+      document.querySelector('[data-dk-whole]').href = tab.dataset.dkRelated;
+      history.replaceState({}, '', tab.href);
+      observer.disconnect();
+      stage.innerHTML = html;
+      window.dispatchEvent(new CustomEvent('ripple:navigated', { detail: { url: location.href } }));
+      refresh();
+      watch();
+      loadCounts();
+    } catch {
+      if (mine === relatedTurn) location.assign(tab.href);
+    } finally {
+      if (mine === relatedTurn) stage.classList.remove('is-loading');
+    }
+  }
+
+  document.addEventListener('click', (event) => {
+    const tab = event.target.closest('[data-dk-related]');
+    if (!tab || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (!tab.hasAttribute('aria-current')) openRelated(tab);
+  });
+
+  window.Desk = { store, el, schema: page, memory, toast, ask, load, openPop, closePop, openModal, topDialog, monthView, dayOf, dayText, post, sendFile };
 
   if (!grid()) return;
   refresh();

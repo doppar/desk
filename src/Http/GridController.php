@@ -5,6 +5,7 @@ namespace Doppar\Desk\Http;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\Query\Parser;
+use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Views\ViewStore;
 use Phaseolies\Http\Request;
 use Phaseolies\Http\Response\JsonResponse;
@@ -40,9 +41,9 @@ class GridController extends Controller
         $source = $this->resource($resource);
         $grid = $source->getGrid();
         $userId = config('desk.saved_views', true) ? $this->access->userId() : null;
-        $views = [...$grid->getViews(), ...($userId === null ? [] : $store->all($userId, $source->slug()))];
+        $views = [...$grid->getViews(), ...($userId === null ? [] : $store->all($userId, $source->storageKey()))];
 
-        if (!$grid->isCounted() || $views === []) {
+        if (!$grid->isCounted() || ($views === [] && !$source instanceof RelatedResource)) {
             return $this->json(['counts' => (object) []]);
         }
 

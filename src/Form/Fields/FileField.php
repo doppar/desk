@@ -22,7 +22,7 @@ class FileField extends Field implements TakesFiles
 
     protected string $directory = 'uploads';
 
-    protected float $max = 10;
+    protected ?float $max = null;
 
     protected bool $keepsFiles = false;
 
@@ -414,7 +414,7 @@ class FileField extends Field implements TakesFiles
      */
     private function limit(): int
     {
-        return min((int) ($this->max * 1024 ** 2), FileType::serverLimit());
+        return min((int) (($this->max ?? Uploads::limit()) * 1024 ** 2), FileType::serverLimit());
     }
 
     /**

@@ -9,6 +9,7 @@ use Doppar\Desk\Http\GridController;
 use Doppar\Desk\Http\MediaController;
 use Doppar\Desk\Http\PageController;
 use Doppar\Desk\Http\RecordController;
+use Doppar\Desk\Http\RelatedController;
 use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Views\ViewStore;
@@ -86,6 +87,9 @@ class DeskLauncher extends ServiceLauncher
             ['get', '/{resource}/files/{id}', [MediaController::class, 'show']],
             ['post', '/{resource}/files/{id}', [MediaController::class, 'update']],
             ['get', '/{resource}/files/{id}/content', [MediaController::class, 'content']],
+            ['get', '/{resource}/attach', [RelatedController::class, 'show']],
+            ['post', '/{resource}/attach', [RelatedController::class, 'store']],
+            ['get', '/{resource}/attach/choices', [RelatedController::class, 'choices']],
             ['get', '/{resource}/choices', [RecordController::class, 'choices']],
             ['post', '/{resource}/upload', [RecordController::class, 'upload']],
             ['get', '/{resource}/create', [RecordController::class, 'create']],

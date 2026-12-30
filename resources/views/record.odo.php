@@ -6,7 +6,7 @@
     <form class="dk-record" data-dk-form novalidate>
         <header class="dk-record__head">
             <div class="dk-record__name">
-                <a class="dk-back" href="[[ $desk->url($source->slug()) ]]" data-dk-list>[[! \Doppar\Desk\Support\Icon::svg('arrow-left') !]]<span>[[ $source->label() ]]</span></a>
+                <a class="dk-back" href="[[ $desk->resourceUrl($source) ]]" data-dk-list>[[! \Doppar\Desk\Support\Icon::svg('arrow-left') !]]<span>[[ $source->label() ]]</span></a>
                 <h1 data-dk-title>[[ $title ]]</h1>
             </div>
             <div class="dk-record__tools" data-dk-tools>
@@ -50,11 +50,25 @@
             #endforeach
         </div>
     </form>
+    #if ($opened !== null)
+        <script type="application/json" id="desk-grid">[[! json_encode($gridSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) !]]</script>
+        <section class="dk-related" aria-label="Related">
+            <header class="dk-related__head">
+                <nav class="dk-tabs" aria-label="Related">
+                    #foreach ($related as $name => $item)
+                        <a class="dk-tab" href="?related=[[ rawurlencode($name) ]]" data-dk-related="[[ $desk->resourceUrl($item) ]]" [[! $item === $opened ? 'aria-current="true"' : '' !]]>[[! \Doppar\Desk\Support\Icon::svg($item->icon()) !]]<span>[[ $item->label() ]]</span><b>[[ $counts[$name] ]]</b></a>
+                    #endforeach
+                </nav>
+                <a class="dk-round" href="[[ $desk->resourceUrl($opened) ]]" data-dk-whole aria-label="Open on a page of its own" title="Open on a page of its own">[[! \Doppar\Desk\Support\Icon::svg('external') !]]</a>
+            </header>
+            <div class="dk-related__body" data-dk-stage>[[! ripple(\Doppar\Desk\Components\GridComponent::class, ['resource' => $opened->path(), 'embedded' => true]) !]]</div>
+        </section>
+    #endif
 </div>
-#if (array_filter($fields, fn($field) => $field->type() === 'rich') !== [])
+#if (array_filter($allFields, fn($field) => $field->type() === 'rich') !== [])
     <script src="[[ $desk->url('assets/editor.js') ]]?v=[[ $version ]]" defer></script>
 #endif
-#if (array_filter($fields, fn($field) => $field instanceof \Doppar\Desk\Form\Fields\TakesFiles) !== [])
+#if (array_filter($allFields, fn($field) => $field instanceof \Doppar\Desk\Form\Fields\TakesFiles) !== [])
     <script src="[[ $desk->url('assets/media.js') ]]?v=[[ $version ]]" defer></script>
 #endif
 <script src="[[ $desk->url('assets/fields.js') ]]?v=[[ $version ]]" defer></script>

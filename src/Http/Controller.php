@@ -4,6 +4,10 @@ namespace Doppar\Desk\Http;
 
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Files\FileType;
+use Doppar\Desk\Grid\Actions\Action;
+use Doppar\Desk\Grid\Columns\Column;
+use Doppar\Desk\Grid\Filters\Filter;
+use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Phaseolies\Http\Request;
@@ -64,6 +68,7 @@ abstract class Controller
         return view($view, [
             'desk' => $this->desk,
             'source' => null,
+            'parent' => ($data['source'] ?? null) instanceof RelatedResource ? $data['source']->parent() : null,
             'user' => $this->access->userName(),
             'version' => AssetController::version(),
             ...$data,
@@ -72,6 +77,41 @@ abstract class Controller
             'X-Frame-Options' => 'DENY',
             'X-Robots-Tag' => 'noindex, nofollow',
         ]);
+    }
+
+    /**
+     * Describe the grid of a resource for the browser
+     *
+     * @param Resource $source
+     * @return array<string, mixed>
+     */
+    protected function gridSchema(Resource $source): array
+    {
+        $grid = $source->getGrid();
+
+        return [
+            'modal' => $source->getForm()->getModal() !== null,
+            'pages' => $source->related() !== [],
+            'url' => $this->desk->resourceUrl($source),
+            'key' => $source->storageKey(),
+            'searchable' => $grid->getSearchable() !== [],
+            'counted' => $grid->isCounted(),
+            'limit' => $this->desk->selectionLimit(),
+            'filters' => array_values(array_map(static fn(Filter $filter): array => $filter->toArray(), $grid->getFilters())),
+            'columns' => array_values(array_map(static fn(Column $column): array => [
+                'name' => $column->getName(),
+                'label' => $column->getLabel(),
+                'hidden' => $column->isHidden(),
+                'sortable' => $column->isSortable(),
+                'filter' => $column->filter()?->getName(),
+                'icon' => $column->icon(),
+            ], $grid->getColumns())),
+            'actions' => (object) array_map(static fn(Action $action): array => [
+                'one' => $action->question(1),
+                'label' => $action->getLabel(),
+                'danger' => $action->isDanger(),
+            ], $grid->getActions()),
+        ];
     }
 
     /**

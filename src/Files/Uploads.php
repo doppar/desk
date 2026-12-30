@@ -15,6 +15,20 @@ final class Uploads
 
     private const LIFETIME = 86400;
 
+    private const LIMIT = 20.0;
+
+    /**
+     * Get the largest size of a file in megabytes, unless a field sets its own
+     *
+     * @return float
+     */
+    public static function limit(): float
+    {
+        $limit = config('desk.upload_limit', self::LIMIT);
+
+        return is_numeric($limit) && $limit > 0 ? (float) $limit : self::LIMIT;
+    }
+
     /**
      * Keep an uploaded file until its form is saved
      *
