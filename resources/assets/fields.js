@@ -196,6 +196,34 @@
     return { get, set, settle: settle(get, set), focus: () => boxes[0]?.focus(), mark: box };
   }
 
+  /** Allowing anything allows seeing it as well, and hiding a page takes the rest away. */
+  function permissionsKind(entry) {
+    const box = entry.querySelector('[data-control]');
+    const boxes = [...box.querySelectorAll('input')];
+    const rows = [...box.querySelectorAll('[data-row]')].map((row) => ({ all: row.querySelector('[data-row-all]'), boxes: [...row.querySelectorAll('input')] }));
+    const open = (row) => row.boxes.filter((item) => !item.disabled);
+    const isFull = (row) => open(row).length > 0 && open(row).every((item) => item.checked);
+    const paint = () => rows.forEach((row) => { row.all.textContent = isFull(row) ? 'None' : 'All'; });
+    const get = () => boxes.filter((item) => item.checked).map((item) => item.value);
+    const set = (values) => { boxes.forEach((item) => { item.checked = values.includes(item.value); }); paint(); };
+    rows.forEach((row) => {
+      const view = row.boxes.find((item) => item.dataset.ability === 'view');
+      row.boxes.forEach((item) => item.addEventListener('input', () => {
+        if (item === view && !item.checked) open(row).forEach((other) => { other.checked = false; });
+        else if (item.checked) view.checked = true;
+        paint();
+      }));
+      row.all.addEventListener('click', () => {
+        const isOn = !isFull(row);
+        open(row).forEach((item) => { item.checked = isOn; });
+        paint();
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    });
+    paint();
+    return { get, set, settle: settle(get, set), focus: () => boxes.find((item) => !item.disabled)?.focus(), mark: box };
+  }
+
   function multiselectKind(entry, changed, { searchBox }) {
     const box = entry.querySelector('[data-control]');
     const button = box.querySelector('button');
@@ -551,5 +579,5 @@
     return { ...kind, focus: () => { if (box.hidden) preview.click(); box.focus(); } };
   }
 
-  window.Desk.kinds = { time: timeKind, month: monthKind, week: weekKind, color: colorKind, slider: sliderKind, checkboxes: checkboxesKind, multiselect: multiselectKind, tags: tagsKind, keyvalue: keyvalueKind, repeater: repeaterKind, code: codeKind, markdown: markdownKind };
+  window.Desk.kinds = { time: timeKind, month: monthKind, week: weekKind, color: colorKind, slider: sliderKind, checkboxes: checkboxesKind, permissions: permissionsKind, multiselect: multiselectKind, tags: tagsKind, keyvalue: keyvalueKind, repeater: repeaterKind, code: codeKind, markdown: markdownKind };
 })();

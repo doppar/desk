@@ -6,6 +6,7 @@ use Closure;
 use Doppar\Desk\Form\Fields\TakesFiles;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Resource;
+use Doppar\Desk\Roles\Roles;
 use Phaseolies\Database\Database;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Support\Facades\Log;
@@ -34,7 +35,17 @@ trait ChangesRecords
      */
     protected function perform(Resource $resource, Action $action, Model $record): void
     {
-        $this->atomically($record, static fn() => $action->run($record));
+        $roles = app(Roles::class);
+        $wasAdministrator = $roles->isAdministrator($record);
+
+        $this->atomically($record, static function () use ($action, $record, $roles, $wasAdministrator): void {
+            $action->run($record);
+
+            if ($wasAdministrator) {
+                $roles->keepAdministrator();
+            }
+        });
+
         $fields = array_filter($resource->getForm()->getFields(), static fn(object $field): bool => $field instanceof TakesFiles);
 
         if ($fields === [] || $record->newQuery()->withoutSoftDeleteScope()->where($record->getKeyName(), $record->getKey())->exists()) {

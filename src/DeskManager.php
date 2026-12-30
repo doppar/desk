@@ -9,6 +9,8 @@ use Doppar\Desk\Media\MediaResource;
 use Doppar\Desk\Query\Related;
 use Doppar\Desk\Related\RelatedGrid;
 use Doppar\Desk\Related\RelatedResource;
+use Doppar\Desk\Roles\RoleResource;
+use Doppar\Desk\Roles\Roles;
 use Doppar\Desk\Support\Access;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Http\Exceptions\HttpException;
@@ -214,6 +216,7 @@ class DeskManager
             $this->discovered = true;
             $this->discover((string) config('desk.resources.path', ''), (string) config('desk.resources.namespace', 'App\\Desk'));
             $this->addUsers();
+            $this->addRoles();
             $this->addMedia();
         }
 
@@ -231,13 +234,23 @@ class DeskManager
     }
 
     /**
+     * Get the resource of the roles
+     *
+     * @return RoleResource|null
+     */
+    public function roles(): ?RoleResource
+    {
+        return array_find($this->all(), static fn(Resource $resource): bool => $resource instanceof RoleResource);
+    }
+
+    /**
      * Determine if the application has resources of its own
      *
      * @return bool
      */
     public function hasOwnResources(): bool
     {
-        return array_any($this->all(), static fn(Resource $resource): bool => !in_array($resource::class, [UserResource::class, MediaResource::class], true));
+        return array_any($this->all(), static fn(Resource $resource): bool => !in_array($resource::class, [UserResource::class, RoleResource::class, MediaResource::class], true));
     }
 
     /**
@@ -251,6 +264,20 @@ class DeskManager
 
         if ($entity !== null && !array_any($this->resources, static fn(Resource $resource): bool => $resource->entity() === $entity)) {
             $this->resources['users'] ??= new UserResource();
+        }
+    }
+
+    /**
+     * Add the roles, unless they are turned off or the application has its own resource for them
+     *
+     * @return void
+     */
+    protected function addRoles(): void
+    {
+        $hasOwn = array_any($this->resources, static fn(Resource $resource): bool => $resource instanceof RoleResource);
+
+        if (app(Roles::class)->isOn() && !$hasOwn) {
+            $this->resources['roles'] ??= new RoleResource();
         }
     }
 

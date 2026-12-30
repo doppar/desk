@@ -34,7 +34,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | The Guard ability that decides who may open the panel. Nobody has access
-    | until your application defines it.
+    | until your application defines it. Without a definition, people with a
+    | role have access as well.
     |
     */
 
@@ -102,6 +103,20 @@ return [
     */
 
     'users' => true,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Roles
+    |--------------------------------------------------------------------------
+    |
+    | Roles decide what each person may see and change. They start to count
+    | when "php pool desk:admin you@example.com" makes the first administrator.
+    | From then on people without a role see an empty panel. This needs the
+    | "desk_roles" and "desk_role_user" tables.
+    |
+    */
+
+    'roles' => true,
 
     /*
     |--------------------------------------------------------------------------

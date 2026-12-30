@@ -4,6 +4,7 @@ namespace Doppar\Desk;
 
 use Doppar\Desk\Form\Fields\RelationField;
 use Doppar\Desk\Form\Form;
+use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\Related\RelatedGrid;
 use Doppar\Desk\Support\Text;
@@ -153,6 +154,28 @@ abstract class Resource
     public function permits(string $action): bool
     {
         return true;
+    }
+
+    /**
+     * List what a role can allow besides seeing the rows, with the text to show for each
+     *
+     * @return array<string, string>
+     */
+    public function abilities(): array
+    {
+        $grid = $this->getGrid();
+        $hasForm = !$this->getForm()->isEmpty();
+        $isEditable = array_any($grid->getColumns(), static fn(Column $column): bool => $column->isEditable());
+        $abilities = [
+            ...($hasForm ? ['create' => 'Create'] : []),
+            ...($hasForm || $isEditable || $this->related() !== [] ? ['update' => 'Edit'] : []),
+        ];
+
+        foreach ($grid->getActions() as $action) {
+            $abilities[$action->getAbility()] ??= $action->getAbility() === 'update' ? 'Edit' : Text::headline($action->getAbility());
+        }
+
+        return $abilities;
     }
 
     /**

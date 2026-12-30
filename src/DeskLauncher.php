@@ -3,6 +3,8 @@
 namespace Doppar\Desk;
 
 use Doppar\Authorizer\Authorizer;
+use Doppar\Desk\Account\Users;
+use Doppar\Desk\Console\MakeAdministratorCommand;
 use Doppar\Desk\Console\MakeResourceCommand;
 use Doppar\Desk\Http\AccountController;
 use Doppar\Desk\Http\AssetController;
@@ -14,8 +16,11 @@ use Doppar\Desk\Http\PageController;
 use Doppar\Desk\Http\RecordController;
 use Doppar\Desk\Http\RelatedController;
 use Doppar\Desk\Media\MediaLibrary;
+use Doppar\Desk\Roles\ForgetRoles;
+use Doppar\Desk\Roles\Roles;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Views\ViewStore;
+use Phaseolies\Database\Entity\Hooks\HookHandler;
 use Phaseolies\Launchers\ServiceLauncher;
 
 class DeskLauncher extends ServiceLauncher
@@ -29,12 +34,13 @@ class DeskLauncher extends ServiceLauncher
     {
         $this->mergeConfig(__DIR__ . '/../config/desk.php', 'desk');
 
+        $this->app->singleton(Roles::class, static fn(): Roles => new Roles());
         $this->app->singleton(ViewStore::class, static fn(): ViewStore => new ViewStore());
         $this->app->bind(Access::class, static function (): Access {
             /** @var Authorizer $guard */
             $guard = app('authorizer.guard');
 
-            return new Access($guard);
+            return new Access($guard, app(Roles::class));
         });
         $this->app->singleton(DeskManager::class, static fn(): DeskManager => new DeskManager(app(Access::class)));
         $this->app->singleton(MediaLibrary::class, static fn(): MediaLibrary => new MediaLibrary(app(DeskManager::class), app(Access::class)));
@@ -58,9 +64,24 @@ class DeskLauncher extends ServiceLauncher
             __DIR__ . '/../config/desk.php' => config_path('desk.php'),
         ], 'config');
 
-        $this->commands([MakeResourceCommand::class]);
+        $this->commands([MakeResourceCommand::class, MakeAdministratorCommand::class]);
 
+        $this->followUsers();
         $this->registerRoutes();
+    }
+
+    /**
+     * Take the roles away from users who are deleted anywhere in the application
+     *
+     * @return void
+     */
+    private function followUsers(): void
+    {
+        $entity = config('desk.roles', true) ? Users::entity() : null;
+
+        if ($entity !== null) {
+            HookHandler::register($entity, ['after_deleted' => ForgetRoles::class]);
+        }
     }
 
     /**

@@ -4,7 +4,10 @@ namespace Doppar\Desk\Support;
 
 use Doppar\Authorizer\Authorizer;
 use Doppar\Desk\Account\EmailVerification;
+use Doppar\Desk\Account\Users;
 use Doppar\Desk\Resource;
+use Doppar\Desk\Roles\Role;
+use Doppar\Desk\Roles\Roles;
 use Phaseolies\Auth\Authable;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Support\Facades\Auth;
@@ -13,8 +16,12 @@ class Access
 {
     /**
      * @param Authorizer $guard
+     * @param Roles $roles
      */
-    public function __construct(protected readonly Authorizer $guard) {}
+    public function __construct(
+        protected readonly Authorizer $guard,
+        protected readonly Roles $roles,
+    ) {}
 
     /**
      * Determine if the current user may open the panel
@@ -29,6 +36,8 @@ class Access
     /**
      * Determine if the current user has the ability to open the panel
      *
+     * A role opens the panel as well, unless the application defines the ability itself.
+     *
      * @return bool
      */
     public function isAllowed(): bool
@@ -39,7 +48,11 @@ class Access
 
         $ability = config('desk.ability', 'viewDesk');
 
-        return is_string($ability) && $ability !== '' && $this->guard->allows($ability);
+        if (!is_string($ability) || $ability === '') {
+            return false;
+        }
+
+        return $this->guard->allows($ability) || (!$this->isDefined($ability) && $this->roles->has($this->user()));
     }
 
     /**
@@ -57,7 +70,7 @@ class Access
     /**
      * Determine if the current user may do something with a resource or with one of its rows
      *
-     * An ability such as "posts.delete" decides first, then the policy of the entity.
+     * The roles of the user have to allow it. After that an ability such as "posts.delete" decides, or the policy of the entity.
      *
      * @param Resource $resource
      * @param string $action
@@ -71,9 +84,12 @@ class Access
         }
 
         $ability = "{$resource->slug()}.{$action}";
-        $isDefined = $this->guard->hasAbility($ability) || $this->guard->matchWildcard($ability) !== null;
 
-        if ($isDefined) {
+        if (!$this->isGranted($ability) || ($record !== null && $action !== 'view' && !$this->mayManage($record))) {
+            return false;
+        }
+
+        if ($this->isDefined($ability)) {
             return $record === null ? $this->guard->allows($ability) : $this->guard->allows($ability, $record);
         }
 
@@ -84,6 +100,58 @@ class Access
         }
 
         return $this->guard->allows($action, $record ?? $resource->entity());
+    }
+
+    /**
+     * Determine if the current user may give somebody a role
+     *
+     * @param Role $role
+     * @return bool
+     */
+    public function mayGive(Role $role): bool
+    {
+        return $this->roles->covers($this->user(), $role);
+    }
+
+    /**
+     * Determine if the roles of the current user allow something, or if roles are not used yet
+     *
+     * @param string $permission
+     * @return bool
+     */
+    public function isGranted(string $permission): bool
+    {
+        return !$this->roles->isActive() || $this->roles->grants($this->user(), [$permission]);
+    }
+
+    /**
+     * Determine if the current user may change a row that decides what people may do
+     *
+     * Nobody can change a person or a role that may do more than they may do themselves.
+     *
+     * @param Model $record
+     * @return bool
+     */
+    protected function mayManage(Model $record): bool
+    {
+        if ($record instanceof Role) {
+            return !$record->isAdministrator() && $this->mayGive($record);
+        }
+
+        $entity = Users::entity();
+
+        return $entity === null || !$record instanceof $entity || $this->roles->outranks($this->user(), $record);
+    }
+
+    /**
+     * Determine if the application defines an ability
+     *
+     * @param string $ability
+     * @return bool
+     */
+    protected function isDefined(string $ability): bool
+    {
+        return $this->guard->hasAbility($ability) || $this->guard->matchWildcard($ability) !== null;
     }
 
     /**

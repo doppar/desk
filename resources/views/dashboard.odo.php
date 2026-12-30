@@ -22,7 +22,11 @@
                 </div>
             </section>
         </div>
-        #if ($isNew)
+        #if ($isShut)
+            <section class="dk-section dk-intro" aria-label="Your access">
+                <div class="dk-intro__text"><b>There is nothing here for you yet</b><p>Ask an administrator to give you a role.</p></div>
+            </section>
+        #elseif ($isNew)
             <section class="dk-section dk-intro" aria-label="Your first page">
                 <div class="dk-intro__text"><b>Add your first page</b><p>This command makes a grid and a form for one of your models.</p></div>
                 <code>php pool make:desk Post</code>

@@ -50,6 +50,16 @@ class MediaResource extends Resource
     }
 
     /**
+     * List what a role can allow besides seeing the files, with the text to show for each
+     *
+     * @return array<string, string>
+     */
+    public function abilities(): array
+    {
+        return ['create' => 'Create', 'update' => 'Edit', 'delete' => 'Delete'];
+    }
+
+    /**
      * Get the disk that holds the files
      *
      * @return string

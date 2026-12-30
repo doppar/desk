@@ -6,6 +6,7 @@ use Doppar\Authorizer\Authorizer;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\Media\MediaLibrary;
+use Doppar\Desk\Roles\Roles;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Tests\Support\Article;
 use Doppar\Desk\Tests\Support\ArticleResource;
@@ -104,7 +105,8 @@ abstract class TestCase extends BaseTestCase
         $this->guard->resolveUserUsing(static fn(): object => (object) ['id' => 7]);
         $this->guard->define('viewDesk', static fn(object $user): bool => true);
 
-        $access = new Access($this->guard);
+        $this->container->instance(Roles::class, new Roles());
+        $access = new Access($this->guard, app(Roles::class));
         $this->container->instance(Access::class, $access);
         $this->container->instance(ViewStore::class, new ViewStore());
         $desk = (new DeskManager($access))->resources([ArticleResource::class]);
@@ -130,7 +132,7 @@ abstract class TestCase extends BaseTestCase
 
     protected function createTables(): void
     {
-        foreach (['desk_media', 'article_label', 'articles', 'labels', 'authors', 'desk_views'] as $table) {
+        foreach (['desk_role_user', 'desk_roles', 'desk_media', 'article_label', 'articles', 'labels', 'authors', 'desk_views'] as $table) {
             $this->pdo->exec("DROP TABLE IF EXISTS {$table}");
         }
 
