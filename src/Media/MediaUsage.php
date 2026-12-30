@@ -129,7 +129,7 @@ final class MediaUsage
      */
     private function holdsFiles(Field $field): bool
     {
-        return $field instanceof FileField || $field instanceof RichTextField || $field instanceof MarkdownField;
+        return $field->isSaved() && ($field instanceof FileField || $field instanceof RichTextField || $field instanceof MarkdownField);
     }
 
     /**
@@ -141,7 +141,7 @@ final class MediaUsage
      */
     private function isPlaceFor(Field $field, string $disk): bool
     {
-        return $field instanceof FileField ? $field->getDisk() === $disk : $this->holdsFiles($field) && $disk === 'public';
+        return $this->holdsFiles($field) && ($field instanceof FileField ? $field->getDisk() : 'public') === $disk;
     }
 
     /**

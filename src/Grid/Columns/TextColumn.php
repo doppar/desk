@@ -89,10 +89,14 @@ class TextColumn extends Column
      * Get the picture of a row, or its initials
      *
      * @param Model $record
-     * @return string
+     * @return string|null
      */
-    private function picture(Model $record): string
+    public function picture(Model $record): ?string
     {
+        if (!$this->avatar) {
+            return null;
+        }
+
         $name = Text::plain($this->value($record));
         $address = Text::plain($this->image instanceof Closure ? ($this->image)($record) : ($this->image === null ? null : $record->{$this->image}));
 

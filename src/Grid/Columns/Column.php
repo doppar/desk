@@ -423,12 +423,23 @@ abstract class Column
     }
 
     /**
+     * Get a small picture of a row as HTML, when the column has one
+     *
+     * @param Model $record
+     * @return string|null
+     */
+    public function picture(Model $record): ?string
+    {
+        return null;
+    }
+
+    /**
      * Get the second line of a row
      *
      * @param Model $record
      * @return string
      */
-    private function describe(Model $record): string
+    public function describe(Model $record): string
     {
         return match (true) {
             $this->description === null => '',

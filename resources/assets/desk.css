@@ -917,6 +917,39 @@ td.dk-align-end > .dk-edit { right: auto; left: 4px; }
   .dk-record__tools:has([data-dk-submit='again']) .dk-record__state { display: none; }
 }
 
+/* Search from anywhere */
+
+.dk-finder-open { display: flex; align-items: center; gap: 9px; width: 300px; height: 34px; margin-right: auto; padding: 0 7px 0 11px; border: 0; border-radius: var(--radius); background: var(--raised); color: var(--subtle); font-weight: 400; text-align: start; }
+.dk-finder-open:hover { background: var(--recessed); color: var(--ink); }
+.dk-finder-open .dk-icon { width: 15px; height: 15px; color: var(--faint); }
+.dk-finder-open span { flex: 1; }
+
+.dk-finder { margin-top: min(14vh, 130px); }
+.dk-finder .dk-dialog__head { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.dk-finder .dk-dialog__body { padding: 0; overflow: hidden; }
+.dk-finder__bar { display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 18px; border-bottom: 1px solid var(--hairline); cursor: text; }
+.dk-finder__bar .dk-icon { width: 18px; height: 18px; color: var(--faint); }
+.dk-finder__bar input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; font-size: 16px; }
+.dk-finder__bar input:focus-visible { box-shadow: none !important; }
+.dk-finder__bar input::placeholder { color: var(--faint); }
+.dk-finder__list { max-height: min(440px, calc(100dvh - 260px)); padding: 6px; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 34px 0 6px; }
+.dk-finder__label { padding: 10px 12px 5px; color: var(--subtle); font-size: 12.5px; font-weight: 500; }
+.dk-finder__item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 42px; padding: 5px 12px; border: 0; border-radius: 8px; background: none; text-align: start; }
+.dk-finder__item[aria-selected='true'] { background: var(--raised); }
+.dk-finder__item > kbd { visibility: hidden; }
+.dk-finder__item[aria-selected='true'] > kbd { visibility: visible; }
+.dk-finder__item.is-more { color: var(--subtle); }
+.dk-finder__face { display: grid; font-style: normal; place-items: center; width: 28px; height: 28px; flex: none; color: var(--subtle); }
+.dk-finder__face :is(.dk-picture, .dk-avatar) { width: 28px; height: 28px; }
+.dk-finder__text { display: grid; flex: 1; min-width: 0; }
+.dk-finder__text > * { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.dk-finder__text small { color: var(--subtle); font-size: 12.5px; font-weight: 400; }
+.dk-finder mark { border-radius: 2px; background: var(--brand-tint); color: var(--brand-text); }
+.dk-finder__note { padding: 14px 12px; color: var(--subtle); }
+.dk-finder__foot { display: flex; flex: none; gap: 18px; padding: 10px 18px; border-top: 1px solid var(--hairline); color: var(--subtle); font-size: 12.5px; }
+.dk-finder__foot span { display: flex; align-items: center; gap: 5px; }
+.dk-finder__foot span:last-child { margin-left: auto; }
+
 /* Files and rich text */
 
 .dk-file { border-radius: 8px; }
@@ -1390,6 +1423,9 @@ a.dk-widget__value:focus-visible::after { box-shadow: var(--halo-in); }
   body.is-menu-open .dk-shade { display: block; position: fixed; z-index: 29; inset: 0; border: 0; background: rgb(0 0 0 / 50%); }
   .dk-frame { min-height: 100dvh; }
   .dk-menu { display: grid; }
+  .dk-finder-open { justify-content: center; width: 34px; margin: 0; padding: 0; background: none; }
+  .dk-finder-open .dk-icon { width: 18px; height: 18px; color: var(--subtle); }
+  .dk-finder-open :is(span, kbd) { display: none; }
   .dk-inbox { position: fixed; top: 64px; right: 8px; left: 8px; width: auto; }
   .dk-sidebar__foot { display: none; }
   .dk-topbar { position: sticky; top: 0; padding: 0 16px; }
@@ -1478,6 +1514,9 @@ a.dk-widget__value:focus-visible::after { box-shadow: var(--halo-in); }
   .dk-dialog[open] { flex-direction: column; }
   .dk-dialog::backdrop { transition-duration: .45s; }
   .dk-dialog.is-swiped { transition: none; }
+  .dk-finder { margin-top: auto; }
+  .dk-finder__list { height: 60dvh; max-height: none; }
+  .dk-finder__item > kbd, .dk-finder__foot { display: none; }
   .dk-dialog__handle { display: block; flex: none; margin: -6px -6px 0; padding: 12px 0; cursor: grab; touch-action: none; }
   .dk-dialog__handle::before { content: ''; display: block; width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: var(--fill); }
   .dk-dialog > form { overflow: hidden; border-radius: 8px; background: var(--base); box-shadow: 0 0 0 1px var(--fill); }

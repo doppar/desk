@@ -2004,7 +2004,7 @@
     const keys = [
       [['/'], 'Search or type a filter'], [['F'], 'Add a filter'], [['Shift', 'F'], 'Open the advanced filter'], [['S'], 'Sort'], [['D'], 'Rows and columns'], [['J'], 'Next row'], [['K'], 'Previous row'],
       [['Enter'], 'Open the row'], [['X'], 'Select the row'], [['E'], 'Change the first value of the row'], ...(grid().querySelector('[data-dk-open]') ? [[['Shift', 'E'], 'Edit the row']] : []), ...(grid().querySelector('[data-dk-new]') ? [[['N'], 'Create a new row']] : []),
-      [['←', '→'], 'Previous or next page'], [['Esc'], 'Close or clear'],
+      [['←', '→'], 'Previous or next page'], [[/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl', 'K'], 'Search everything or go to a page'], [['Esc'], 'Close or clear'],
     ];
     openModal({
       title: 'Keyboard shortcuts', icon: 'keyboard',
@@ -2286,7 +2286,7 @@
     if (!tab.hasAttribute('aria-current')) openRelated(tab);
   });
 
-  window.Desk = { store, el, schema: page, memory, toast, copyText, ask, load, openPop, closePop, openModal, topDialog, monthView, dayOf, dayText, post, sendFile, renewToken };
+  window.Desk = { store, el, icons, schema: page, memory, toast, copyText, ask, load, openPop, closePop, openModal, topDialog, monthView, dayOf, dayText, post, sendFile, renewToken };
 
   if (!grid()) return;
   refresh();
