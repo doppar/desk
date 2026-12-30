@@ -175,6 +175,10 @@ final class HtmlCleaner
             }
         }
 
+        if ($name === 'img' && !$clean->hasAttribute('alt')) {
+            $clean->setAttribute('alt', '');
+        }
+
         if ($clean->hasAttribute('target')) {
             $clean->setAttribute('rel', 'noopener');
         }

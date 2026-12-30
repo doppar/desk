@@ -5,6 +5,7 @@ namespace Doppar\Desk\Support;
 final class Icon
 {
     private const PATHS = [
+        'grid' => '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
         'table' => '<path d="M3 4h18v16H3zM3 10h18M9 4v16"/>',
         'file' => '<path d="M5 3h9l5 5v13H5zM14 3v5h5M9 13h6M9 17h6"/>',
         'users' => '<path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/>',

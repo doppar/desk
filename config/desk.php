@@ -45,6 +45,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Media Library
+    |--------------------------------------------------------------------------
+    |
+    | One place for pictures and documents that forms can pick from. This needs
+    | the "desk_media" table. The abilities "media.view", "media.create",
+    | "media.update" and "media.delete" decide who may do what.
+    |
+    */
+
+    'media' => true,
+
+    /*
+    |--------------------------------------------------------------------------
     | Saved Views
     |--------------------------------------------------------------------------
     |

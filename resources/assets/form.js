@@ -2,7 +2,7 @@
 
 /** Bring a form to life. In a modal, the caller hears when it is saved instead of the page being left. */
 window.Desk.mount = (form, schema, modal = null) => {
-  const { el, memory, toast, ask, load, openPop, closePop, monthView, dayOf, dayText, topDialog } = window.Desk;
+  const { el, memory, toast, ask, load, openPop, closePop, monthView, dayOf, dayText, topDialog, post, sendFile, pickMedia } = window.Desk;
   const alive = new AbortController();
   const { signal } = alive;
   const find = (name) => form.querySelector(`[data-dk-${name}]`);
@@ -195,34 +195,7 @@ window.Desk.mount = (form, schema, modal = null) => {
     return { get: () => plain(box.value).replace('T', ' '), set: (value) => { box.value = value; }, focus: () => box.focus(), mark: box };
   }
 
-  /** Send a file and hear about its progress. The server keeps it until the form is saved. */
-  async function upload(name, file, onprogress = () => {}, stopped = undefined) {
-    const attempt = () => new Promise((resolve, reject) => {
-      const request = new XMLHttpRequest();
-      const body = new FormData();
-      body.append('file', file);
-      request.open('POST', `${schema.url}/upload?${new URLSearchParams({ name, key: schema.record })}`);
-      request.setRequestHeader('Accept', 'application/json');
-      request.setRequestHeader('X-CSRF-TOKEN', document.querySelector('meta[name="csrf-token"]')?.content || '');
-      request.upload.onprogress = (event) => { if (event.lengthComputable) onprogress(event.loaded / event.total); };
-      request.onload = () => resolve(request);
-      request.onerror = () => reject(new Error('There is no connection. The file was not sent.'));
-      request.onabort = () => reject(new DOMException('Stopped', 'AbortError'));
-      [stopped, signal].forEach((end) => end?.addEventListener('abort', () => request.abort()));
-      request.send(body);
-    });
-    let request = await attempt();
-    if (request.status === 419 && await renewToken()) {
-      stopped?.throwIfAborted();
-      request = await attempt();
-    }
-    let data = null;
-    try { data = JSON.parse(request.responseText); } catch {}
-    if (request.status === 200 && data?.value) return data;
-    throw new Error((request.status === 422 && data?.message)
-      || { 401: 'You are logged out. Log in again in another tab, then come back.', 403: 'You do not have access to do this.', 413: 'This file is too large for the server.', 419: 'You are logged out. Log in again in another tab, then come back.' }[request.status]
-      || 'The file could not be sent. Try it again.');
-  }
+  const upload = (name, file, onprogress, stopped) => sendFile(`${schema.url}/upload?${new URLSearchParams({ name, key: schema.record })}`, file, { onprogress, stops: [stopped, signal] });
 
   const typeOf = (name) => (name.includes('.') ? name.split('.').pop().toLowerCase() : '');
 
@@ -232,13 +205,14 @@ window.Desk.mount = (form, schema, modal = null) => {
     const { types, limit, tooLarge, note } = box.dataset;
     const name = entry.dataset.field;
     const isLocked = pick.disabled;
+    const library = JSON.parse(box.dataset.library || 'null');
     const chooser = el('input', { type: 'file', accept: types.split(',').map((type) => `.${type}`).join(','), hidden: true, onchange: () => { if (chooser.files[0]) send(chooser.files[0]); chooser.value = ''; } });
     let state = JSON.parse(box.dataset.state);
     let sending = null;
     let preview = '';
 
     const address = () => (state.web ? state.value : preview || (state.value && !state.value.startsWith('desk:') && !isNew ? `${schema.submit}/file?${new URLSearchParams({ name, v: state.value })}` : ''));
-    const forget = () => { if (preview) URL.revokeObjectURL(preview); preview = ''; };
+    const forget = () => { if (preview.startsWith('blob:')) URL.revokeObjectURL(preview); preview = ''; };
     const paint = () => {
       box.classList.toggle('is-filled', state.value !== '' || sending !== null);
       if (sending) {
@@ -251,7 +225,7 @@ window.Desk.mount = (form, schema, modal = null) => {
       }
       if (!state.value) {
         pick.replaceChildren(el('i', { icon: 'upload' }).firstChild, el('span', {}, el('strong', {}, 'Choose a file'), ' or drop it here'), el('small', {}, note));
-        return void box.replaceChildren(chooser, pick);
+        return void box.replaceChildren(...[chooser, pick, library && el('button', { type: 'button', class: 'dk-file__library', icon: 'image', onclick: browse }, 'Choose from the media library')].filter(Boolean));
       }
       const url = address();
       const open = (...children) => (url ? el('a', { href: url, target: '_blank', rel: 'noopener' }, children) : el('span', {}, children));
@@ -260,8 +234,31 @@ window.Desk.mount = (form, schema, modal = null) => {
         el('div', { class: 'dk-file__item' },
           state.image && url ? null : el('span', { class: 'dk-file__type', icon: state.image ? 'image' : 'file' }),
           el('div', { class: 'dk-file__text' }, open(el('strong', {}, state.name)), el('small', {}, state.size || (state.web ? 'On another site' : 'This file is missing'))),
-          isLocked ? null : el('button', { type: 'button', class: 'dk-button', 'data-file-replace': true, onclick: () => chooser.click() }, 'Replace'),
+          isLocked ? null : el('button', { type: 'button', class: 'dk-button', 'data-file-replace': true, 'aria-haspopup': library ? 'dialog' : null, onclick: replace }, 'Replace'),
           isLocked ? null : el('button', { type: 'button', class: 'dk-round', icon: 'trash', 'aria-label': `Remove ${state.name}`, title: 'Remove', onclick: () => { forget(); state = { value: '' }; paint(); changed(); pick.focus(); } })));
+    };
+    const browse = async () => {
+      closePop();
+      const [file] = await pickMedia(library, { types: types.split(','), title: `Choose ${entry.dataset.label.toLowerCase()}` });
+      if (!file) return;
+      if (file.bytes > Number(limit)) return void fail(tooLarge);
+      sending?.abort.abort();
+      sending = null;
+      forget();
+      state = { value: `media:${file.id}`, name: file.name, size: file.size, image: file.image, web: false };
+      preview = file.url;
+      paint();
+      changed();
+      box.querySelector('[data-file-replace]').focus();
+    };
+    const replace = (event) => {
+      if (!library) return void chooser.click();
+      const button = event.currentTarget;
+      if (button.classList.contains('is-open')) return void closePop();
+      const option = (icon, label, onclick) => el('button', { type: 'button', class: 'dk-option', onclick }, el('i', { icon }).firstChild, el('span', {}, label));
+      openPop(button, el('div', { class: 'dk-pop__list' },
+        option('upload', 'Send another file', () => { closePop(); chooser.click(); }),
+        option('image', 'Media library', browse)), { label: 'Replace' }).node.querySelector('button').focus();
     };
     const stop = () => {
       sending?.abort.abort();
@@ -391,36 +388,6 @@ window.Desk.mount = (form, schema, modal = null) => {
   }
 
   /* Sending */
-
-  /** Get a new security token after the old one ran out, while somebody is still logged in. */
-  async function renewToken() {
-    const token = document.querySelector('meta[name="csrf-token"]');
-    if (!token) return false;
-    const page = new DOMParser().parseFromString(await (await fetch(location.href, { credentials: 'same-origin' })).text(), 'text/html');
-    const fresh = page.querySelector('meta[name="csrf-token"]')?.content;
-    if (!fresh || !page.getElementById('desk-schema')) return false;
-    token.content = fresh;
-    return true;
-  }
-
-  async function post(path, body) {
-    const token = document.querySelector('meta[name="csrf-token"]');
-    const attempt = () => fetch(path, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': token?.content || '' },
-      body: JSON.stringify(body),
-    });
-    let response = await attempt();
-    if (response.status === 419 && await renewToken()) response = await attempt();
-    const isJson = (response.headers.get('content-type') || '').includes('json');
-    if ([401, 419].includes(response.status) || response.redirected || (response.ok && !isJson)) {
-      return { status: 401, data: { message: 'You are logged out. Log in again in another tab, then come back and save.' } };
-    }
-    const data = isJson ? await response.json() : {};
-    const fallback = { 403: 'You do not have access to do this.', 404: 'This row does not exist any more.' }[response.status] || 'Something went wrong. Nothing was saved.';
-    return { status: response.status, data: response.ok || data.errors || [409, 422].includes(response.status) ? data : { message: fallback } };
-  }
 
   function leave(url, message = '') {
     isLeaving = true;

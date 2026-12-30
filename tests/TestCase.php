@@ -5,6 +5,7 @@ namespace Doppar\Desk\Tests;
 use Doppar\Authorizer\Authorizer;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Grid\GridQuery;
+use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Tests\Support\Article;
 use Doppar\Desk\Tests\Support\ArticleResource;
@@ -106,7 +107,9 @@ abstract class TestCase extends BaseTestCase
         $access = new Access($this->guard);
         $this->container->instance(Access::class, $access);
         $this->container->instance(ViewStore::class, new ViewStore());
-        $this->container->instance(DeskManager::class, (new DeskManager($access))->resources([ArticleResource::class]));
+        $desk = (new DeskManager($access))->resources([ArticleResource::class]);
+        $this->container->instance(DeskManager::class, $desk);
+        $this->container->instance(MediaLibrary::class, new MediaLibrary($desk, $access));
     }
 
     protected function tearDown(): void
@@ -117,7 +120,7 @@ abstract class TestCase extends BaseTestCase
 
     protected function createTables(): void
     {
-        foreach (['article_label', 'articles', 'labels', 'authors', 'desk_views'] as $table) {
+        foreach (['desk_media', 'article_label', 'articles', 'labels', 'authors', 'desk_views'] as $table) {
             $this->pdo->exec("DROP TABLE IF EXISTS {$table}");
         }
 
@@ -145,8 +148,9 @@ abstract class TestCase extends BaseTestCase
             $this->pdo->exec("SELECT setval('articles_id_seq', 4)");
         }
 
-        $migration = require dirname(__DIR__) . '/database/migrations/2026_12_30_000000_create_desk_views_table.php';
-        $migration->up();
+        foreach (glob(dirname(__DIR__) . '/database/migrations/*.php') ?: [] as $file) {
+            (require $file)->up();
+        }
     }
 
     protected function query(string $filter = ''): GridQuery

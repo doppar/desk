@@ -25,6 +25,8 @@ There is a field for every kind of value: text, numbers, dates, times, months, w
 
 Files and pictures are sent as soon as they are chosen, and move to their place only when the form is saved. Desk checks what a file really is, refuses types that could run on your site, and removes a file when it is replaced. Private files open only for people who may change their row. The text editor has headings, lists, quotes, links and pictures, and the server keeps only formatting that is known to be safe.
 
+Every file can live in one media library, with folders, search and small previews. People pick from it in a file field or in the text editor, and add new files by dropping, pasting or choosing them. Desk knows which rows use a file, and a file that is in use cannot be deleted. The library has abilities of its own, `media.view`, `media.create`, `media.update` and `media.delete`, and a class of your own can limit which files each person sees, or keep them all on a private disk.
+
 The panel is private by default: [Guard](https://github.com/doppar/guard) abilities decide who may open it, and who may see, create, change or delete a row. It works on phones, in light and dark mode and from the keyboard, and there is nothing to build.
 
 ## Documentation

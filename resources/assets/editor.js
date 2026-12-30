@@ -59,6 +59,7 @@
     const tools = box.dataset.tools.split(',').filter(Boolean);
     const max = Number(box.dataset.max) || 0;
     const isLocked = 'locked' in box.dataset;
+    const library = JSON.parse(box.dataset.library || 'null');
     const buttons = {};
     let stored = box.dataset.value || '';
     let isTouched = false;
@@ -153,6 +154,18 @@
     /* Pictures */
 
     const chooser = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/gif,image/webp,image/avif', multiple: true, hidden: true, onchange: () => { const files = [...chooser.files]; chooser.value = ''; addPictures(files); } });
+    const insertPicture = (attributes) => {
+      back();
+      if ((around(BLOCKS) || text).textContent.trim()) run('insertParagraph');
+      run('insertHTML', `<img ${attributes}>`);
+      run('insertParagraph');
+      keep();
+    };
+    const browse = async () => {
+      const files = await window.Desk.pickMedia(library, { types: chooser.accept.split(',').map((type) => type.replace('image/', '')).concat('jpg'), title: 'Add pictures', many: true });
+      files.forEach((file) => insertPicture(`src="${escape(file.url)}" alt="${escape(file.alt)}"`));
+      if (files.length) touch();
+    };
     const addPictures = async (files) => {
       for (const file of files) {
         sending++;
@@ -161,11 +174,7 @@
         let problem = '';
         try {
           const data = await upload(entry.dataset.field, file);
-          back();
-          if ((around(BLOCKS) || text).textContent.trim()) run('insertParagraph');
-          run('insertHTML', `<img src="${URL.createObjectURL(file)}" data-token="${escape(data.value)}" alt="">`);
-          run('insertParagraph');
-          keep();
+          insertPicture(`src="${URL.createObjectURL(file)}" data-token="${escape(data.value)}" alt=""`);
         } catch (error) {
           problem = error.message;
         }
@@ -185,7 +194,7 @@
       input.focus();
     };
 
-    const actions = { code: inlineCode, link, quote, line, image: () => { keep(); chooser.click(); } };
+    const actions = { code: inlineCode, link, quote, line, image: () => { keep(); if (library) browse(); else chooser.click(); } };
     const press = (name) => { back(); if (actions[name]) actions[name](); else run(TOOLS[name].run); keep(); paint(); };
 
     /* The bar */

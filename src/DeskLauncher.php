@@ -6,8 +6,10 @@ use Doppar\Authorizer\Authorizer;
 use Doppar\Desk\Console\MakeResourceCommand;
 use Doppar\Desk\Http\AssetController;
 use Doppar\Desk\Http\GridController;
+use Doppar\Desk\Http\MediaController;
 use Doppar\Desk\Http\PageController;
 use Doppar\Desk\Http\RecordController;
+use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Views\ViewStore;
 use Phaseolies\Launchers\ServiceLauncher;
@@ -31,6 +33,7 @@ class DeskLauncher extends ServiceLauncher
             return new Access($guard);
         });
         $this->app->singleton(DeskManager::class, static fn(): DeskManager => new DeskManager(app(Access::class)));
+        $this->app->singleton(MediaLibrary::class, static fn(): MediaLibrary => new MediaLibrary(app(DeskManager::class), app(Access::class)));
     }
 
     /**
@@ -76,6 +79,13 @@ class DeskLauncher extends ServiceLauncher
             ['get', '/{resource}/count', [GridController::class, 'count']],
             ['get', '/{resource}/tree', [GridController::class, 'tree']],
             ['get', '/{resource}/question', [GridController::class, 'question']],
+            ['get', '/{resource}/files', [MediaController::class, 'index']],
+            ['post', '/{resource}/files', [MediaController::class, 'store']],
+            ['post', '/{resource}/files/move', [MediaController::class, 'move']],
+            ['post', '/{resource}/files/delete', [MediaController::class, 'destroy']],
+            ['get', '/{resource}/files/{id}', [MediaController::class, 'show']],
+            ['post', '/{resource}/files/{id}', [MediaController::class, 'update']],
+            ['get', '/{resource}/files/{id}/content', [MediaController::class, 'content']],
             ['get', '/{resource}/choices', [RecordController::class, 'choices']],
             ['post', '/{resource}/upload', [RecordController::class, 'upload']],
             ['get', '/{resource}/create', [RecordController::class, 'create']],

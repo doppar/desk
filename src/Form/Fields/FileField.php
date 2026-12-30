@@ -4,6 +4,7 @@ namespace Doppar\Desk\Form\Fields;
 
 use Doppar\Desk\Files\FileType;
 use Doppar\Desk\Files\Uploads;
+use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Text;
 use Phaseolies\Database\Entity\Model;
@@ -142,6 +143,21 @@ class FileField extends Field implements TakesFiles
      */
     public function upload(File $file): array
     {
+        $this->check($file);
+        $token = Uploads::keep($file, strtolower(pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION)));
+
+        return ['name' => basename(str_replace('\\', '/', $file->getClientOriginalName()))] + $this->state($token);
+    }
+
+    /**
+     * Refuse a file that did not arrive or does not fit the field
+     *
+     * @param File $file
+     * @return void
+     * @throws \InvalidArgumentException
+     */
+    public function check(File $file): void
+    {
         if (in_array($file->getError(), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
             throw new \InvalidArgumentException($this->tooLarge());
         }
@@ -155,10 +171,31 @@ class FileField extends Field implements TakesFiles
         if ($problem !== null) {
             throw new \InvalidArgumentException($problem);
         }
+    }
 
-        $token = Uploads::keep($file, strtolower(pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION)));
+    /**
+     * Get the disk that holds the files
+     *
+     * @return string
+     */
+    public function getDisk(): string
+    {
+        return $this->disk;
+    }
 
-        return ['name' => basename(str_replace('\\', '/', $file->getClientOriginalName()))] + $this->state($token);
+    /**
+     * Get the accepted types and size for the browser
+     *
+     * @return array{types: string, limit: int, tooLarge: string, note: string}
+     */
+    public function limits(): array
+    {
+        return [
+            'types' => implode(',', $this->types),
+            'limit' => $this->limit(),
+            'tooLarge' => $this->tooLarge(),
+            'note' => $this->names() . ', up to ' . FileType::size($this->limit()),
+        ];
     }
 
     /**
@@ -197,7 +234,12 @@ class FileField extends Field implements TakesFiles
             return null;
         }
 
-        $path = Uploads::find($value);
+        if (str_starts_with($value, MediaLibrary::PREFIX)) {
+            $media = $this->library()->picked($value, $this->disk);
+            $path = $media === null ? null : $this->library()->pathOf($media);
+        } else {
+            $path = Uploads::find($value);
+        }
 
         return $path === null ? 'This file is gone. Choose it again.' : $this->refuse($path, $path);
     }
@@ -217,6 +259,8 @@ class FileField extends Field implements TakesFiles
 
         if (str_starts_with($value, Uploads::PREFIX)) {
             $value = $this->stored = Uploads::publish($value, $this->disk, $this->directory);
+        } elseif (str_starts_with($value, MediaLibrary::PREFIX)) {
+            $value = $this->library()->picked($value, $this->disk)->path ?? throw new \RuntimeException('The file is gone. Choose it again.');
         }
 
         parent::fill($record, $value, $isNew);
@@ -276,7 +320,8 @@ class FileField extends Field implements TakesFiles
         return match (true) {
             (int) filesize($path) === 0 => 'This file is empty.',
             filesize($path) > $this->limit() => $this->tooLarge(),
-            FileType::of($path, $name, $this->types) === null => 'Choose a file of the type ' . $this->names() . '.',
+            !in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), $this->types, true) => 'Choose a file of the type ' . $this->names() . '.',
+            FileType::of($path, $name, $this->types) === null => 'This file is damaged, or it is not the type that its name says.',
             default => null,
         };
     }
@@ -290,12 +335,15 @@ class FileField extends Field implements TakesFiles
      */
     protected function control(string|array $value, string $attributes): string
     {
+        $limits = $this->limits();
+        $library = $this->locked ? null : $this->library()->offer($this->disk);
+
         return '<div class="dk-file" data-control' . $this->attributes([
-            'data-types' => implode(',', $this->types),
-            'data-limit' => $this->limit(),
-            'data-too-large' => $this->tooLarge(),
-            'data-note' => $this->names() . ', up to ' . FileType::size($this->limit()),
-        ]) . ' data-state="' . $this->json($this->state($value)) . '">'
+            'data-types' => $limits['types'],
+            'data-limit' => $limits['limit'],
+            'data-too-large' => $limits['tooLarge'],
+            'data-note' => $limits['note'],
+        ]) . ($library === null ? '' : ' data-library="' . $this->json($library) . '"') . ' data-state="' . $this->json($this->state($value)) . '">'
             . "<button type=\"button\" class=\"dk-file__pick\"{$attributes}>" . Icon::svg('upload') . '<span>Choose a file</span></button></div>';
     }
 
@@ -333,9 +381,19 @@ class FileField extends Field implements TakesFiles
             return;
         }
 
-        if (!$record->newQuery()->withoutSoftDeleteScope()->where($this->name, $path)->exists()) {
+        if (!$this->library()->owns($this->disk, $path) && !$record->newQuery()->withoutSoftDeleteScope()->where($this->name, $path)->exists()) {
             Storage::disk($this->disk)->delete($path);
         }
+    }
+
+    /**
+     * Get the media library
+     *
+     * @return MediaLibrary
+     */
+    private function library(): MediaLibrary
+    {
+        return app(MediaLibrary::class);
     }
 
     /**

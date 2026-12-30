@@ -2,7 +2,6 @@
 
 namespace Doppar\Desk\Http;
 
-use Doppar\Desk\Files\FileType;
 use Doppar\Desk\Form\ChangedMeanwhile;
 use Doppar\Desk\Form\Fields\Field;
 use Doppar\Desk\Form\Fields\FileField;
@@ -247,13 +246,7 @@ class RecordController extends Controller
             throw HttpException::fromStatusCode(404, 'File not found.');
         }
 
-        $isShown = in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), [...FileType::IMAGES, 'pdf'], true);
-
-        return new BinaryFileResponse($path, 200, [
-            'Cache-Control' => 'private, no-cache',
-            'X-Content-Type-Options' => 'nosniff',
-            'X-Robots-Tag' => 'noindex, nofollow',
-        ], false, $isShown ? 'inline' : 'attachment');
+        return $this->fileResponse($path);
     }
 
     /**
