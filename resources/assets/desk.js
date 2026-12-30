@@ -38,13 +38,14 @@
 
   const topDialog = () => [...document.querySelectorAll('dialog[open]')].at(-1) ?? null;
 
-  function toast(message, tone = 'success') {
+  function toast(message, tone = 'success', undo = []) {
     const box = document.getElementById('toasts');
-    const note = el('div', { class: `dk-toast dk-toast--${tone}` }, message);
+    const note = el('div', { class: `dk-toast dk-toast--${tone}` }, el('span', {}, message),
+      undo.length ? el('button', { type: 'button', class: 'dk-toast__undo', onclick: () => { note.remove(); call('restore', undo.join(',')); } }, 'Undo') : null);
     box.append(note);
     while (box.children.length > 4) box.firstChild.remove();
     if (topDialog()) { box.hidePopover(); box.showPopover(); }
-    setTimeout(() => note.remove(), tone === 'danger' ? 8000 : 4000);
+    setTimeout(() => note.remove(), tone === 'danger' || undo.length ? 8000 : 4000);
   }
 
   const memory = {
@@ -54,7 +55,8 @@
   };
 
   const flash = memory.take('desk-flash');
-  if (flash) toast(flash);
+  const undoable = memory.take('desk-undo');
+  if (flash) toast(flash, 'success', undoable ? undoable.split(',') : []);
 
   function closeDrop(drop) {
     drop.open = false;
@@ -323,7 +325,7 @@
       placeGroup(event.target);
     }
   }, true);
-  window.addEventListener('desk:toast', (event) => toast(event.detail.message, event.detail.tone));
+  window.addEventListener('desk:toast', (event) => toast(event.detail.message, event.detail.tone, event.detail.undo));
   paintTheme();
   paintSidebar();
   startBell();
@@ -1974,16 +1976,20 @@
   /* Tabs */
 
   let tabCounts = {};
+  let deletedCount = null;
 
   async function loadCounts() {
     if (!schema.counted) return;
-    tabCounts = (await load('counts').catch(() => ({ counts: {} }))).counts;
+    ({ counts: tabCounts, deleted: deletedCount } = await load('counts').catch(() => ({ counts: {}, deleted: null })));
     paintCounts();
   }
 
   function paintCounts() {
     const own = document.querySelector('[data-dk-related][aria-current] b');
     if (own && tabCounts[''] != null) own.textContent = number.format(tabCounts['']);
+    const gone = grid().querySelector('[data-dk-deleted-count]');
+    const goneText = deletedCount == null ? '' : number.format(deletedCount);
+    if (gone && gone.textContent !== goneText) gone.textContent = goneText;
     grid().querySelectorAll('[data-view]').forEach((tab) => {
       const count = tabCounts[tab.dataset.view];
       const text = count == null ? '' : number.format(count);
@@ -2248,6 +2254,8 @@
       clearSelection();
       focusedKey = null;
       tabCounts = {};
+      deletedCount = null;
+      document.querySelectorAll('.dk-toast__undo').forEach((button) => button.remove());
       shownView = null;
       isText = false;
       isWriting = false;

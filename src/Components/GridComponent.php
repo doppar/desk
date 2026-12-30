@@ -2,8 +2,10 @@
 
 namespace Doppar\Desk\Components;
 
+use Doppar\Desk\Deleted\DeletedResource;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Grid\Actions\Action;
+use Doppar\Desk\Grid\Actions\RestoreAction;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Filters\SelectFilter;
 use Doppar\Desk\Grid\Grid;
@@ -395,8 +397,38 @@ class GridComponent extends Component
             return;
         }
 
+        $this->runOn($this->source(), $action, $keys);
+    }
+
+    /**
+     * Bring deleted rows back
+     *
+     * @param string $keys
+     * @return void
+     */
+    #[Invokable]
+    public function restore(string $keys): void
+    {
+        $deleted = $this->desk()->deleted($this->source());
+        $keys = $this->decode($keys);
+
+        if ($deleted !== null && $keys !== '' && $keys !== '*') {
+            $this->runOn($deleted, RestoreAction::make(), $keys);
+        }
+    }
+
+    /**
+     * Run an action on the chosen rows of a resource and tell how it went
+     *
+     * @param Resource $source
+     * @param Action $action
+     * @param string $keys
+     * @return void
+     */
+    private function runOn(Resource $source, Action $action, string $keys): void
+    {
         $limit = $this->desk()->selectionLimit();
-        $records = $this->selected($keys, $limit);
+        $records = $this->selected($source, $keys, $limit);
 
         if (count($records) > $limit) {
             $this->toast('An action can run on ' . number_format($limit) . ' rows at once. Narrow the filter down.', 'danger');
@@ -404,17 +436,17 @@ class GridComponent extends Component
             return;
         }
 
-        $done = 0;
+        $done = [];
         $error = null;
 
         foreach ($records as $record) {
-            if (!$this->mayRun($this->access(), $this->source(), $action, $record)) {
+            if (!$this->mayRun($this->access(), $source, $action, $record)) {
                 continue;
             }
 
             try {
-                $this->perform($this->source(), $action, $record);
-                $done++;
+                $this->perform($source, $action, $record);
+                $done[] = $record;
             } catch (\RuntimeException $exception) {
                 $error = $this->refusal($exception);
 
@@ -422,8 +454,9 @@ class GridComponent extends Component
             }
         }
 
-        $this->dispatchBrowserEvent('desk:ran', ['done' => $done]);
-        $this->report($action, $done, count($records), $error);
+        $this->dispatchBrowserEvent('desk:ran', ['done' => count($done)]);
+        $undo = $this->restorable($this->desk()->deleted($source), $this->access(), $done);
+        $this->report($action, count($done), count($records), $error, $undo);
         $this->closeMissingRecord();
     }
 
@@ -452,6 +485,7 @@ class GridComponent extends Component
         $rows = array_slice($rows, 0, $perPage);
 
         $selectable = array_filter($grid->getActions(), static fn(Action $action): bool => $action->isOnSelection());
+        $deleted = $this->desk()->deleted($this->source());
         $canExport = $grid->isExportable() && $this->access()->allows($this->source(), 'export');
 
         return view('desk::grid', [
@@ -477,10 +511,9 @@ class GridComponent extends Component
             'actionsOf' => fn(Model $record): array => array_values($this->actionsFor($this->access(), $this->source(), $grid->getActions(), $record)),
             'createUrl' => $hasForm && $this->access()->allows($this->source(), 'create') ? $this->desk()->recordUrl($this->source()) : null,
             'editUrl' => fn(Model $record): ?string => $hasForm && $this->canUpdate($record) ? $this->desk()->recordUrl($this->source(), $record) : null,
-            'parentUrl' => $this->source() instanceof RelatedResource
-                ? $this->desk()->recordUrl($this->source()->parent(), $this->source()->parentRecord()) . '?related=' . rawurlencode($this->source()->name())
-                : null,
-            'parentTitle' => $this->source() instanceof RelatedResource ? $this->source()->parent()->titleOf($this->source()->parentRecord()) : '',
+            'parentUrl' => $this->parentUrl(),
+            'parentTitle' => $this->parentTitle(),
+            'deletedUrl' => $deleted === null ? null : $this->desk()->resourceUrl($deleted),
             'attachUrl' => $this->source() instanceof RelatedResource && $this->source()->canAttach() ? $this->desk()->resourceUrl($this->source(), 'attach') : null,
             'canExport' => $canExport,
             'canImport' => Importer::isOffered($this->source(), $this->access()),
@@ -488,6 +521,38 @@ class GridComponent extends Component
             'opened' => $this->opened(),
             'example' => $this->example(),
         ]);
+    }
+
+    /**
+     * Get the address of the page above this one
+     *
+     * @return string|null
+     */
+    private function parentUrl(): ?string
+    {
+        $source = $this->source();
+
+        return match (true) {
+            $source instanceof DeletedResource => $this->desk()->resourceUrl($source->source()),
+            $source instanceof RelatedResource => $this->desk()->recordUrl($source->parent(), $source->parentRecord()) . '?related=' . rawurlencode($source->name()),
+            default => null,
+        };
+    }
+
+    /**
+     * Get the name of the page above this one
+     *
+     * @return string
+     */
+    private function parentTitle(): string
+    {
+        $source = $this->source();
+
+        return match (true) {
+            $source instanceof DeletedResource => $source->source()->label(),
+            $source instanceof RelatedResource => $source->parent()->titleOf($source->parentRecord()),
+            default => '',
+        };
     }
 
     /**
@@ -548,16 +613,17 @@ class GridComponent extends Component
     /**
      * Get the selected rows, and one more when there are too many
      *
+     * @param Resource $source
      * @param string $keys
      * @param int $limit
      * @return list<Model>
      */
-    private function selected(string $keys, int $limit): array
+    private function selected(Resource $source, string $keys, int $limit): array
     {
         $query = $this->query();
         $rows = $keys === '*'
             ? $query->rows()
-            : $this->source()->query()->whereIn($query->keyName(), array_map($query->castKey(...), array_unique(explode(',', $keys))));
+            : $source->query()->whereIn($query->keyName(), array_map($query->castKey(...), array_unique(explode(',', $keys))));
 
         return array_values($rows->orderBy($query->keyName())->limit($limit + 1)->get()->all());
     }
@@ -569,12 +635,13 @@ class GridComponent extends Component
      * @param int $done
      * @param int $asked
      * @param string|null $error
+     * @param list<string> $undo
      * @return void
      */
-    private function report(Action $action, int $done, int $asked, ?string $error): void
+    private function report(Action $action, int $done, int $asked, ?string $error, array $undo = []): void
     {
         if ($error !== null) {
-            $this->toast($done === 0 ? $error : "{$error} {$done} of {$asked} rows were done before.", 'danger');
+            $this->toast($done === 0 ? $error : "{$error} {$done} of {$asked} rows were done before.", 'danger', $undo);
 
             return;
         }
@@ -586,7 +653,7 @@ class GridComponent extends Component
         }
 
         $skipped = $asked - $done;
-        $this->toast($action->message($done) . ($skipped > 0 ? " {$skipped} skipped." : ''));
+        $this->toast($action->message($done) . ($skipped > 0 ? " {$skipped} skipped." : ''), undo: $undo);
     }
 
     /**
@@ -786,11 +853,12 @@ class GridComponent extends Component
      *
      * @param string $message
      * @param string $tone
+     * @param list<string> $undo
      * @return void
      */
-    private function toast(string $message, string $tone = 'success'): void
+    private function toast(string $message, string $tone = 'success', array $undo = []): void
     {
-        $this->dispatchBrowserEvent('desk:toast', ['message' => $message, 'tone' => $tone]);
+        $this->dispatchBrowserEvent('desk:toast', ['message' => $message, 'tone' => $tone, 'undo' => $undo]);
     }
 
     /**

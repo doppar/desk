@@ -43,8 +43,14 @@ class GridController extends Controller
         $userId = config('desk.saved_views', true) ? $this->access->userId() : null;
         $views = [...$grid->getViews(), ...($userId === null ? [] : $store->all($userId, $source->storageKey()))];
 
-        if (!$grid->isCounted() || ($views === [] && !$source instanceof RelatedResource)) {
-            return $this->json(['counts' => (object) []]);
+        if (!$grid->isCounted()) {
+            return $this->json(['counts' => (object) [], 'deleted' => null]);
+        }
+
+        $deleted = $this->desk->deleted($source)?->query()->count();
+
+        if ($views === [] && !$source instanceof RelatedResource) {
+            return $this->json(['counts' => (object) [], 'deleted' => $deleted]);
         }
 
         $counts = ['' => (new GridQuery($source, $grid))->rows()->count()];
@@ -54,7 +60,7 @@ class GridController extends Controller
             $counts[$name] = $query->filter()->isValid() ? $query->rows()->count() : null;
         }
 
-        return $this->json(['counts' => $counts]);
+        return $this->json(['counts' => $counts, 'deleted' => $deleted]);
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Http;
 
+use Doppar\Desk\Deleted\DeletedResource;
 use Doppar\Desk\Form\ChangedMeanwhile;
 use Doppar\Desk\Form\Fields\Field;
 use Doppar\Desk\Form\Fields\FileField;
@@ -100,6 +101,12 @@ class RecordController extends Controller
     public function show(Request $request, string $resource, string $key): Response|JsonResponse
     {
         $source = $this->resource($resource);
+        $deleted = $this->desk->deleted($source);
+
+        if ($deleted !== null && $this->find($source, $key) === null && $this->find($deleted, $key) !== null) {
+            return redirect($this->desk->resourceUrl($deleted, 'record/' . rawurlencode($key)));
+        }
+
         $record = $this->findOrAbort($source, $key);
         $form = $this->access->allows($source, 'update', $record) ? $source->getForm() : new Form();
         $fields = $form->getFieldsFor(false);
@@ -189,10 +196,12 @@ class RecordController extends Controller
 
         return $this->answer(function () use ($source, $record, $action, $key): array {
             $this->perform($source, $action, $record);
+            $place = $source instanceof DeletedResource && $this->find($source->source(), $key) !== null ? $source->source() : $source;
 
             return [
                 'message' => $action->message(1),
-                'url' => $this->find($source, $key) === null ? $this->desk->resourceUrl($source) : $this->desk->recordUrl($source, $record),
+                'url' => $this->find($place, $key) === null ? $this->desk->resourceUrl($place) : $this->desk->recordUrl($place, $record),
+                'undo' => $this->restorable($this->desk->deleted($source), $this->access, [$record]),
             ];
         });
     }

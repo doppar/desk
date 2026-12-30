@@ -4,6 +4,7 @@ namespace Doppar\Desk\Http;
 
 use Doppar\Desk\Account\Feature;
 use Doppar\Desk\Account\Login;
+use Doppar\Desk\Deleted\DeletedResource;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Files\FileType;
 use Doppar\Desk\Files\Uploads;
@@ -169,11 +170,14 @@ abstract class Controller
      */
     protected function page(string $view, array $data): Response
     {
+        $source = $data['source'] ?? null;
+        $source = $source instanceof DeletedResource ? $source->source() : $source;
+
         return view($view, [
             'desk' => $this->desk,
             'source' => null,
             'isHome' => false,
-            'parent' => ($data['source'] ?? null) instanceof RelatedResource ? $data['source']->parent() : null,
+            'parent' => $source instanceof RelatedResource ? $source->parent() : null,
             'account' => $this->account(),
             'bell' => $this->bell(),
             'version' => AssetController::version(),

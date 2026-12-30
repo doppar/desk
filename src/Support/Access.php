@@ -71,6 +71,7 @@ class Access
      * Determine if the current user may do something with a resource or with one of its rows
      *
      * The roles of the user have to allow it. After that an ability such as "posts.delete" decides, or the policy of the entity.
+     * A rule that needs a row allows the resource as a whole, because it is asked again for each row.
      *
      * @param Resource $resource
      * @param string $action
@@ -87,6 +88,10 @@ class Access
 
         if (!$this->isGranted($ability) || ($record !== null && $action !== 'view' && !$this->mayManage($record))) {
             return false;
+        }
+
+        if ($record === null && $this->needsRecord($resource, $action)) {
+            return true;
         }
 
         if ($this->isDefined($ability)) {
@@ -163,6 +168,28 @@ class Access
     protected function isDefined(string $ability): bool
     {
         return $this->guard->hasAbility($ability) || $this->guard->matchWildcard($ability) !== null;
+    }
+
+    /**
+     * Determine if the rule for an action can only be asked about a row
+     *
+     * @param Resource $resource
+     * @param string $action
+     * @return bool
+     */
+    protected function needsRecord(Resource $resource, string $action): bool
+    {
+        $ability = "{$resource->slug()}.{$action}";
+
+        if ($this->isDefined($ability)) {
+            $rule = $this->guard->abilities()[$ability] ?? null;
+
+            return is_callable($rule) && (new \ReflectionFunction($rule(...)))->getNumberOfRequiredParameters() > 1;
+        }
+
+        $policy = $this->policy($resource);
+
+        return $policy !== null && method_exists($policy, $action) && (new \ReflectionMethod($policy, $action))->getNumberOfParameters() > 1;
     }
 
     /**

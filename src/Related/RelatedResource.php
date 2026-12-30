@@ -291,6 +291,7 @@ final class RelatedResource extends Resource
         return match (true) {
             $action === 'view', $action === 'export' => true,
             $this->definition->isReadOnly() => false,
+            $action === 'restore' => !$this->isFull(),
             $action === 'create' => !$this->isFull() && (!$this->isPivot() || $this->canChangeParent()),
             default => true,
         };

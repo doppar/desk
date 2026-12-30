@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Grid;
 
 use Doppar\Desk\Grid\Actions\Action;
+use Doppar\Desk\Grid\Actions\DeleteAction;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Filters\Filter;
 
@@ -42,6 +43,8 @@ class Grid
     protected bool $exportable = true;
 
     protected bool $importable = true;
+
+    protected ?bool $restorable = null;
 
     protected ?string $emptyText = null;
 
@@ -208,6 +211,19 @@ class Grid
     }
 
     /**
+     * Let people see and restore deleted rows, which is on when the entity keeps them and the grid can delete rows
+     *
+     * @param bool $restorable
+     * @return static
+     */
+    public function restorable(bool $restorable = true): static
+    {
+        $this->restorable = $restorable;
+
+        return $this;
+    }
+
+    /**
      * Get the columns
      *
      * @return array<string, Column>
@@ -359,5 +375,15 @@ class Grid
     public function isImportable(): bool
     {
         return $this->importable;
+    }
+
+    /**
+     * Determine if people can see and restore deleted rows
+     *
+     * @return bool
+     */
+    public function isRestorable(): bool
+    {
+        return $this->restorable ?? array_any($this->actions, static fn(Action $action): bool => $action instanceof DeleteAction);
     }
 }

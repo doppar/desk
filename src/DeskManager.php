@@ -4,6 +4,7 @@ namespace Doppar\Desk;
 
 use Doppar\Desk\Account\UserResource;
 use Doppar\Desk\Account\Users;
+use Doppar\Desk\Deleted\DeletedResource;
 use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\Media\MediaResource;
 use Doppar\Desk\Query\Related;
@@ -212,7 +213,30 @@ class DeskManager
      */
     public function find(string $slug): ?Resource
     {
-        return str_contains($slug, ':') ? $this->findRelated($slug) : ($this->all()[$slug] ?? null);
+        if (!str_contains($slug, ':')) {
+            return $this->all()[$slug] ?? null;
+        }
+
+        $source = str_ends_with($slug, DeletedResource::SUFFIX) ? $this->find(substr($slug, 0, -strlen(DeletedResource::SUFFIX))) : null;
+
+        return $source === null ? $this->findRelated($slug) : $this->deleted($source);
+    }
+
+    /**
+     * Get the deleted rows of a resource, when it keeps them and the current user may see them
+     *
+     * @param Resource $resource
+     * @return DeletedResource|null
+     */
+    public function deleted(Resource $resource): ?DeletedResource
+    {
+        if (!$resource->keepsDeleted()) {
+            return null;
+        }
+
+        $deleted = new DeletedResource($resource, $this->access);
+
+        return $this->access->allows($deleted, 'view') ? $deleted : null;
     }
 
     /**
@@ -227,7 +251,7 @@ class DeskManager
         $parent = $resource->origin();
         $related = [];
 
-        if (($this->all()[$parent->slug()] ?? null) !== $parent) {
+        if ($resource instanceof DeletedResource || ($this->all()[$parent->slug()] ?? null) !== $parent) {
             return [];
         }
 
