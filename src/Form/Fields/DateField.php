@@ -96,4 +96,18 @@ class DateField extends Field
             'autocomplete' => 'off',
         ]) . "{$attributes}><button type=\"button\" class=\"dk-input__button\" data-calendar aria-label=\"Open the calendar\" aria-haspopup=\"dialog\"" . ($this->locked ? ' disabled' : '') . '>' . Icon::svg('calendar') . '</button></div>';
     }
+
+    /**
+     * Turn the text of a file into what a person would fill in
+     *
+     * @param string $text
+     * @return string
+     */
+    public function import(string $text): string
+    {
+        $isOther = preg_match('/^\d{1,2}\.\d{1,2}\.\d{4}\b/', $text) === 1 || preg_match('/^(?=.*\b\d{4}\b)(?=.*\b\d{1,2}\b).*[a-z]{3,}/i', $text) === 1;
+        $time = $isOther ? strtotime($text) : false;
+
+        return $time === false ? $text : date('Y-m-d H:i', $time);
+    }
 }

@@ -246,7 +246,7 @@ abstract class Field
      */
     public function isUnique(): bool
     {
-        return $this->unique;
+        return $this->unique || preg_match('/(^|\|)unique(:|\||$)/', $this->rules) === 1;
     }
 
     /**
@@ -509,5 +509,27 @@ abstract class Field
         }
 
         $record->{$column} = $value;
+    }
+
+    /**
+     * Determine if a file can fill the field
+     *
+     * @return bool
+     */
+    public function isImportable(): bool
+    {
+        return $this->saved && !$this->locked;
+    }
+
+    /**
+     * Turn the text of a file into what a person would fill in
+     *
+     * @param string $text
+     * @return mixed
+     * @throws \InvalidArgumentException
+     */
+    public function import(string $text): mixed
+    {
+        return $text;
     }
 }

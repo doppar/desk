@@ -289,7 +289,7 @@ final class RelatedResource extends Resource
     public function permits(string $action): bool
     {
         return match (true) {
-            $action === 'view' => true,
+            $action === 'view', $action === 'export' => true,
             $this->definition->isReadOnly() => false,
             $action === 'create' => !$this->isFull() && (!$this->isPivot() || $this->canChangeParent()),
             default => true,

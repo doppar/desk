@@ -171,4 +171,14 @@ class KeyValueField extends Field
     {
         return array_map(static fn(int|string $name, mixed $value): array => [(string) $name, Text::plain($value)], array_keys($values), $values);
     }
+
+    /**
+     * Determine if a file can fill the field
+     *
+     * @return bool
+     */
+    public function isImportable(): bool
+    {
+        return false;
+    }
 }

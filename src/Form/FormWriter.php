@@ -13,8 +13,12 @@ final class FormWriter
 
     /**
      * @param Form $form
+     * @param bool $onlySaved
      */
-    public function __construct(private readonly Form $form) {}
+    public function __construct(
+        private readonly Form $form,
+        private readonly bool $onlySaved = false,
+    ) {}
 
     /**
      * Save what somebody filled in
@@ -32,39 +36,8 @@ final class FormWriter
      */
     public function save(Model $record, array $input, array $versions = [], bool $force = false, ?\Closure $created = null): Model
     {
+        [$offered, $given, $changed, $stale] = $this->read($record, $input, $versions);
         $isNew = $record->getKey() === null;
-        $offered = $this->form->getFieldsFor($isNew);
-        $current = array_map(static fn(Field $field): string|array => $isNew ? $field->initial() : $field->value($record), $offered);
-        $given = $current;
-        $stale = [];
-
-        foreach ($offered as $name => $field) {
-            if ($field->isLocked() || !array_key_exists($name, $input)) {
-                continue;
-            }
-
-            $value = $field->read($input[$name]);
-            $seen = $isNew ? null : ($versions[$name] ?? null);
-
-            if ($seen !== null && $this->hash($value) === $seen) {
-                continue;
-            }
-
-            if ($seen !== null && $value !== $current[$name] && $this->hash($current[$name]) !== $seen) {
-                $stale[$name] = $field->getLabel();
-            }
-
-            $given[$name] = $value;
-        }
-
-        $shown = array_filter($offered, fn(Field $field): bool => !$field->isLocked() && $this->isShown($field, $offered, $given));
-        $changed = array_filter($shown, static fn(Field $field, string $name): bool => $isNew || $given[$name] !== $current[$name], ARRAY_FILTER_USE_BOTH);
-        $errors = $this->problems($record, $shown, $changed, $given);
-
-        if ($errors !== []) {
-            throw new InvalidForm($errors);
-        }
-
         $stale = array_values(array_intersect_key($stale, $changed));
 
         if ($stale !== [] && !$force) {
@@ -96,6 +69,66 @@ final class FormWriter
         }
 
         return $record;
+    }
+
+    /**
+     * Check what somebody filled in without saving it
+     *
+     * @param Model $record
+     * @param array<string, mixed> $input
+     * @return void
+     * @throws InvalidForm
+     */
+    public function verify(Model $record, array $input): void
+    {
+        $this->read($record, $input, []);
+    }
+
+    /**
+     * Read the values and find out which of them changed
+     *
+     * @param Model $record
+     * @param array<string, mixed> $input
+     * @param array<string, mixed> $versions
+     * @return array{0: array<string, Field>, 1: array<string, string|list<string>>, 2: array<string, Field>, 3: array<string, string>}
+     * @throws InvalidForm
+     */
+    private function read(Model $record, array $input, array $versions): array
+    {
+        $isNew = $record->getKey() === null;
+        $offered = $this->form->getFieldsFor($isNew);
+        $current = array_map(static fn(Field $field): string|array => $isNew ? $field->initial() : $field->value($record), $offered);
+        $given = $current;
+        $stale = [];
+
+        foreach ($offered as $name => $field) {
+            if ($field->isLocked() || !array_key_exists($name, $input)) {
+                continue;
+            }
+
+            $value = $field->read($input[$name]);
+            $seen = $isNew ? null : ($versions[$name] ?? null);
+
+            if ($seen !== null && $this->hash($value) === $seen) {
+                continue;
+            }
+
+            if ($seen !== null && $value !== $current[$name] && $this->hash($current[$name]) !== $seen) {
+                $stale[$name] = $field->getLabel();
+            }
+
+            $given[$name] = $value;
+        }
+
+        $shown = array_filter($offered, fn(Field $field): bool => !$field->isLocked() && ($field->isSaved() || !$this->onlySaved) && $this->isShown($field, $offered, $given));
+        $changed = array_filter($shown, static fn(Field $field, string $name): bool => $isNew || $given[$name] !== $current[$name], ARRAY_FILTER_USE_BOTH);
+        $errors = $this->problems($record, $shown, $changed, $given);
+
+        if ($errors !== []) {
+            throw new InvalidForm($errors);
+        }
+
+        return [$offered, $given, $changed, $stale];
     }
 
     /**
@@ -214,9 +247,7 @@ final class FormWriter
      */
     private function isTaken(Field $field, string|array $value, Model $record): bool
     {
-        $isUnique = $field->isUnique() || preg_match('/(^|\|)unique(:|\||$)/', $field->getRules()) === 1;
-
-        if (!$isUnique || !is_string($value) || $value === '') {
+        if (!$field->isUnique() || !is_string($value) || $value === '') {
             return false;
         }
 

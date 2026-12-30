@@ -72,6 +72,7 @@ final class Icon
         'keyboard' => '<path d="M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>',
         'palette' => '<path d="M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.500-2-.800-1.600.300-3 2-3H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10zM7.500 12h.01M9.500 8h.01M14.500 8h.01"/>',
         'copy' => '<path d="M9 9h11v11H9zM5 15H4V4h11v1"/>',
+        'download' => '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>',
         'upload' => '<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>',
         'image' => '<path d="M3 4h18v16H3zM21 15l-5-5L5 20"/><circle cx="8.500" cy="9" r="1.500"/>',
         'bold' => '<path d="M7 4h6a4 4 0 0 1 0 8H7zM7 12h7a4 4 0 0 1 0 8H7z"/>',

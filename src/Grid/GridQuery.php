@@ -92,6 +92,52 @@ final class GridQuery
     }
 
     /**
+     * Get the keys of all rows that meet the filter, or of those that were picked
+     *
+     * @param string $sort
+     * @param list<string> $picked
+     * @return list<int|string>
+     */
+    public function keys(string $sort, array $picked = []): array
+    {
+        $query = $picked === []
+            ? $this->rows()
+            : $this->resource->query()->whereIn($this->keyName(), array_map($this->castKey(...), $picked));
+        $this->sort($query, $sort);
+        $keys = [];
+        $query->withoutEagerLoad()->select($this->keyName())->cursor(static function (Model $record) use (&$keys): void {
+            $key = $record->getKey();
+
+            if ($key !== null) {
+                $keys[] = $key;
+            }
+        });
+
+        return $keys;
+    }
+
+    /**
+     * Get the rows with these keys, in the same order
+     *
+     * @param list<int|string> $keys
+     * @param list<Column> $columns
+     * @return list<Model>
+     */
+    public function records(array $keys, array $columns): array
+    {
+        $rows = array_fill_keys($keys, null);
+
+        foreach ($this->load($this->resource->query(), $columns)->whereIn($this->keyName(), $keys)->get() as $record) {
+            $rows[$record->getKey()] = $record;
+        }
+
+        $rows = array_values(array_filter($rows));
+        app(Roles::class)->load($rows);
+
+        return $rows;
+    }
+
+    /**
      * Get the totals of all rows that meet the filter
      *
      * @param array<string, Total> $totals

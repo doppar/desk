@@ -98,4 +98,15 @@ class SelectField extends Field
 
         return "<div class=\"dk-choices\" role=\"radiogroup\" data-control aria-labelledby=\"field-{$this->name}-label\" aria-describedby=\"field-{$this->name}-error\">{$html}</div>";
     }
+
+    /**
+     * Turn the text of a file into what a person would fill in
+     *
+     * @param string $text
+     * @return string
+     */
+    public function import(string $text): string
+    {
+        return $this->optionOf($text);
+    }
 }

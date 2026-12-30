@@ -140,4 +140,14 @@ class RolesField extends MultiSelectField
 
         return parent::control($value, $attributes);
     }
+
+    /**
+     * Determine if a file can fill the field
+     *
+     * @return bool
+     */
+    public function isImportable(): bool
+    {
+        return false;
+    }
 }

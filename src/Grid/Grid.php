@@ -39,6 +39,10 @@ class Grid
 
     protected bool $counted = true;
 
+    protected bool $exportable = true;
+
+    protected bool $importable = true;
+
     protected ?string $emptyText = null;
 
     /**
@@ -178,6 +182,32 @@ class Grid
     }
 
     /**
+     * Let people save the rows as a file
+     *
+     * @param bool $exportable
+     * @return static
+     */
+    public function exportable(bool $exportable = true): static
+    {
+        $this->exportable = $exportable;
+
+        return $this;
+    }
+
+    /**
+     * Let people add and change rows with a file
+     *
+     * @param bool $importable
+     * @return static
+     */
+    public function importable(bool $importable = true): static
+    {
+        $this->importable = $importable;
+
+        return $this;
+    }
+
+    /**
      * Get the columns
      *
      * @return array<string, Column>
@@ -309,5 +339,25 @@ class Grid
     public function getEmptyText(): ?string
     {
         return $this->emptyText;
+    }
+
+    /**
+     * Determine if people can save the rows as a file
+     *
+     * @return bool
+     */
+    public function isExportable(): bool
+    {
+        return $this->exportable;
+    }
+
+    /**
+     * Determine if people can add and change rows with a file
+     *
+     * @return bool
+     */
+    public function isImportable(): bool
+    {
+        return $this->importable;
     }
 }

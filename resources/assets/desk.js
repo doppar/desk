@@ -1513,6 +1513,16 @@
     loadCounts();
   });
 
+  const exportRows = () => total() === 0 ? toast('There is nothing to export.', 'info') : window.Desk.openExport({
+    url: schema.url, label: schema.label, excel: schema.excel, total: total(), sort: grid().dataset.sort,
+    filter: input().value.trim(), shown: shownColumns(), all: schema.columns.length,
+    keys: everything ? '' : [...selected].join(','), selected: everything ? 0 : selected.size,
+  });
+
+  const importRows = () => window.Desk.openImport({
+    url: schema.url, label: schema.label, limit: schema.upload, done: () => { call('refresh'); loadCounts(); },
+  });
+
   function openActions(button) {
     const key = button.closest('[data-key]').dataset.key;
     const item = (icon, label, run, danger) => el('button', { type: 'button', class: `dk-option${danger ? ' is-danger' : ''}`, onclick: () => { closePop(); run(); } },
@@ -2114,6 +2124,8 @@
     } else if ((target = hit('[data-dk-sort]'))) openSort(target);
     else if ((target = hit('[data-dk-head]'))) openHead(target.dataset.dkHead, target);
     else if ((target = hit('[data-dk-total]'))) openTotal(target.dataset.dkTotal, target);
+    else if (hit('[data-dk-export]')) exportRows();
+    else if (hit('[data-dk-import]')) importRows();
     else if (hit('[data-dk-keys]')) openKeys();
     else if ((target = hit('[data-dk-columns]'))) openColumns(target);
     else if (hit('[data-dk-save]')) {
@@ -2266,7 +2278,7 @@
     if (!tab.hasAttribute('aria-current')) openRelated(tab);
   });
 
-  window.Desk = { store, el, schema: page, memory, toast, copyText, ask, load, openPop, closePop, openModal, topDialog, monthView, dayOf, dayText, post, sendFile };
+  window.Desk = { store, el, schema: page, memory, toast, copyText, ask, load, openPop, closePop, openModal, topDialog, monthView, dayOf, dayText, post, sendFile, renewToken };
 
   if (!grid()) return;
   refresh();

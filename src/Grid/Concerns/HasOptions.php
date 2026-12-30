@@ -108,4 +108,21 @@ trait HasOptions
             default => 'draft',
         };
     }
+
+    /**
+     * Find the stored value of an option by its value or its name
+     *
+     * @param string $text
+     * @return string
+     */
+    protected function optionOf(string $text): string
+    {
+        if (array_key_exists($text, $this->options)) {
+            return $text;
+        }
+
+        $name = mb_strtolower($text);
+
+        return (string) (array_find_key($this->options, static fn(string $label): bool => mb_strtolower($label) === $name) ?? $text);
+    }
 }

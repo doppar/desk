@@ -122,4 +122,15 @@ abstract class ListField extends Field
             });
         }
     }
+
+    /**
+     * Turn the text of a file into what a person would fill in
+     *
+     * @param string $text
+     * @return list<string>
+     */
+    public function import(string $text): array
+    {
+        return array_values(array_filter(array_map(trim(...), explode($this->separator ?: ',', $text)), static fn(string $word): bool => $word !== ''));
+    }
 }

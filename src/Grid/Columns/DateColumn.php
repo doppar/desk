@@ -177,4 +177,15 @@ class DateColumn extends Column
 
         return 'just now';
     }
+
+    /**
+     * Turn a value into text, a number or a date for a file
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    protected function plain(mixed $value): mixed
+    {
+        return $this->date($value) ?? parent::plain($value);
+    }
 }

@@ -38,7 +38,8 @@
     },
     "suggest": {
         "ext-exif": "To turn photos the right way up in the media library.",
-        "ext-gd": "To show small copies of pictures in the media library."
+        "ext-gd": "To show small copies of pictures in the media library.",
+        "ext-zip": "To export and import Excel files."
     },
     "autoload": {
         "psr-4": {

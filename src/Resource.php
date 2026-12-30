@@ -169,6 +169,8 @@ abstract class Resource
         $abilities = [
             ...($hasForm ? ['create' => 'Create'] : []),
             ...($hasForm || $isEditable || $this->related() !== [] ? ['update' => 'Edit'] : []),
+            ...($grid->isExportable() ? ['export' => 'Export'] : []),
+            ...($hasForm && $grid->isImportable() ? ['import' => 'Import'] : []),
         ];
 
         foreach ($grid->getActions() as $action) {

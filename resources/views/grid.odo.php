@@ -15,6 +15,12 @@
             #if ($attachUrl !== null)
                 <button type="button" class="dk-button" data-dk-attach="[[ $attachUrl ]]" data-ripple-key="attach">[[! \Doppar\Desk\Support\Icon::svg('link') !]]<span>Attach</span></button>
             #endif
+            #if ($canImport)
+                <button type="button" class="dk-button dk-button--slim" data-dk-import data-ripple-key="import" aria-label="Import [[ lcfirst($source->label()) ]]">[[! \Doppar\Desk\Support\Icon::svg('upload') !]]<span>Import</span></button>
+            #endif
+            #if ($canExport)
+                <button type="button" class="dk-button dk-button--slim" data-dk-export data-ripple-key="export" aria-label="Export [[ lcfirst($source->label()) ]]">[[! \Doppar\Desk\Support\Icon::svg('download') !]]<span>Export</span></button>
+            #endif
             #if ($createUrl !== null)
                 <a class="dk-button dk-button--main" href="[[ $createUrl ]]" data-dk-new data-ripple-key="new">[[! \Doppar\Desk\Support\Icon::svg('plus') !]]<span>New [[ lcfirst($source->singular()) ]]</span></a>
             #endif
@@ -40,6 +46,14 @@
                 <button type="button" class="dk-tool" data-dk-filters aria-haspopup="dialog">[[! \Doppar\Desk\Support\Icon::svg('filter') !]]<span>Filter</span><b data-dk-filter-count hidden></b></button>
                 <button type="button" class="dk-tool" data-dk-sort aria-haspopup="dialog">[[! \Doppar\Desk\Support\Icon::svg('order') !]]<span>Sort</span></button>
                 <button type="button" class="dk-tool" data-dk-columns data-shown="[[ implode(',', array_keys($shown)) ]]" aria-haspopup="dialog">[[! \Doppar\Desk\Support\Icon::svg('sliders') !]]<span>Display</span></button>
+                #if ($embedded)
+                    #if ($canImport)
+                        <button type="button" class="dk-tool" data-dk-import data-ripple-key="import" aria-label="Import [[ lcfirst($source->label()) ]]">[[! \Doppar\Desk\Support\Icon::svg('upload') !]]<span>Import</span></button>
+                    #endif
+                    #if ($canExport)
+                        <button type="button" class="dk-tool" data-dk-export data-ripple-key="export" aria-label="Export [[ lcfirst($source->label()) ]]">[[! \Doppar\Desk\Support\Icon::svg('download') !]]<span>Export</span></button>
+                    #endif
+                #endif
                 #if ($embedded && $attachUrl !== null)
                     <button type="button" class="dk-tool" data-dk-attach="[[ $attachUrl ]]" data-ripple-key="attach">[[! \Doppar\Desk\Support\Icon::svg('link') !]]<span>Attach</span></button>
                 #endif
@@ -78,7 +92,7 @@
             <table>
                 <thead>
                     <tr>
-                        #if ($selectable !== [])
+                        #if ($canSelect)
                             <th class="dk-check" data-ripple-key="head-check"><input type="checkbox" data-dk-all aria-label="Select every row on this page"></th>
                         #endif
                         #foreach ($shown as $name => $column)
@@ -101,7 +115,7 @@
                 <tbody>
                     #foreach ($rows as $row)
                         <tr data-key="[[ $row->getKey() ]]" data-ripple-key="row-[[ $row->getKey() ]]" [[! (string) $row->getKey() === $record ? 'aria-current="true"' : '' !]]>
-                            #if ($selectable !== [])
+                            #if ($canSelect)
                                 <td class="dk-check" data-ripple-key="check"><input type="checkbox" data-dk-select aria-label="Select [[ $source->titleOf($row) ]]"></td>
                             #endif
                             #foreach ($shown as $name => $column)
@@ -129,7 +143,7 @@
                 #if ($totals !== [])
                     <tfoot>
                         <tr data-ripple-key="totals" aria-label="Totals of all rows">
-                            #if ($selectable !== [])
+                            #if ($canSelect)
                                 <td class="dk-check" data-ripple-key="total-check"></td>
                             #endif
                             #foreach ($shown as $name => $column)
@@ -196,6 +210,9 @@
         <span data-dk-selected></span>
         <button type="button" class="dk-text-button" data-dk-everything hidden></button>
         <div class="dk-selection__actions">
+            #if ($canExport)
+                <button type="button" class="dk-button" data-dk-export>[[! \Doppar\Desk\Support\Icon::svg('download') !]]<span>Export</span></button>
+            #endif
             #foreach ($selectable as $action)
                 <button type="button" class="dk-button[[ $action->isDanger() ? ' dk-button--danger' : '' ]]" data-dk-run="[[ $action->getName() ]]">[[! $action->getIcon() === null ? '' : \Doppar\Desk\Support\Icon::svg($action->getIcon()) !]]<span>[[ $action->getLabel() ]]</span></button>
             #endforeach

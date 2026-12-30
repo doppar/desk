@@ -245,4 +245,14 @@ class RepeaterField extends Field
     {
         return new FormWriter((new Form())->fields(array_values($this->fields)));
     }
+
+    /**
+     * Determine if a file can fill the field
+     *
+     * @return bool
+     */
+    public function isImportable(): bool
+    {
+        return false;
+    }
 }

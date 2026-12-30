@@ -438,4 +438,14 @@ class FileField extends Field implements TakesFiles
 
         return Text::plain(strtoupper(implode(', ', $types)));
     }
+
+    /**
+     * Determine if a file can fill the field
+     *
+     * @return bool
+     */
+    public function isImportable(): bool
+    {
+        return false;
+    }
 }
