@@ -2,9 +2,13 @@
 
 namespace Doppar\Desk\Http;
 
+use Doppar\Desk\Files\FileType;
 use Doppar\Desk\Form\ChangedMeanwhile;
 use Doppar\Desk\Form\Fields\Field;
+use Doppar\Desk\Form\Fields\FileField;
+use Doppar\Desk\Form\Fields\HiddenField;
 use Doppar\Desk\Form\Fields\RelationField;
+use Doppar\Desk\Form\Fields\TakesFiles;
 use Doppar\Desk\Form\Form;
 use Doppar\Desk\Form\FormWriter;
 use Doppar\Desk\Form\InvalidForm;
@@ -18,6 +22,8 @@ use Phaseolies\Http\Exceptions\HttpException;
 use Phaseolies\Http\Request;
 use Phaseolies\Http\Response;
 use Phaseolies\Http\Response\JsonResponse;
+use Phaseolies\Http\Response\Stream\BinaryFileResponse;
+use Phaseolies\Support\File;
 
 class RecordController extends Controller
 {
@@ -155,7 +161,7 @@ class RecordController extends Controller
         }
 
         return $this->answer(function () use ($source, $record, $action, $key): array {
-            $this->atomically($record, static fn() => $action->run($record));
+            $this->perform($source, $action, $record);
 
             return [
                 'message' => $action->message(1),
@@ -173,21 +179,69 @@ class RecordController extends Controller
      */
     public function choices(Request $request, string $resource): JsonResponse
     {
-        $source = $this->resource($resource);
-        $key = $this->text($request, 'key');
-        $isAllowed = $key === ''
-            ? $this->access->allows($source, 'create')
-            : $this->access->allows($source, 'update', $this->findOrAbort($source, $key));
-
-        if (!$isAllowed) {
-            abort(403, 'You do not have access to this page.');
-        }
-
-        $field = $source->getForm()->getFieldsFor($key === '')[$this->text($request, 'name')] ?? null;
+        $field = $this->field($request, $resource);
 
         return $this->json([
-            'choices' => $field instanceof RelationField && !$field->isLocked() ? $field->choices(trim($this->text($request, 'search'))) : [],
+            'choices' => $field instanceof RelationField ? $field->choices(trim($this->text($request, 'search'))) : [],
         ]);
+    }
+
+    /**
+     * Keep a file until its form is saved
+     *
+     * @param Request $request
+     * @param string $resource
+     * @return JsonResponse
+     */
+    public function upload(Request $request, string $resource): JsonResponse
+    {
+        $field = $this->field($request, $resource);
+        $file = $request->file('file');
+
+        if (!$field instanceof TakesFiles) {
+            throw HttpException::fromStatusCode(404, 'Page not found.');
+        }
+
+        try {
+            return $file instanceof File
+                ? $this->json($field->upload($file))
+                : $this->json(['message' => 'The file did not arrive. It may be too large for this server.'], 422);
+        } catch (\InvalidArgumentException $exception) {
+            return $this->json(['message' => $exception->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Send the file of a row to those who may change the row
+     *
+     * @param Request $request
+     * @param string $resource
+     * @param string $key
+     * @return BinaryFileResponse
+     */
+    public function file(Request $request, string $resource, string $key): BinaryFileResponse
+    {
+        $source = $this->resource($resource);
+        $record = $this->findOrAbort($source, $key);
+
+        if (!$this->access->allows($source, 'update', $record)) {
+            throw HttpException::fromStatusCode(403, 'You do not have access to this file.');
+        }
+
+        $field = $source->getForm()->getFieldsFor(false)[$this->text($request, 'name')] ?? null;
+        $path = $field instanceof FileField ? $field->pathOf($record) : null;
+
+        if ($path === null) {
+            throw HttpException::fromStatusCode(404, 'File not found.');
+        }
+
+        $isShown = in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), [...FileType::IMAGES, 'pdf'], true);
+
+        return new BinaryFileResponse($path, 200, [
+            'Cache-Control' => 'private, no-cache',
+            'X-Content-Type-Options' => 'nosniff',
+            'X-Robots-Tag' => 'noindex, nofollow',
+        ], false, $isShown ? 'inline' : 'attachment');
     }
 
     /**
@@ -231,6 +285,30 @@ class RecordController extends Controller
     }
 
     /**
+     * Get the field of a form that the current user may fill in
+     *
+     * @param Request $request
+     * @param string $resource
+     * @return Field|null
+     */
+    private function field(Request $request, string $resource): ?Field
+    {
+        $source = $this->resource($resource);
+        $key = $this->text($request, 'key');
+        $isAllowed = $key === ''
+            ? $this->access->allows($source, 'create')
+            : $this->access->allows($source, 'update', $this->findOrAbort($source, $key));
+
+        if (!$isAllowed) {
+            abort(403, 'You do not have access to this page.');
+        }
+
+        $field = $source->getForm()->getFieldsFor($key === '')[$this->text($request, 'name')] ?? null;
+
+        return $field?->isLocked() ? null : $field;
+    }
+
+    /**
      * Find a row with what its page shows
      *
      * @param Resource $source
@@ -271,6 +349,8 @@ class RecordController extends Controller
      */
     private function details(Resource $source, array $fields): array
     {
+        $fields = array_filter($fields, static fn(Field $field): bool => !$field instanceof HiddenField);
+
         return array_filter(
             $source->getGrid()->getDetails(),
             static fn(Column $column): bool => !isset($fields[$column->relation() ?? $column->getName()]) || $column->counts() !== null

@@ -267,6 +267,16 @@ abstract class Field
     }
 
     /**
+     * Determine if the field can be a part of a repeated group
+     *
+     * @return bool
+     */
+    public function isRepeatable(): bool
+    {
+        return true;
+    }
+
+    /**
      * Get the kind of field for the browser
      *
      * @return string

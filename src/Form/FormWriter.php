@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Form;
 
 use Doppar\Desk\Form\Fields\Field;
+use Doppar\Desk\Form\Fields\TakesFiles;
 use Doppar\Desk\Support\ChangesRecords;
 use Phaseolies\Database\Entity\Model;
 
@@ -70,7 +71,22 @@ final class FormWriter
         }
 
         $locked = $isNew ? array_filter($offered, static fn(Field $field): bool => $field->isLocked()) : [];
-        $this->atomically($record, fn() => $this->write($record, [...$changed, ...$locked], $given, $isNew));
+        $written = [...$changed, ...$locked];
+        $files = array_filter($written, static fn(Field $field): bool => $field instanceof TakesFiles);
+
+        try {
+            $this->atomically($record, fn() => $this->write($record, $written, $given, $isNew));
+        } catch (\Throwable $exception) {
+            foreach ($files as $field) {
+                $field->undo();
+            }
+
+            throw $exception;
+        }
+
+        foreach ($files as $field) {
+            $field->keep($record);
+        }
 
         return $record;
     }
@@ -84,6 +100,33 @@ final class FormWriter
     public function versions(Model $record): array
     {
         return array_map(fn(Field $field): string => $this->hash($field->value($record)), $this->form->getFieldsFor(false));
+    }
+
+    /**
+     * Get what is wrong with values that are not saved on their own, such as those of a repeated group
+     *
+     * @param Model $record
+     * @param array<string, string|list<string>> $values
+     * @return array<string, string>
+     */
+    public function check(Model $record, array $values): array
+    {
+        $shown = $this->shown($values);
+
+        return $this->problems($record, $shown, $shown, $values);
+    }
+
+    /**
+     * Get the fields that show, given their values
+     *
+     * @param array<string, string|list<string>> $values
+     * @return array<string, Field>
+     */
+    public function shown(array $values): array
+    {
+        $fields = $this->form->getFields();
+
+        return array_filter($fields, fn(Field $field): bool => $this->isShown($field, $fields, $values));
     }
 
     /**

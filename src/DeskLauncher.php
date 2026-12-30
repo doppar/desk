@@ -77,10 +77,12 @@ class DeskLauncher extends ServiceLauncher
             ['get', '/{resource}/tree', [GridController::class, 'tree']],
             ['get', '/{resource}/question', [GridController::class, 'question']],
             ['get', '/{resource}/choices', [RecordController::class, 'choices']],
+            ['post', '/{resource}/upload', [RecordController::class, 'upload']],
             ['get', '/{resource}/create', [RecordController::class, 'create']],
             ['post', '/{resource}/create', [RecordController::class, 'store']],
             ['get', '/{resource}/record/{key}', [RecordController::class, 'show']],
             ['post', '/{resource}/record/{key}', [RecordController::class, 'update']],
+            ['get', '/{resource}/record/{key}/file', [RecordController::class, 'file']],
             ['post', '/{resource}/record/{key}/run', [RecordController::class, 'run']],
         ];
 

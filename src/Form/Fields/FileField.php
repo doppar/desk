@@ -1,0 +1,383 @@
+<?php
+
+namespace Doppar\Desk\Form\Fields;
+
+use Doppar\Desk\Files\FileType;
+use Doppar\Desk\Files\Uploads;
+use Doppar\Desk\Support\Icon;
+use Doppar\Desk\Support\Text;
+use Phaseolies\Database\Entity\Model;
+use Phaseolies\Support\Facades\Storage;
+use Phaseolies\Support\File;
+
+class FileField extends Field implements TakesFiles
+{
+    /**
+     * @var list<string>
+     */
+    protected array $types = [...FileType::DOCUMENTS, ...FileType::IMAGES, 'zip'];
+
+    protected string $disk = 'public';
+
+    protected string $directory = 'uploads';
+
+    protected float $max = 10;
+
+    protected bool $keepsFiles = false;
+
+    private ?string $stored = null;
+
+    private string $replaced = '';
+
+    /**
+     * Set which types of files are accepted, by their extension
+     *
+     * @param list<string> $types
+     * @return static
+     */
+    public function accept(array $types): static
+    {
+        $types = array_map(static fn(string $type): string => strtolower(ltrim($type, '.')), $types);
+
+        foreach ($types as $type) {
+            if (FileType::isUnsafe($type)) {
+                throw new \LogicException("A form cannot accept \"{$type}\" files, because they could run on your site.");
+            }
+        }
+
+        $this->types = $types;
+
+        return $this;
+    }
+
+    /**
+     * Set the disk, which is "public" for files that everybody may see and "local" for private ones
+     *
+     * @param string $disk
+     * @return static
+     */
+    public function disk(string $disk): static
+    {
+        $this->disk = $disk;
+
+        return $this;
+    }
+
+    /**
+     * Set the folder on the disk
+     *
+     * @param string $directory
+     * @return static
+     */
+    public function directory(string $directory): static
+    {
+        $this->directory = trim($directory, '/');
+
+        return $this;
+    }
+
+    /**
+     * Set the largest size in megabytes
+     *
+     * @param int|float $megabytes
+     * @return static
+     */
+    public function max(int|float $megabytes): static
+    {
+        $this->max = (float) $megabytes;
+
+        return $this;
+    }
+
+    /**
+     * Keep files on the disk after they are replaced or their row is deleted
+     *
+     * @param bool $keep
+     * @return static
+     */
+    public function keepFiles(bool $keep = true): static
+    {
+        $this->keepsFiles = $keep;
+
+        return $this;
+    }
+
+    /**
+     * Determine if the field can be a part of a repeated group
+     *
+     * @return bool
+     */
+    public function isRepeatable(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Get the kind of field for the browser
+     *
+     * @return string
+     */
+    public function type(): string
+    {
+        return 'file';
+    }
+
+    /**
+     * Get the place of the file of a row on the disk of the server
+     *
+     * @param Model $record
+     * @return string|null
+     */
+    public function pathOf(Model $record): ?string
+    {
+        return $this->pathTo($this->line($this->value($record)));
+    }
+
+    /**
+     * Keep a file that somebody chose, until the form is saved
+     *
+     * @param File $file
+     * @return array<string, mixed>
+     * @throws \InvalidArgumentException
+     */
+    public function upload(File $file): array
+    {
+        if (in_array($file->getError(), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+            throw new \InvalidArgumentException($this->tooLarge());
+        }
+
+        if (!$file->isValid() || !is_file($file->getClientOriginalPath())) {
+            throw new \InvalidArgumentException('The file did not arrive completely. Try it again.');
+        }
+
+        $problem = $this->refuse($file->getClientOriginalPath(), $file->getClientOriginalName());
+
+        if ($problem !== null) {
+            throw new \InvalidArgumentException($problem);
+        }
+
+        $token = Uploads::keep($file, strtolower(pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION)));
+
+        return ['name' => basename(str_replace('\\', '/', $file->getClientOriginalName()))] + $this->state($token);
+    }
+
+    /**
+     * Get what the browser needs to show a value
+     *
+     * @param string|list<string> $value
+     * @return array{value: string, name: string, size: string, image: bool, web: bool}
+     */
+    public function state(string|array $value): array
+    {
+        $value = $this->line($value);
+        $path = $this->pathTo($value);
+        $isPending = str_starts_with($value, Uploads::PREFIX);
+
+        return [
+            'value' => $value,
+            'name' => $isPending ? substr($value, strlen(Uploads::PREFIX) + 33) : basename($value),
+            'size' => $path === null ? '' : FileType::size((int) filesize($path)),
+            'image' => in_array(strtolower(pathinfo($value, PATHINFO_EXTENSION)), FileType::IMAGES, true),
+            'web' => $this->isAddress($value),
+        ];
+    }
+
+    /**
+     * Get what is wrong with a value besides the validation rules
+     *
+     * @param string|list<string> $value
+     * @param Model $record
+     * @return string|null
+     */
+    public function problem(string|array $value, Model $record): ?string
+    {
+        $value = $this->line($value);
+
+        if ($value === '' || $value === ($record->getKey() === null ? $this->initial() : $this->value($record))) {
+            return null;
+        }
+
+        $path = Uploads::find($value);
+
+        return $path === null ? 'This file is gone. Choose it again.' : $this->refuse($path, $path);
+    }
+
+    /**
+     * Put the value in the row before it is saved
+     *
+     * @param Model $record
+     * @param string|list<string> $value
+     * @param bool $isNew
+     * @return void
+     */
+    public function fill(Model $record, string|array $value, bool $isNew): void
+    {
+        $value = $this->line($value);
+        $this->replaced = $isNew ? '' : $this->line($this->value($record));
+
+        if (str_starts_with($value, Uploads::PREFIX)) {
+            $value = $this->stored = Uploads::publish($value, $this->disk, $this->directory);
+        }
+
+        parent::fill($record, $value, $isNew);
+    }
+
+    /**
+     * Clean up after the row is saved
+     *
+     * @param Model $record
+     * @return void
+     */
+    public function keep(Model $record): void
+    {
+        if ($this->replaced !== $this->line($this->value($record))) {
+            $this->remove($this->replaced, $record);
+        }
+
+        $this->stored = null;
+        $this->replaced = '';
+    }
+
+    /**
+     * Remove what was stored for a row that could not be saved
+     *
+     * @return void
+     */
+    public function undo(): void
+    {
+        if ($this->stored !== null) {
+            Storage::disk($this->disk)->delete($this->stored);
+        }
+
+        $this->stored = null;
+        $this->replaced = '';
+    }
+
+    /**
+     * Remove the files of a row that is gone
+     *
+     * @param Model $record
+     * @return void
+     */
+    public function discard(Model $record): void
+    {
+        $this->remove($this->line($this->value($record)), $record);
+    }
+
+    /**
+     * Get what is wrong with a file
+     *
+     * @param string $path
+     * @param string $name
+     * @return string|null
+     */
+    public function refuse(string $path, string $name): ?string
+    {
+        return match (true) {
+            (int) filesize($path) === 0 => 'This file is empty.',
+            filesize($path) > $this->limit() => $this->tooLarge(),
+            FileType::of($path, $name, $this->types) === null => 'Choose a file of the type ' . $this->names() . '.',
+            default => null,
+        };
+    }
+
+    /**
+     * Get the HTML of the part that people fill in
+     *
+     * @param string|list<string> $value
+     * @param string $attributes
+     * @return string
+     */
+    protected function control(string|array $value, string $attributes): string
+    {
+        return '<div class="dk-file" data-control' . $this->attributes([
+            'data-types' => implode(',', $this->types),
+            'data-limit' => $this->limit(),
+            'data-too-large' => $this->tooLarge(),
+            'data-note' => $this->names() . ', up to ' . FileType::size($this->limit()),
+        ]) . ' data-state="' . $this->json($this->state($value)) . '">'
+            . "<button type=\"button\" class=\"dk-file__pick\"{$attributes}>" . Icon::svg('upload') . '<span>Choose a file</span></button></div>';
+    }
+
+    /**
+     * Get the place of a stored or waiting file on the disk of the server
+     *
+     * @param string $value
+     * @return string|null
+     */
+    private function pathTo(string $value): ?string
+    {
+        if ($value === '' || $this->isAddress($value)) {
+            return null;
+        }
+
+        try {
+            return str_starts_with($value, Uploads::PREFIX) ? Uploads::find($value) : Storage::disk($this->disk)->get($value);
+        } catch (\InvalidArgumentException) {
+            return null;
+        }
+    }
+
+    /**
+     * Remove a file that this field stored, unless another row uses it too
+     *
+     * @param string $path
+     * @param Model $record
+     * @return void
+     */
+    private function remove(string $path, Model $record): void
+    {
+        $isOwn = !$this->keepsFiles && $this->directory !== '' && str_starts_with($path, "{$this->directory}/");
+
+        if (!$isOwn || $this->pathTo($path) === null) {
+            return;
+        }
+
+        if (!$record->newQuery()->withoutSoftDeleteScope()->where($this->name, $path)->exists()) {
+            Storage::disk($this->disk)->delete($path);
+        }
+    }
+
+    /**
+     * Determine if a value is the address of a file somewhere else
+     *
+     * @param string $value
+     * @return bool
+     */
+    private function isAddress(string $value): bool
+    {
+        return preg_match('#^https?://#i', $value) === 1;
+    }
+
+    /**
+     * Get the largest size in bytes
+     *
+     * @return int
+     */
+    private function limit(): int
+    {
+        return min((int) ($this->max * 1024 ** 2), FileType::serverLimit());
+    }
+
+    /**
+     * Get the message for a file that is too large
+     *
+     * @return string
+     */
+    private function tooLarge(): string
+    {
+        return 'Choose a file of at most ' . FileType::size($this->limit()) . '.';
+    }
+
+    /**
+     * Get the accepted types in words
+     *
+     * @return string
+     */
+    private function names(): string
+    {
+        $types = array_values(array_diff($this->types, in_array('jpg', $this->types, true) ? ['jpeg'] : []));
+
+        return Text::plain(strtoupper(implode(', ', $types)));
+    }
+}

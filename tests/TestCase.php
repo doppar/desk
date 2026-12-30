@@ -39,6 +39,11 @@ abstract class TestCase extends BaseTestCase
         $config = [
             'database' => ['default' => 'default', 'connections' => ['default' => ['driver' => $driver]]],
             'desk' => ['path' => 'desk', 'ability' => 'viewDesk', 'saved_views' => true, 'selection_limit' => 3],
+            'app' => ['url' => 'https://example.com'],
+            'filesystem' => ['disks' => [
+                'local' => ['root' => $this->container->storagePath('app')],
+                'public' => ['root' => $this->container->storagePath('app/public'), 'url' => 'https://example.com/storage'],
+            ]],
         ];
 
         $this->container->singleton('config', static fn() => new class($config) {
@@ -62,6 +67,7 @@ abstract class TestCase extends BaseTestCase
                 return $value;
             }
         });
+        $this->container->singleton('storage', static fn() => new \Phaseolies\Support\Storage\StorageFileService());
         $this->container->singleton('abort', static fn() => new class {
             public function abort(int $code, string $message = ''): never
             {

@@ -67,5 +67,9 @@
         </div>
     </form>
 </div>
+#if (array_filter($fields, fn($field) => $field->type() === 'rich') !== [])
+    <script src="[[ $desk->url('assets/editor.js') ]]?v=[[ $version ]]" defer></script>
+#endif
+<script src="[[ $desk->url('assets/fields.js') ]]?v=[[ $version ]]" defer></script>
 <script src="[[ $desk->url('assets/form.js') ]]?v=[[ $version ]]" defer></script>
 #endsection
