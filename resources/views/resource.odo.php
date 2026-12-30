@@ -7,6 +7,9 @@
     #if (array_filter($form->getFields(), fn($field) => $field->type() === 'rich') !== [])
         <script src="[[ $desk->url('assets/editor.js') ]]?v=[[ $version ]]" defer></script>
     #endif
+    #if (array_filter($form->getFields(), fn($field) => $field instanceof \Doppar\Desk\Form\Fields\TakesFiles) !== [])
+        <script src="[[ $desk->url('assets/media.js') ]]?v=[[ $version ]]" defer></script>
+    #endif
     <script src="[[ $desk->url('assets/fields.js') ]]?v=[[ $version ]]" defer></script>
     <script src="[[ $desk->url('assets/form.js') ]]?v=[[ $version ]]" defer></script>
 #endif

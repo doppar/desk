@@ -121,6 +121,67 @@
     return response.json();
   }
 
+  /* Sending */
+
+  /** Get a new security token after the old one ran out, while somebody is still logged in. */
+  async function renewToken() {
+    const token = document.querySelector('meta[name="csrf-token"]');
+    if (!token) return false;
+    const page = new DOMParser().parseFromString(await (await fetch(location.href, { credentials: 'same-origin' })).text(), 'text/html');
+    const fresh = page.querySelector('meta[name="csrf-token"]')?.content;
+    if (!fresh || !page.getElementById('desk-schema')) return false;
+    token.content = fresh;
+    return true;
+  }
+
+  async function post(path, body) {
+    const token = document.querySelector('meta[name="csrf-token"]');
+    const attempt = () => fetch(path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': token?.content || '' },
+      body: JSON.stringify(body),
+    });
+    let response = await attempt();
+    if (response.status === 419 && await renewToken()) response = await attempt();
+    const isJson = (response.headers.get('content-type') || '').includes('json');
+    if ([401, 419].includes(response.status) || response.redirected || (response.ok && !isJson)) {
+      return { status: 401, data: { message: 'You are logged out. Log in again in another tab, then come back and save.' } };
+    }
+    const data = isJson ? await response.json() : {};
+    const fallback = { 403: 'You do not have access to do this.', 404: 'This does not exist any more.' }[response.status] || 'Something went wrong. Nothing was saved.';
+    return { status: response.status, data: response.ok || data.errors || [409, 422].includes(response.status) ? data : { message: fallback } };
+  }
+
+  /** Send a file and hear about its progress. */
+  async function sendFile(url, file, { onprogress = () => {}, stops = [] } = {}) {
+    const attempt = () => new Promise((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      const body = new FormData();
+      body.append('file', file);
+      request.open('POST', url);
+      request.setRequestHeader('Accept', 'application/json');
+      request.setRequestHeader('X-CSRF-TOKEN', document.querySelector('meta[name="csrf-token"]')?.content || '');
+      request.upload.onprogress = (event) => { if (event.lengthComputable) onprogress(event.loaded / event.total); };
+      request.onload = () => resolve(request);
+      request.onerror = () => reject(new Error('There is no connection. The file was not sent.'));
+      request.onabort = () => reject(new DOMException('Stopped', 'AbortError'));
+      stops.forEach((stop) => stop?.addEventListener('abort', () => request.abort()));
+      request.send(body);
+    });
+    let request = await attempt();
+    if (request.status === 419 && await renewToken()) {
+      stops.forEach((stop) => stop?.throwIfAborted());
+      request = await attempt();
+    }
+    let data = null;
+    try { data = JSON.parse(request.responseText); } catch {}
+    if (request.status === 200 && data) return data;
+    throw new Error((request.status === 422 && data?.message)
+      || { 401: 'You are logged out. Log in again in another tab, then come back.', 403: 'You do not have access to do this.', 413: 'This file is too large for the server.', 419: 'You are logged out. Log in again in another tab, then come back.' }[request.status]
+      || 'The file could not be sent. Try it again.');
+  }
+
   /* Reading and changing the filter text, with the same rules as the server */
 
   function readFilter(text) {
@@ -528,12 +589,20 @@
       dialog.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !pop) { event.preventDefault(); close(); } });
     }
 
-    dialog.addEventListener('close', async () => {
+    let isDone = false;
+    const finish = async () => {
+      if (isDone) return;
+      isDone = true;
       closePop();
       onclose(dialog.returnValue);
       await Promise.race([Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished)), new Promise((resolve) => setTimeout(resolve, 600))]);
       dialog.remove();
-    });
+    };
+    dialog.close = (answer) => {
+      if (dialog.open) HTMLDialogElement.prototype.close.call(dialog, answer);
+      finish();
+    };
+    dialog.addEventListener('close', finish);
     document.body.append(dialog);
     dialog.showModal();
     (body.querySelector('[autofocus]') || dialog).focus();
@@ -1805,7 +1874,7 @@
   });
   const watch = () => observer.observe(document.querySelector('.dk-main'), { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ripple-state', 'data-total'] });
 
-  window.Desk = { el, schema, memory, toast, ask, load, openPop, closePop, openModal, topDialog, monthView, dayOf, dayText };
+  window.Desk = { store, el, schema, memory, toast, ask, load, openPop, closePop, openModal, topDialog, monthView, dayOf, dayText, post, sendFile };
 
   if (!grid()) return;
   refresh();

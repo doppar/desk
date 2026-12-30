@@ -3,6 +3,8 @@
 namespace Doppar\Desk\Form\Fields;
 
 use Doppar\Desk\Files\Uploads;
+use Doppar\Desk\Media\Media;
+use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Support\HtmlCleaner;
 use Doppar\Desk\Support\Text;
 use Phaseolies\Database\Entity\Model;
@@ -30,6 +32,11 @@ class RichTextField extends Field implements TakesFiles
      * @var list<string>
      */
     private array $stored = [];
+
+    /**
+     * @var list<Media>
+     */
+    private array $adopted = [];
 
     private bool $isReduced = false;
 
@@ -192,6 +199,8 @@ class RichTextField extends Field implements TakesFiles
 
         foreach ($this->tokens($html) as $token) {
             $this->stored[] = $path = Uploads::publish($token, 'public', $this->directory);
+            $media = $this->library()->adopt('public', $path);
+            $this->adopted = $media === null ? $this->adopted : [...$this->adopted, $media];
             $addresses["src=\"{$token}\""] = 'src="' . Uploads::url($path) . '"';
         }
 
@@ -207,6 +216,7 @@ class RichTextField extends Field implements TakesFiles
     public function keep(Model $record): void
     {
         $this->stored = [];
+        $this->adopted = [];
     }
 
     /**
@@ -216,11 +226,16 @@ class RichTextField extends Field implements TakesFiles
      */
     public function undo(): void
     {
+        foreach ($this->adopted as $media) {
+            $this->library()->remove($media);
+        }
+
         foreach ($this->stored as $path) {
             Storage::disk('public')->delete($path);
         }
 
         $this->stored = [];
+        $this->adopted = [];
     }
 
     /**
@@ -253,6 +268,8 @@ class RichTextField extends Field implements TakesFiles
      */
     protected function control(string|array $value, string $attributes): string
     {
+        $library = $this->images === null || $this->locked ? null : $this->library()->offer('public');
+
         return '<div class="dk-rich" data-control' . $this->attributes([
             'style' => "--rows:{$this->rows}",
             'data-tools' => implode(',', [...$this->tools, ...($this->images === null ? [] : ['image'])]),
@@ -260,7 +277,17 @@ class RichTextField extends Field implements TakesFiles
             'data-placeholder' => $this->placeholder,
             'data-max' => $this->max,
             'data-locked' => $this->locked,
-        ]) . "><div class=\"dk-prose\" role=\"textbox\" aria-multiline=\"true\" aria-labelledby=\"field-{$this->name}-label\"{$attributes}></div></div>";
+        ]) . ($library === null ? '' : ' data-library="' . $this->json($library) . '"') . "><div class=\"dk-prose\" role=\"textbox\" aria-multiline=\"true\" aria-labelledby=\"field-{$this->name}-label\"{$attributes}></div></div>";
+    }
+
+    /**
+     * Get the media library
+     *
+     * @return MediaLibrary
+     */
+    private function library(): MediaLibrary
+    {
+        return app(MediaLibrary::class);
     }
 
     /**

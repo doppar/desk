@@ -3,11 +3,13 @@
 namespace Doppar\Desk\Http;
 
 use Doppar\Desk\DeskManager;
+use Doppar\Desk\Files\FileType;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Phaseolies\Http\Request;
 use Phaseolies\Http\Response;
 use Phaseolies\Http\Response\JsonResponse;
+use Phaseolies\Http\Response\Stream\BinaryFileResponse;
 
 abstract class Controller
 {
@@ -84,6 +86,23 @@ abstract class Controller
         $value = $request->query->all()[$name] ?? '';
 
         return is_scalar($value) ? (string) $value : '';
+    }
+
+    /**
+     * Send a private file
+     *
+     * @param string $path
+     * @return BinaryFileResponse
+     */
+    protected function fileResponse(string $path): BinaryFileResponse
+    {
+        $isShown = in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), [...FileType::IMAGES, 'pdf'], true);
+
+        return new BinaryFileResponse($path, 200, [
+            'Cache-Control' => 'private, no-cache',
+            'X-Content-Type-Options' => 'nosniff',
+            'X-Robots-Tag' => 'noindex, nofollow',
+        ], false, $isShown ? 'inline' : 'attachment');
     }
 
     /**

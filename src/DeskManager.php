@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk;
 
+use Doppar\Desk\Media\MediaResource;
 use Doppar\Desk\Support\Access;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Http\Exceptions\HttpException;
@@ -156,9 +157,34 @@ class DeskManager
         if (!$this->discovered) {
             $this->discovered = true;
             $this->discover((string) config('desk.resources.path', ''), (string) config('desk.resources.namespace', 'App\\Desk'));
+            $this->addMedia();
         }
 
         return $this->resources;
+    }
+
+    /**
+     * Get the resource of the media library
+     *
+     * @return MediaResource|null
+     */
+    public function media(): ?MediaResource
+    {
+        return array_find($this->all(), static fn(Resource $resource): bool => $resource instanceof MediaResource);
+    }
+
+    /**
+     * Add the media library, unless it is turned off or the application has its own
+     *
+     * @return void
+     */
+    protected function addMedia(): void
+    {
+        $hasOwn = array_any($this->resources, static fn(Resource $resource): bool => $resource instanceof MediaResource);
+
+        if (config('desk.media', true) && !$hasOwn) {
+            $this->resources['media'] ??= new MediaResource();
+        }
     }
 
     /**

@@ -25,6 +25,7 @@ final class Uploads
     public static function keep(File $file, string $extension): string
     {
         self::sweep();
+        self::prepare('local', self::DIRECTORY);
         $name = bin2hex(random_bytes(16)) . '-' . self::slug($file->getClientOriginalName()) . ".{$extension}";
 
         if (!Storage::disk('local')->store(self::DIRECTORY, $file, $name)) {
@@ -58,10 +59,25 @@ final class Uploads
     public static function publish(string $token, string $disk, string $directory): string
     {
         $path = self::find($token) ?? throw new \RuntimeException('The file is gone. Choose it again.');
-        $extension = pathinfo($path, PATHINFO_EXTENSION);
-        $name = substr(pathinfo($path, PATHINFO_FILENAME), 33) . '-' . bin2hex(random_bytes(6)) . ".{$extension}";
 
-        if (!Storage::disk($disk)->store($directory, new File($path), $name)) {
+        return self::store($path, substr(basename($path), 33), $disk, $directory);
+    }
+
+    /**
+     * Copy a file to a disk under a name that nobody can guess
+     *
+     * @param string $source
+     * @param string $name
+     * @param string $disk
+     * @param string $directory
+     * @return string
+     */
+    public static function store(string $source, string $name, string $disk, string $directory): string
+    {
+        $name = self::slug($name) . '-' . bin2hex(random_bytes(6)) . '.' . strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        self::prepare($disk, $directory);
+
+        if (!Storage::disk($disk)->store($directory, new File($source), $name)) {
             throw new \RuntimeException('The file could not be stored.');
         }
 
@@ -89,7 +105,34 @@ final class Uploads
             $base = parse_url($base, PHP_URL_PATH) ?: '/storage';
         }
 
-        return rtrim($base, '/') . '/' . implode('/', array_map(rawurlencode(...), explode('/', ltrim($path, '/'))));
+        return rtrim($base, '/') . '/' . self::encode($path);
+    }
+
+    /**
+     * Write a path the way it is in an address
+     *
+     * @param string $path
+     * @return string
+     */
+    public static function encode(string $path): string
+    {
+        return implode('/', array_map(rawurlencode(...), explode('/', ltrim($path, '/'))));
+    }
+
+    /**
+     * Create a folder in a way that lets several uploads do it at the same moment
+     *
+     * @param string $disk
+     * @param string $directory
+     * @return void
+     */
+    private static function prepare(string $disk, string $directory): void
+    {
+        $path = Storage::disk($disk)->storageBasePath() . "/{$directory}";
+
+        if (!str_contains("/{$directory}/", '/../') && !is_dir($path)) {
+            @mkdir($path, 0755, true);
+        }
     }
 
     /**

@@ -27,7 +27,7 @@ final class HtmlCleanerTest extends TestCase
             'scripts' => ['<p>a</p><script>alert(1)</script><style>p{}</style>', '<p>a</p>'],
             'an address that runs' => ["<p><a href=\"java\tscript:alert(1)\">a</a><a href=\" JavaScript:alert(1)\">b</a><a href=\"data:text/html,x\">c</a></p>", '<p>abc</p>'],
             'an address that is fine' => ['<p><a href="/a?b=c:d" target="_blank">a</a></p>', '<p><a href="/a?b=c:d" target="_blank" rel="noopener">a</a></p>'],
-            'a picture that runs' => ['<p>a<img src="x" onerror="alert(1)"><img src="javascript:1"></p>', '<p>a<img src="x"></p>'],
+            'a picture that runs' => ['<p>a<img src="x" onerror="alert(1)"><img src="javascript:1"></p>', '<p>a<img src="x" alt=""></p>'],
             'a trick with drawings' => ['<svg><p><style><img src=x onerror=alert(1)></style></p></svg>a', '<p>a</p>'],
             'a trick with formulas' => ['<math><mtext><table><mglyph><style><!--</style><img title="--&gt;&lt;img src=1 onerror=alert(1)&gt;">', ''],
             'code' => ["<pre>a &lt;b&gt;\n  c</pre>", "<pre>a &lt;b&gt;\n  c</pre>"],
