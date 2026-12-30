@@ -20,7 +20,7 @@
                     <button type="button" class="dk-button" data-dk-discard hidden>Discard</button>
                     <button type="submit" class="dk-button dk-button--main" data-dk-submit>Save changes</button>
                 #elseif ($fields !== [])
-                    <button type="submit" class="dk-button" data-dk-submit="again" title="Create it and start another one">Create and add another</button>
+                    <button type="button" class="dk-button" data-dk-submit="again" title="Create it and start another one">Create and add another</button>
                     <button type="submit" class="dk-button dk-button--main" data-dk-submit>Create [[ lcfirst($source->singular()) ]]</button>
                 #endif
             </div>
@@ -29,24 +29,8 @@
             #foreach ([false, true] as $aside)
                 <div class="[[ $aside ? 'dk-record__aside' : 'dk-record__main' ]]">
                     #foreach ($form->getSections() as $section)
-                        #if ($section->isAside() === $aside && array_filter($section->getFields(), fn($field) => isset($fields[$field->getName()])) !== [])
-                            <section class="dk-section">
-                                #if ($section->getTitle() !== '')
-                                    <header>
-                                        <h2>[[ $section->getTitle() ]]</h2>
-                                        #if ($section->getDescription() !== null)
-                                            <p>[[ $section->getDescription() ]]</p>
-                                        #endif
-                                    </header>
-                                #endif
-                                <div class="dk-section__fields">
-                                    #foreach ($section->getFields() as $field)
-                                        #if (isset($fields[$field->getName()]))
-                                            [[! $field->html($values[$field->getName()], $record === null) !]]
-                                        #endif
-                                    #endforeach
-                                </div>
-                            </section>
+                        #if ($section->isAside() === $aside)
+                            [[! $section->html($values, $record === null) !]]
                         #endif
                     #endforeach
                     #if ($details !== [] && $aside === ($fields !== []))

@@ -10,6 +10,7 @@ use Doppar\Desk\Form\Fields\ToggleField;
 use Doppar\Desk\Form\Form;
 use Doppar\Desk\Form\FormWriter;
 use Doppar\Desk\Form\InvalidForm;
+use Doppar\Desk\Form\Section;
 use Doppar\Desk\Http\GridController;
 use Doppar\Desk\Http\RecordController;
 use Doppar\Desk\Support\Access;
@@ -226,7 +227,7 @@ final class FormTest extends TestCase
         $this->assertSame(200, $this->update(2, ['title' => 'Allowed'])['status']);
         $this->assertSame(403, $this->statusOf(fn() => $this->update(1, ['title' => 'Refused'])));
         $this->assertSame(403, $this->statusOf(fn() => $this->store(['title' => 'Refused'])));
-        $this->assertSame(403, $this->statusOf(fn() => $this->controller()->create('articles')));
+        $this->assertSame(403, $this->statusOf(fn() => $this->controller()->create($this->request(), 'articles')));
         $this->assertSame(403, $this->statusOf(fn() => $this->choices('author')));
         $this->assertSame(403, $this->statusOf(fn() => $this->act('delete', 1)));
         $this->assertSame(404, $this->statusOf(fn() => $this->update(99, ['title' => 'Nobody'])));
@@ -237,7 +238,7 @@ final class FormTest extends TestCase
     {
         $this->guard->define('articles.view', static fn(object $user, ?Article $article = null): bool => $article === null || $article->id === 2);
 
-        $this->assertSame(403, $this->statusOf(fn() => $this->controller()->show('articles', '1')));
+        $this->assertSame(403, $this->statusOf(fn() => $this->controller()->show($this->request(), 'articles', '1')));
         $this->assertSame(403, $this->statusOf(fn() => $this->update(1, ['title' => 'Refused'])));
     }
 
@@ -276,12 +277,79 @@ final class FormTest extends TestCase
         $this->assertSame(4, $this->total());
     }
 
+    public function test_the_form_of_a_new_row_can_be_shown_in_a_modal(): void
+    {
+        $data = $this->modal();
+
+        $this->assertSame(['New article', 'Create article', 'lg'], [$data['title'], $data['submit'], $data['size']]);
+        $this->assertStringContainsString('data-field="title"', $data['html']);
+        $this->assertStringNotContainsString('<html', $data['html']);
+        $this->assertSame('', $data['schema']['record']);
+        $this->assertStringEndsWith('/desk/articles/create', $data['schema']['submit']);
+    }
+
+    public function test_a_row_can_be_changed_in_a_modal(): void
+    {
+        $data = $this->modal('1');
+
+        $this->assertSame(['First steps', 'Save changes'], [$data['title'], $data['submit']]);
+        $this->assertStringContainsString('value="First steps"', $data['html']);
+        $this->assertStringEndsWith('/desk/articles/record/1', $data['schema']['submit']);
+
+        $versions = $data['schema']['versions'];
+        $this->update(1, ['title' => 'Theirs']);
+        $this->assertSame(409, $this->update(1, ['title' => 'Mine'], $versions)['status']);
+    }
+
+    public function test_a_modal_asks_for_the_same_abilities_as_the_page(): void
+    {
+        $this->guard->define('articles.create', static fn(object $user): bool => false);
+        $this->guard->define('articles.update', static fn(object $user, ?Article $article = null): bool => false);
+
+        $this->assertSame(403, $this->statusOf(fn() => $this->modal()));
+        $this->assertSame(403, $this->controller()->show($this->request(['modal' => '1']), 'articles', '1')->getStatusCode());
+    }
+
+    public function test_the_saved_row_is_named_so_that_the_grid_can_point_at_it(): void
+    {
+        $this->assertSame('5', $this->store(['title' => 'A new one'])['key']);
+    }
+
+    public function test_a_form_opens_in_a_modal_only_when_it_says_so(): void
+    {
+        $this->assertNull((new Form())->getModal());
+        $this->assertSame('sm', (new Form())->modal()->getModal());
+        $this->assertSame('xl', (new Form())->modal('xl')->getModal());
+
+        $this->expectException(\InvalidArgumentException::class);
+        (new Form())->modal('huge');
+    }
+
+    public function test_a_section_without_fields_to_show_leaves_nothing_behind(): void
+    {
+        $section = Section::make('<Access>')->description('Who & why')->fields([TextField::make('title')]);
+
+        $this->assertSame('', $section->html([], true));
+        $this->assertStringContainsString('<h2>&lt;Access&gt;</h2><p>Who &amp; why</p>', $section->html(['title' => ''], true));
+    }
+
     public function test_the_rows_of_a_filter_are_counted(): void
     {
         $controller = new GridController($this->container->get(DeskManager::class), $this->container->get(Access::class));
         $data = json_decode((string) $controller->count($this->request(['filter' => 'status:active']), 'articles')->getBody(), true);
 
         $this->assertSame(2, $data['count']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function modal(string $key = ''): array
+    {
+        $request = $this->request(['modal' => '1']);
+        $answer = $key === '' ? $this->controller()->create($request, 'articles') : $this->controller()->show($request, 'articles', $key);
+
+        return json_decode((string) $answer->getBody(), true);
     }
 
     private function controller(): RecordController

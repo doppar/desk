@@ -438,7 +438,11 @@
     };
     box.addEventListener('input', paint);
     box.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') { isLeaving = true; return; }
+      if (event.key === 'Escape') {
+        if (!isLeaving && box.closest('dialog')) { event.preventDefault(); event.stopPropagation(); }
+        isLeaving = true;
+        return;
+      }
       if (event.key === 'Tab' && !isLeaving && !event.shiftKey && !box.disabled) { event.preventDefault(); document.execCommand('insertText', false, '  '); }
       if (event.key === 'Enter' && !event.isComposing && !event.ctrlKey && !event.metaKey) {
         const indent = /^[ \t]*/.exec(box.value.slice(box.value.lastIndexOf('\n', box.selectionStart - 1) + 1, box.selectionStart))[0];

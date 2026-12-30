@@ -53,6 +53,6 @@
             </main>
         </div>
     </div>
-    <div id="toasts" class="dk-toasts" role="status"></div>
+    <div id="toasts" class="dk-toasts" role="status" popover="manual"></div>
 </body>
 </html>

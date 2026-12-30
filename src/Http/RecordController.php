@@ -12,6 +12,7 @@ use Doppar\Desk\Form\Fields\TakesFiles;
 use Doppar\Desk\Form\Form;
 use Doppar\Desk\Form\FormWriter;
 use Doppar\Desk\Form\InvalidForm;
+use Doppar\Desk\Form\Section;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\GridQuery;
@@ -32,13 +33,18 @@ class RecordController extends Controller
     /**
      * Show the form of a new row
      *
+     * @param Request $request
      * @param string $resource
-     * @return Response
+     * @return Response|JsonResponse
      */
-    public function create(string $resource): Response
+    public function create(Request $request, string $resource): Response|JsonResponse
     {
         $source = $this->resource($resource);
         $form = $this->creatableForm($source);
+
+        if ($this->text($request, 'modal') !== '') {
+            return $this->modal($source, $form, null);
+        }
 
         return $this->page('desk::record', [
             'title' => 'New ' . lcfirst($source->singular()),
@@ -70,6 +76,7 @@ class RecordController extends Controller
 
             return [
                 'message' => "{$source->singular()} created.",
+                'key' => (string) $record->getKey(),
                 'url' => $canOpen ? $this->desk->recordUrl($source, $record) : $this->desk->url($source->slug()),
             ];
         });
@@ -78,16 +85,21 @@ class RecordController extends Controller
     /**
      * Show the page of a row, with its form for those who may change it
      *
+     * @param Request $request
      * @param string $resource
      * @param string $key
-     * @return Response
+     * @return Response|JsonResponse
      */
-    public function show(string $resource, string $key): Response
+    public function show(Request $request, string $resource, string $key): Response|JsonResponse
     {
         $source = $this->resource($resource);
         $record = $this->findOrAbort($source, $key);
         $form = $this->access->allows($source, 'update', $record) ? $source->getForm() : new Form();
         $fields = $form->getFieldsFor(false);
+
+        if ($this->text($request, 'modal') !== '') {
+            return $fields === [] ? $this->json(['message' => 'You cannot change this row.'], 403) : $this->modal($source, $form, $record);
+        }
 
         return $this->page('desk::record', [
             'title' => $source->titleOf($record),
@@ -242,6 +254,30 @@ class RecordController extends Controller
             'X-Content-Type-Options' => 'nosniff',
             'X-Robots-Tag' => 'noindex, nofollow',
         ], false, $isShown ? 'inline' : 'attachment');
+    }
+
+    /**
+     * Send a form to show in a modal
+     *
+     * @param Resource $source
+     * @param Form $form
+     * @param Model|null $record
+     * @return JsonResponse
+     */
+    private function modal(Resource $source, Form $form, ?Model $record): JsonResponse
+    {
+        $isNew = $record === null;
+        $values = array_map(static fn(Field $field): string|array => $isNew ? $field->initial() : $field->value($record), $form->getFieldsFor($isNew));
+        $sections = $form->getSections();
+        usort($sections, static fn(Section $one, Section $other): int => $one->isAside() <=> $other->isAside());
+
+        return $this->json([
+            'title' => $isNew ? 'New ' . lcfirst($source->singular()) : $source->titleOf($record),
+            'submit' => $isNew ? 'Create ' . lcfirst($source->singular()) : 'Save changes',
+            'size' => $form->getModal() ?? 'lg',
+            'html' => implode('', array_map(static fn(Section $section): string => $section->html($values, $isNew), $sections)),
+            'schema' => $this->schema($source, $record) + ['versions' => $isNew ? (object) [] : (new FormWriter($form))->versions($record)],
+        ]);
     }
 
     /**

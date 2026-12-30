@@ -1,8 +1,10 @@
-(() => {
-  'use strict';
+'use strict';
 
-  const { el, schema, memory, toast, ask, load, openPop, closePop, monthView, dayOf, dayText } = window.Desk;
-  const form = document.querySelector('[data-dk-form]');
+/** Bring a form to life. In a modal, the caller hears when it is saved instead of the page being left. */
+window.Desk.mount = (form, schema, modal = null) => {
+  const { el, memory, toast, ask, load, openPop, closePop, monthView, dayOf, dayText, topDialog } = window.Desk;
+  const alive = new AbortController();
+  const { signal } = alive;
   const find = (name) => form.querySelector(`[data-dk-${name}]`);
   const isNew = schema.record === '';
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -10,6 +12,7 @@
   let versions = schema.versions || {};
   let isSaving = false;
   let isLeaving = false;
+  const hold = (is) => { if (modal) form.querySelector('.dk-dialog__body').inert = is; };
 
   /* Kinds of fields. Each one can read its value, show another one and take the focus. */
 
@@ -193,7 +196,7 @@
   }
 
   /** Send a file and hear about its progress. The server keeps it until the form is saved. */
-  async function upload(name, file, onprogress = () => {}, signal = undefined) {
+  async function upload(name, file, onprogress = () => {}, stopped = undefined) {
     const attempt = () => new Promise((resolve, reject) => {
       const request = new XMLHttpRequest();
       const body = new FormData();
@@ -205,12 +208,12 @@
       request.onload = () => resolve(request);
       request.onerror = () => reject(new Error('There is no connection. The file was not sent.'));
       request.onabort = () => reject(new DOMException('Stopped', 'AbortError'));
-      signal?.addEventListener('abort', () => request.abort());
+      [stopped, signal].forEach((end) => end?.addEventListener('abort', () => request.abort()));
       request.send(body);
     });
     let request = await attempt();
     if (request.status === 419 && await renewToken()) {
-      signal?.throwIfAborted();
+      stopped?.throwIfAborted();
       request = await attempt();
     }
     let data = null;
@@ -342,10 +345,11 @@
 
   function paint() {
     fields.forEach((field) => { field.entry.hidden = !isShown(field); });
-    if (!find('state')) return;
     const dirty = isDirty();
-    find('state').textContent = isSaving ? 'Saving…' : dirty && !isNew ? 'Unsaved changes' : '';
-    find('state').classList.toggle('is-dirty', dirty && !isNew && !isSaving);
+    if (find('state')) {
+      find('state').textContent = isSaving ? 'Saving…' : dirty && !isNew ? 'Unsaved changes' : '';
+      find('state').classList.toggle('is-dirty', dirty && !isNew && !isSaving);
+    }
     form.querySelectorAll('[data-dk-submit]').forEach((button) => { button.disabled = isSaving || (!isNew && !dirty); });
     if (find('discard')) {
       find('discard').hidden = !dirty;
@@ -369,7 +373,7 @@
   form.addEventListener('input', (event) => {
     const name = event.target.closest('[data-field]')?.dataset.field;
     if (name) change(name);
-  });
+  }, { signal });
 
   /* A slug follows its source until somebody writes one */
 
@@ -394,7 +398,7 @@
     if (!token) return false;
     const page = new DOMParser().parseFromString(await (await fetch(location.href, { credentials: 'same-origin' })).text(), 'text/html');
     const fresh = page.querySelector('meta[name="csrf-token"]')?.content;
-    if (!fresh || !page.querySelector('[data-dk-form]')) return false;
+    if (!fresh || !page.getElementById('desk-schema')) return false;
     token.content = fresh;
     return true;
   }
@@ -440,7 +444,9 @@
     if (Object.keys(wrong).length) return void showErrors(wrong, 'One field needs your attention.');
 
     const sent = read();
+    const focused = document.activeElement;
     isSaving = true;
+    hold(true);
     paint();
     let answer;
     try {
@@ -449,6 +455,8 @@
       answer = { status: 0, data: { message: 'There is no connection. Nothing was saved.' } };
     }
     isSaving = false;
+    hold(false);
+    if (modal) focused?.focus();
     paint();
     const { status, data } = answer;
 
@@ -458,6 +466,7 @@
     }
     if (data.errors) return void showErrors(data.errors, data.message);
     if (status < 200 || status > 299) return void toast(data.message, 'danger');
+    if (modal) return void modal.saved(data, again);
     if (data.url) return void leave(again ? location.href : data.url, data.message);
 
     versions = data.versions;
@@ -496,8 +505,9 @@
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    save(event.submitter?.dataset.dkSubmit === 'again');
-  });
+    save();
+  }, { signal });
+  form.querySelector('[data-dk-submit="again"]')?.addEventListener('click', () => save(true), { signal });
   find('discard')?.addEventListener('click', discard);
   find('actions')?.addEventListener('click', (event) => {
     const button = event.currentTarget;
@@ -517,19 +527,21 @@
     box.type = isOpen ? 'text' : 'password';
     button.setAttribute('aria-pressed', String(isOpen));
     button.setAttribute('aria-label', isOpen ? 'Hide the password' : 'Show the password');
-  });
+  }, { signal });
   document.addEventListener('keydown', (event) => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' && !document.querySelector('dialog[open]')) {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' && topDialog() === form.closest('dialog')) {
       event.preventDefault();
       if (find('submit')) save();
     }
-  });
-  ['dragover', 'drop'].forEach((name) => window.addEventListener(name, (event) => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); }));
-  window.addEventListener('beforeunload', (event) => { if (!isLeaving && fields.size && isDirty()) event.preventDefault(); });
-  window.addEventListener('pageshow', (event) => { if (event.persisted) isLeaving = false; });
+  }, { signal });
+  ['dragover', 'drop'].forEach((name) => window.addEventListener(name, (event) => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); }, { signal }));
+  window.addEventListener('beforeunload', (event) => { if (!isLeaving && fields.size && isDirty()) event.preventDefault(); }, { signal });
+  window.addEventListener('pageshow', (event) => { if (event.persisted) isLeaving = false; }, { signal });
 
-  const list = find('list');
-  list.href += memory.get(`desk-list:${schema.url}`) || '';
+  if (find('list')) find('list').href += memory.get(`desk-list:${schema.url}`) || '';
   if (isNew) [...fields.values()].find((field) => !field.mark.disabled)?.focus();
   paint();
-})();
+  return { isDirty, isSaving: () => isSaving, stop: () => alive.abort() };
+};
+
+if (document.querySelector('[data-dk-form]')) window.Desk.mount(document.querySelector('[data-dk-form]'), window.Desk.schema);
