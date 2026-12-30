@@ -4,6 +4,7 @@ namespace Doppar\Desk;
 
 use Doppar\Desk\Form\Fields\RelationField;
 use Doppar\Desk\Form\Form;
+use Doppar\Desk\Grid\Actions\DeleteAction;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\Related\RelatedGrid;
@@ -177,7 +178,17 @@ abstract class Resource
             $abilities[$action->getAbility()] ??= $action->getAbility() === 'update' ? 'Edit' : Text::headline($action->getAbility());
         }
 
-        return $abilities;
+        return $abilities + ($this->keepsDeleted() ? ['restore' => 'Restore', 'forceDelete' => 'Delete forever'] : []);
+    }
+
+    /**
+     * Determine if people can see and restore the deleted rows
+     *
+     * @return bool
+     */
+    public function keepsDeleted(): bool
+    {
+        return $this->newEntity()->usesSoftDeletes() && $this->getGrid()->isRestorable();
     }
 
     /**
@@ -280,7 +291,15 @@ abstract class Resource
      */
     final public function getGrid(): Grid
     {
-        return $this->grid(new Grid());
+        $grid = $this->grid(new Grid());
+
+        foreach ($grid->getActions() as $action) {
+            if ($action instanceof DeleteAction) {
+                $action->recoverable($grid->isRestorable() && $this->newEntity()->usesSoftDeletes());
+            }
+        }
+
+        return $grid;
     }
 
     /**

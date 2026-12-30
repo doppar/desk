@@ -34,6 +34,9 @@
                 #foreach ($tabs as $name => $tab)
                     <button type="button" class="dk-tab" data-view="[[ $name ]]" data-ripple-key="view-[[ $name ]]" [[! $view === $name ? 'aria-current="true"' : '' !]] ripple:call="openView('[[ $name ]]')"><span>[[ $tab->getLabel() ]]</span><b data-view-count></b></button>
                 #endforeach
+                #if ($deletedUrl !== null)
+                    <a class="dk-tab dk-tab--deleted" href="[[ $deletedUrl ]]" data-ripple-key="deleted">[[! \Doppar\Desk\Support\Icon::svg('trash') !]]<span>Deleted</span><b data-dk-deleted-count></b></a>
+                #endif
             </nav>
             <div class="dk-bar__tools">
                 <label class="dk-search" data-dk-box>

@@ -13,7 +13,11 @@
                 #if ($fields !== [])
                     <span class="dk-record__state" data-dk-state role="status"></span>
                 #endif
-                #if ($record !== null)
+                #if ($source instanceof \Doppar\Desk\Deleted\DeletedResource)
+                    #foreach (array_reverse((array) $schema['actions']) as $name => $action)
+                        <button type="button" class="dk-button [[ $action['danger'] ? 'dk-button--danger' : 'dk-button--main' ]]" data-dk-do="[[ $name ]]">[[! \Doppar\Desk\Support\Icon::svg($action['icon']) !]]<span>[[ $action['label'] ]]</span></button>
+                    #endforeach
+                #elseif ($record !== null)
                     <button type="button" class="dk-button dk-button--icon" data-dk-actions aria-label="Actions" title="Actions" aria-haspopup="dialog">[[! \Doppar\Desk\Support\Icon::svg('more') !]]</button>
                 #endif
                 #if ($fields !== [] && $record !== null)
@@ -25,6 +29,9 @@
                 #endif
             </div>
         </header>
+        #if ($source instanceof \Doppar\Desk\Deleted\DeletedResource)
+            <p class="dk-record__gone">[[! \Doppar\Desk\Support\Icon::svg('trash') !]]<span>This [[ lcfirst($source->singular()) ]] is deleted. Restore it to use it again.</span></p>
+        #endif
         <div class="dk-record__body">
             #foreach ([false, true] as $aside)
                 <div class="[[ $aside ? 'dk-record__aside' : 'dk-record__main' ]]">

@@ -390,9 +390,10 @@ window.Desk.mount = (form, schema, modal = null) => {
 
   /* Sending */
 
-  function leave(url, message = '') {
+  function leave(url, message = '', undo = []) {
     isLeaving = true;
     if (message) memory.set('desk-flash', message);
+    if (undo?.length) memory.set('desk-undo', undo.join(','));
     location.assign(url);
   }
 
@@ -460,7 +461,7 @@ window.Desk.mount = (form, schema, modal = null) => {
     if (isDirty()) return void toast('Save or discard your changes first.', 'danger');
     if (action.question != null && !(await ask({ title: action.label, text: action.question, button: action.label, danger: action.danger }))) return;
     const { status, data } = await post(`${schema.submit}/run`, { name }).catch(() => ({ status: 0, data: { message: 'There is no connection. Nothing was changed.' } }));
-    if (status === 200) leave(data.url, data.message);
+    if (status === 200) leave(data.url, data.message, data.undo);
     else toast(data.message, 'danger');
   }
 
@@ -486,6 +487,8 @@ window.Desk.mount = (form, schema, modal = null) => {
     pop.node.querySelector('button')?.focus();
   });
   if (find('actions')) find('actions').hidden = Object.keys(schema.actions).length === 0;
+
+  form.querySelectorAll('[data-dk-do]').forEach((button) => button.addEventListener('click', () => runAction(button.dataset.dkDo)));
 
   form.addEventListener('click', (event) => {
     const button = event.target.closest('[data-reveal]');
