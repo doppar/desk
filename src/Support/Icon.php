@@ -6,6 +6,7 @@ final class Icon
 {
     private const PATHS = [
         'grid' => '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
+        'bell' => '<path d="M18 9a6 6 0 0 0-12 0c0 6-3 7-3 8h18c0-1-3-2-3-8M10 21h4"/>',
         'book' => '<path d="M12 6v14M12 6a4 4 0 0 0-4-2H2v14h7a3 3 0 0 1 3 2 3 3 0 0 1 3-2h7V4h-6a4 4 0 0 0-4 2z"/>',
         'github' => '<path d="M9 19c-5 1.500-5-2.500-7-3m14 6v-3.870a3.370 3.370 0 0 0-.940-2.610c3.140-.350 6.440-1.540 6.440-7A5.440 5.440 0 0 0 20 4.770 5.070 5.070 0 0 0 19.910 1S18.730.650 16 2.480a13.380 13.380 0 0 0-7 0C6.270.650 5.090 1 5.090 1A5.070 5.070 0 0 0 5 4.770a5.440 5.440 0 0 0-1.500 3.780c0 5.420 3.300 6.610 6.440 7A3.370 3.370 0 0 0 9 18.130V22"/>',
         'table' => '<path d="M3 4h18v16H3zM3 10h18M9 4v16"/>',
@@ -96,6 +97,17 @@ final class Icon
         $path = self::PATHS[$name] ?? self::PATHS['table'];
 
         return '<svg class="dk-icon" viewBox="0 0 24 24" aria-hidden="true">' . $path . '</svg>';
+    }
+
+    /**
+     * Determine if there is an icon with a name
+     *
+     * @param string $name
+     * @return bool
+     */
+    public static function exists(string $name): bool
+    {
+        return isset(self::PATHS[$name]);
     }
 
     /**

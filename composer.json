@@ -29,6 +29,7 @@
         "ext-pdo": "*",
         "doppar/framework": "4.*",
         "doppar/guard": "4.*",
+        "doppar/notifier": "4.*",
         "doppar/ripple": "4.*"
     },
     "require-dev": {

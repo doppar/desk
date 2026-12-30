@@ -10,6 +10,7 @@ use Doppar\Desk\Form\InvalidForm;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Filters\Filter;
+use Doppar\Desk\Notifications\Inbox;
 use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
@@ -95,6 +96,22 @@ abstract class Controller
     }
 
     /**
+     * Describe the bell, or nothing when the current user has none
+     *
+     * @return array<string, mixed>|null
+     */
+    private function bell(): ?array
+    {
+        $inbox = new Inbox($this->access);
+
+        return $inbox->isOn() ? [
+            'url' => $this->desk->url('inbox'),
+            'poll' => max(0, (int) config('desk.notifications.poll', 60)),
+            ...$inbox->state(),
+        ] : null;
+    }
+
+    /**
      * Get the values that a small form sent
      *
      * @param Request $request
@@ -155,6 +172,7 @@ abstract class Controller
             'isHome' => false,
             'parent' => ($data['source'] ?? null) instanceof RelatedResource ? $data['source']->parent() : null,
             'account' => $this->account(),
+            'bell' => $this->bell(),
             'version' => AssetController::version(),
             ...$data,
         ], [

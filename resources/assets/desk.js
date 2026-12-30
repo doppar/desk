@@ -109,6 +109,154 @@
   wide.addEventListener('change', arrangeGroups);
   document.querySelector('.dk-nav')?.addEventListener('scroll', () => closeGroups(), { passive: true });
 
+  /* Notifications */
+
+  function startBell() {
+    const bell = document.querySelector('[data-bell]');
+    const start = readJson('desk-bell');
+    if (!bell || !start) return;
+
+    const { url, poll } = start;
+    const summary = bell.querySelector('summary');
+    const count = bell.querySelector('.dk-bell__count');
+    const panel = bell.querySelector('.dk-inbox');
+    let { unread, latest, isReady } = start;
+    let only = 'all';
+    let items = [];
+    let hasMore = false;
+    let isLoading = false;
+    let hasFailed = false;
+    let turn = 0;
+    let checked = Date.now();
+    let timer = null;
+
+    function know(state) {
+      ({ unread, isReady } = state);
+      latest = Math.max(latest, state.latest);
+      count.textContent = unread > 99 ? '99+' : unread;
+      count.hidden = unread === 0;
+      summary.setAttribute('aria-label', unread ? `Notifications, ${count.textContent} unread` : 'Notifications');
+    }
+
+    async function read(isNext = false) {
+      const mine = ++turn;
+      isLoading = true;
+      hasFailed = false;
+      paint();
+      try {
+        const query = { only, ...(isNext && items.length ? { before: items.at(-1).id } : {}) };
+        const data = await load('inbox', query, undefined, url.replace(/\/inbox$/, ''));
+        if (mine !== turn) return;
+        Object.assign(icons, data.icons);
+        items = isNext ? [...items, ...data.items] : data.items;
+        hasMore = data.hasMore;
+        know(data);
+      } catch {
+        if (mine !== turn) return;
+        hasFailed = true;
+      }
+      isLoading = false;
+      paint();
+    }
+
+    async function change(path, body = {}) {
+      try {
+        const { status, data } = await post(`${url}/${path}`, body);
+        if (status === 200) return know(data), true;
+        toast(data.message, 'danger');
+      } catch {
+        toast('There is no connection.', 'danger');
+      }
+      return false;
+    }
+
+    async function mark(item, isRead) {
+      if (!await change(item.id, { read: isRead })) return;
+      item.isRead = isRead;
+      if (only === 'unread' && isRead) items = items.filter((other) => other !== item);
+      paint();
+    }
+
+    async function remove(item) {
+      if (!await change(`${item.id}/delete`)) return;
+      items = items.filter((other) => other !== item);
+      paint();
+      if (!items.length && hasMore) read();
+    }
+
+    async function follow(event, item) {
+      if (event.button > 1) return;
+      const isHere = event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+      if (isHere) event.preventDefault();
+      if (!item.isRead) await mark(item, true);
+      if (isHere) location.assign(item.url);
+    }
+
+    function row(item) {
+      const words = [
+        el('b', {}, item.title),
+        item.text && el('span', {}, item.text),
+        el('small', {}, el('time', { title: item.date }, item.ago), item.url && item.link && el('em', {}, item.link)),
+      ];
+      const go = (event) => follow(event, item);
+      const toggle = item.isRead ? 'Mark as unread' : 'Mark as read';
+      return el('li', { class: `dk-note${item.isRead ? '' : ' is-unread'}` },
+        el('i', { class: `dk-note__icon${item.tone ? ` dk-note__icon--${item.tone}` : ''}`, icon: item.icon }),
+        item.url
+          ? el('a', { class: 'dk-note__text', href: item.url, onclick: go, onauxclick: go }, words)
+          : el('div', { class: 'dk-note__text' }, words),
+        el('div', { class: 'dk-note__tools' },
+          el('button', { type: 'button', 'aria-label': `${toggle}: ${item.title}`, title: toggle, icon: item.isRead ? 'draft' : 'check', onclick: () => mark(item, !item.isRead) }),
+          el('button', { type: 'button', 'aria-label': `Delete: ${item.title}`, title: 'Delete', icon: 'trash', onclick: () => remove(item) })));
+    }
+
+    function blank() {
+      if (isLoading) return el('p', { class: 'dk-inbox__blank' }, 'Loading…');
+      if (hasFailed) return el('p', { class: 'dk-inbox__blank' }, 'The notifications could not be loaded.', el('button', { type: 'button', class: 'dk-button', onclick: () => read() }, 'Try again'));
+      if (!isReady) return el('p', { class: 'dk-inbox__blank' }, 'The table for notifications is missing. Run this command to create it.', el('code', {}, 'php pool migrate'));
+      return el('div', { class: 'dk-inbox__blank' }, el('i', { icon: 'bell' }), el('b', {}, only === 'unread' ? 'You have read everything' : 'No notifications yet'));
+    }
+
+    function paint() {
+      const top = panel.querySelector('.dk-inbox__list')?.scrollTop ?? 0;
+      const held = panel.contains(document.activeElement) ? [...panel.querySelectorAll('button, a')].indexOf(document.activeElement) : -1;
+      const tab = (name, label) => el('button', { type: 'button', 'aria-pressed': String(only === name), onclick: () => { if (only !== name) { only = name; items = []; read(); } } }, label);
+      const list = el('ul', { class: 'dk-inbox__list' }, items.map(row),
+        hasMore && items.length > 0 && el('li', { class: 'dk-inbox__more' }, el('button', { type: 'button', class: 'dk-button', disabled: isLoading, onclick: () => read(true) }, 'Show more')));
+      panel.replaceChildren(
+        el('header', { class: 'dk-inbox__head' }, el('b', {}, 'Notifications'),
+          el('button', { type: 'button', class: 'dk-inbox__link', hidden: unread === 0, onclick: async () => { if (await change('read')) read(); } }, 'Mark all as read')),
+        el('div', { class: 'dk-segments' }, tab('all', 'All'), tab('unread', 'Unread')),
+        items.length ? list : blank(),
+        ...(items.some((item) => item.isRead) ? [el('footer', { class: 'dk-inbox__foot' },
+          el('button', { type: 'button', class: 'dk-inbox__link', onclick: async () => { if (await change('clear')) read(); } }, 'Delete the ones you have read'))] : []));
+      list.scrollTop = top;
+      if (held >= 0) ([...panel.querySelectorAll('button, a')][held] || summary).focus({ preventScroll: true });
+    }
+
+    async function check() {
+      checked = Date.now();
+      try {
+        const known = latest;
+        const state = await load('state', { since: known }, undefined, url);
+        know(state);
+        if (!state.fresh.length) return;
+        toast(state.fresh.length > 1 ? 'You have new notifications.' : state.fresh[0].title, state.fresh.length > 1 ? 'info' : state.fresh[0].tone || 'info');
+        if (bell.open) read();
+      } catch (error) {
+        if (/ 40[134]$/.test(error.message)) clearInterval(timer);
+      }
+    }
+
+    know(start);
+    bell.addEventListener('toggle', (event) => { if (event.target === bell && bell.open) read(); });
+    if (poll > 0) {
+      const isDue = () => !document.hidden && Date.now() - checked >= poll * 1000 - 500;
+      timer = setInterval(() => { if (isDue()) check(); }, poll * 1000);
+      document.addEventListener('visibilitychange', () => { if (isDue()) check(); });
+    }
+  }
+
   async function copyText(text, message = 'Copied.') {
     try {
       await navigator.clipboard.writeText(text);
@@ -146,7 +294,7 @@
     const leave = event.target.closest('[data-logout]');
     if (leave) logOut(leave);
     document.querySelectorAll('[data-drop][open]').forEach((drop) => {
-      if (theme || copy || !drop.contains(event.target)) closeDrop(drop);
+      if (theme || copy || !event.composedPath().includes(drop)) closeDrop(drop);
     });
     closeGroups(event.target.closest('[data-nav]'));
     if (event.target.closest('[data-sidebar-fold]')) foldSidebar();
@@ -178,6 +326,7 @@
   window.addEventListener('desk:toast', (event) => toast(event.detail.message, event.detail.tone));
   paintTheme();
   paintSidebar();
+  startBell();
 
   if (!schema) return;
 

@@ -33,6 +33,8 @@ Desk has its own pages to log in, choose a new password, register and confirm an
 
 The panel opens on a dashboard. The `brand` in `config/desk.php` is the name beside the logo. A new installation also has a page for your users, where people are added, changed and deleted. The abilities `users.view`, `users.create`, `users.update` and `users.delete` decide who may do that, so define them when not everyone in the panel is an administrator. Run `php pool make:desk User` to replace the page with a class of your own, or set `users` to `false` in `config/desk.php` to remove it.
 
+The bell in the top bar shows the messages that your application sends to a person, with [Doppar Notifier](https://github.com/doppar/notifier) behind it. `Notice::make('Your export is ready')->success()->link('/exports/7', 'Download')->sendTo($user)` sends one, and every notification of your own that uses the `database` channel shows there too. People can mark messages as read or unread and delete them. An open page looks for new messages every minute, and the `notifications` list in `config/desk.php` changes how often, or removes the bell.
+
 Set `$group` on a resource to put it in a part of the menu that opens and closes. The `groups` list in `config/desk.php` gives each part its icon and its place. A part with one resource, and a resource without a `$group`, is a plain link. The button at the bottom folds the menu down to its icons, and the browser remembers the choice.
 
 The panel is private by default: [Guard](https://github.com/doppar/guard) abilities decide who may open it, and who may see, create, change or delete a row. It works on phones, in light and dark mode and from the keyboard, and there is nothing to build.
