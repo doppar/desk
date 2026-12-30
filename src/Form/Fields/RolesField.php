@@ -1,0 +1,143 @@
+<?php
+
+namespace Doppar\Desk\Form\Fields;
+
+use Doppar\Desk\DeskManager;
+use Doppar\Desk\Roles\Role;
+use Doppar\Desk\Roles\Roles;
+use Doppar\Desk\Support\Access;
+use Phaseolies\Database\Entity\Model;
+
+class RolesField extends MultiSelectField
+{
+    /**
+     * Determine if the field is offered, which is so when roles are used
+     *
+     * @param bool $isNew
+     * @return bool
+     */
+    public function isOffered(bool $isNew): bool
+    {
+        return parent::isOffered($isNew) && app(Roles::class)->isActive();
+    }
+
+    /**
+     * Determine if the current user cannot change the roles of people
+     *
+     * @return bool
+     */
+    public function isLocked(): bool
+    {
+        $resource = app(DeskManager::class)->roles();
+
+        return parent::isLocked() || $resource === null || !app(Access::class)->allows($resource, 'assign');
+    }
+
+    /**
+     * Determine if the field can be a part of a repeated group
+     *
+     * @return bool
+     */
+    public function isRepeatable(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Get the roles of a user
+     *
+     * @param Model $record
+     * @return list<string>
+     */
+    public function value(Model $record): array
+    {
+        return $this->read(array_keys(app(Roles::class)->of($record)));
+    }
+
+    /**
+     * Bring what the browser sent into the order of the roles
+     *
+     * @param mixed $input
+     * @return list<string>
+     */
+    public function read(mixed $input): array
+    {
+        $this->options = array_map(static fn(Role $role): string => (string) $role->name, app(Roles::class)->all());
+
+        return parent::read($input);
+    }
+
+    /**
+     * Get what is wrong with a value besides the validation rules
+     *
+     * @param string|list<string> $value
+     * @param Model $record
+     * @return string|null
+     */
+    public function problem(string|array $value, Model $record): ?string
+    {
+        $before = $record->getKey() === null ? [] : $this->value($record);
+        $changed = [...array_diff((array) $value, $before), ...array_diff($before, (array) $value)];
+        $roles = array_intersect_key(app(Roles::class)->all(), array_flip($changed));
+
+        return parent::problem($value, $record) ?? (array_all($roles, app(Access::class)->mayGive(...))
+            ? null
+            : 'You cannot give or take a role that allows more than you may do yourself.');
+    }
+
+    /**
+     * Leave the row as it is, because roles have a table of their own
+     *
+     * @param Model $record
+     * @param string|list<string> $value
+     * @param bool $isNew
+     * @return void
+     */
+    public function fill(Model $record, string|array $value, bool $isNew): void {}
+
+    /**
+     * Save the roles after the user is saved
+     *
+     * @param Model $record
+     * @param string|list<string> $value
+     * @return void
+     */
+    public function store(Model $record, string|array $value): void
+    {
+        app(Roles::class)->assign($record, array_map(intval(...), $this->read($value)));
+    }
+
+    /**
+     * Get the HTML of the field
+     *
+     * @param string|list<string> $value
+     * @param bool $isNew
+     * @return string
+     */
+    public function html(string|array $value, bool $isNew): string
+    {
+        $this->locked = $this->isLocked();
+
+        return parent::html($value, $isNew);
+    }
+
+    /**
+     * Get the HTML of the part that people fill in, with the roles that the current user may give
+     *
+     * @param string|list<string> $value
+     * @param string $attributes
+     * @return string
+     */
+    protected function control(string|array $value, string $attributes): string
+    {
+        $all = app(Roles::class)->all();
+        $access = app(Access::class);
+        $this->options = array_filter(
+            $this->options,
+            static fn(int|string $key): bool => in_array((string) $key, (array) $value, true) || $access->mayGive($all[(int) $key]),
+            ARRAY_FILTER_USE_KEY
+        );
+
+        return parent::control($value, $attributes);
+    }
+}

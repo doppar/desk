@@ -405,16 +405,16 @@ class AccountTest extends TestCase
         $this->login();
         $desk = app(DeskManager::class)->resources([PeopleResource::class]);
 
-        $this->assertSame('Library', array_key_first(array_diff_key($desk->menu(), ['' => true, 'People' => true])));
-        $this->assertSame('folder', $desk->groupIcon('People'));
+        $this->assertSame('Library', array_key_first(array_diff_key($desk->menu(), ['' => true, 'System users' => true])));
+        $this->assertSame('folder', $desk->groupIcon('System users'));
 
-        Config::set('desk.groups', ['Unused' => 'key', 'People' => 'users', 'Library' => 'file']);
-        $this->assertSame(['', 'People', 'Library'], array_keys($desk->menu()));
-        $this->assertSame('users', $desk->groupIcon('People'));
+        Config::set('desk.groups', ['Unused' => 'key', 'System users' => 'users', 'Library' => 'file']);
+        $this->assertSame(['', 'System users', 'Library'], array_keys($desk->menu()));
+        $this->assertSame('users', $desk->groupIcon('System users'));
 
         Config::set('desk.groups', null);
-        Config::set('desk.groups', ['Library' => 'file', 'People' => 'users']);
-        $this->assertSame(['', 'Library', 'People'], array_keys($desk->menu()));
+        Config::set('desk.groups', ['Library' => 'file', 'System users' => 'users']);
+        $this->assertSame(['', 'Library', 'System users'], array_keys($desk->menu()));
     }
 
     public function test_a_new_installation_has_a_page_for_its_users(): void
@@ -426,7 +426,7 @@ class AccountTest extends TestCase
         $users = $desk->find('users');
 
         $this->assertInstanceOf(UserResource::class, $users);
-        $this->assertSame(['People', 'Library'], array_keys($desk->menu()));
+        $this->assertSame(['System users', 'Library'], array_keys($desk->menu()));
         $this->assertFalse($desk->hasOwnResources());
         $this->assertSame(['name', 'email'], array_keys($users->getGrid()->getColumns()));
 
@@ -459,11 +459,11 @@ class AccountTest extends TestCase
         };
         $desk = (new DeskManager(app(Access::class)))->resources([$own::class]);
 
-        $this->assertSame(['team', 'media'], array_keys($desk->all()));
+        $this->assertSame(['team', 'roles', 'media'], array_keys($desk->all()));
         $this->assertTrue($desk->hasOwnResources());
 
         Config::set('desk.users', false);
-        $this->assertSame(['media'], array_keys((new DeskManager(app(Access::class)))->all()));
+        $this->assertSame(['roles', 'media'], array_keys((new DeskManager(app(Access::class)))->all()));
     }
 
     private function member(string $email = 'sam@example.com'): Member

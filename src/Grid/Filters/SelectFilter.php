@@ -132,7 +132,7 @@ class SelectFilter extends Filter
      * @param Condition $condition
      * @return list<int|string>
      */
-    private function storedValues(Condition $condition): array
+    protected function storedValues(Condition $condition): array
     {
         return array_values(array_filter(
             array_map($this->storedValue(...), $condition->values()),

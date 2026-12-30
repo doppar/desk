@@ -9,6 +9,7 @@ use Doppar\Desk\Query\ParsedFilter;
 use Doppar\Desk\Query\Parser;
 use Doppar\Desk\Query\Related;
 use Doppar\Desk\Resource;
+use Doppar\Desk\Roles\Roles;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 
@@ -82,7 +83,10 @@ final class GridQuery
         $query = $this->load($this->rows(), $columns);
         $this->sort($query, $sort);
 
-        return array_values($query->limit($perPage + 1)->offset(($page - 1) * $perPage)->get()->all());
+        $rows = array_values($query->limit($perPage + 1)->offset(($page - 1) * $perPage)->get()->all());
+        app(Roles::class)->load($rows);
+
+        return $rows;
     }
 
     /**

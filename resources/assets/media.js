@@ -502,7 +502,7 @@
     fetchPage(true);
     paintLayout();
     paint();
-    return { choose: () => chooser.click(), isSending: () => queue.length > 0, focus: () => search.focus(), stop: () => { alive.abort(); observer.disconnect(); loading?.abort(); queue.forEach((item) => item.abort.abort()); clearTimeout(wait); } };
+    return { choose: () => chooser.click(), isSending: () => queue.length > 0, focus: () => search.focus(), stop: () => { alive.abort(); observer.disconnect(); loading?.abort(); queue.forEach((item) => item.abort.abort()); } };
   }
 
   /** Let somebody pick from the library. The answer is a list, which is empty when they changed their mind. */

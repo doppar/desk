@@ -8,6 +8,8 @@ use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Media\MediaResource;
 use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
+use Doppar\Desk\Roles\RoleResource;
+use Doppar\Desk\Roles\Roles;
 use Doppar\Ripple\Facade\Ripple;
 use Phaseolies\Application;
 use Phaseolies\Http\Request;
@@ -29,6 +31,7 @@ class PageController extends Controller
             'title' => 'Dashboard',
             'isHome' => true,
             'isNew' => !$this->desk->hasOwnResources(),
+            'isShut' => app(Roles::class)->isActive() && $this->desk->visible() === [],
             'release' => $this->release(),
         ]);
     }
@@ -46,6 +49,10 @@ class PageController extends Controller
 
         if ($source instanceof MediaResource) {
             return $this->media($source);
+        }
+
+        if ($source instanceof RoleResource && !app(Roles::class)->isActive()) {
+            return $this->page('desk::roles', ['title' => $source->label(), 'source' => $source]);
         }
 
         if ($source instanceof RelatedResource && $this->text($request, 'part') !== '') {
