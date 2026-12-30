@@ -9,8 +9,10 @@ use Doppar\Desk\Console\MakeDashboardCommand;
 use Doppar\Desk\Console\MakeResourceCommand;
 use Doppar\Desk\Http\AccountController;
 use Doppar\Desk\Http\AssetController;
+use Doppar\Desk\Http\ExportController;
 use Doppar\Desk\Http\GridController;
 use Doppar\Desk\Http\GuestController;
+use Doppar\Desk\Http\ImportController;
 use Doppar\Desk\Http\InboxController;
 use Doppar\Desk\Http\MediaController;
 use Doppar\Desk\Http\PageController;
@@ -138,6 +140,11 @@ class DeskLauncher extends ServiceLauncher
             ['get', '/{resource}/count', [GridController::class, 'count']],
             ['get', '/{resource}/tree', [GridController::class, 'tree']],
             ['get', '/{resource}/question', [GridController::class, 'question']],
+            ['post', '/{resource}/export', [ExportController::class, 'store']],
+            ['get', '/{resource}/import', [ImportController::class, 'example']],
+            ['post', '/{resource}/import', [ImportController::class, 'store']],
+            ['post', '/{resource}/import/{token}', [ImportController::class, 'update']],
+            ['get', '/{resource}/import/{token}', [ImportController::class, 'problems']],
             ['get', '/{resource}/files', [MediaController::class, 'index']],
             ['post', '/{resource}/files', [MediaController::class, 'store']],
             ['post', '/{resource}/files/move', [MediaController::class, 'move']],

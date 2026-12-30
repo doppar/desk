@@ -42,6 +42,8 @@ class RoleResource extends Resource
     public function grid(Grid $grid): Grid
     {
         return $grid
+            ->exportable(false)
+            ->importable(false)
             ->columns([
                 TextColumn::make('name')->strong()->sortable()->searchable()->filterable(),
                 TextColumn::make('description')->searchable(),

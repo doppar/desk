@@ -23,6 +23,11 @@ class RelationField extends Field
     protected ?Model $owner = null;
 
     /**
+     * @var array<string, string|null>
+     */
+    private array $found = [];
+
+    /**
      * @var array{related: Model, key: string, column: string|null}|null
      */
     protected ?array $link = null;
@@ -357,5 +362,59 @@ class RelationField extends Field
             'bindToMany' => ['related' => $related, 'key' => $related->getKeyName(), 'column' => null],
             default => throw new \LogicException("The field \"{$this->name}\" needs a relation defined with bindTo or bindToMany."),
         };
+    }
+
+    /**
+     * Turn the text of a file into what a person would fill in
+     *
+     * @param string $text
+     * @return list<string>
+     * @throws \InvalidArgumentException
+     */
+    public function import(string $text): array
+    {
+        $key = $this->keyOf($text);
+
+        if ($key !== null || !$this->isMany()) {
+            return [$key ?? throw new \InvalidArgumentException("There is no \"{$text}\" to pick.")];
+        }
+
+        return array_map(
+            fn(string $name): string => $this->keyOf($name) ?? throw new \InvalidArgumentException("There is no \"{$name}\" to pick."),
+            array_values(array_filter(array_map(trim(...), preg_split('/[,;]/', $text) ?: []), static fn(string $name): bool => $name !== ''))
+        );
+    }
+
+    /**
+     * Find the key of a row by its title or by the key itself
+     *
+     * @param string $text
+     * @return string|null
+     * @throws \InvalidArgumentException
+     */
+    private function keyOf(string $text): ?string
+    {
+        if (array_key_exists($text, $this->found)) {
+            return $this->found[$text];
+        }
+
+        $key = $this->link()['key'];
+        $rows = $this->offered()->where($this->title, $text)->limit(2)->get()->all();
+
+        if (count($rows) > 1) {
+            throw new \InvalidArgumentException("More than one is called \"{$text}\". Write its {$key} instead.");
+        }
+
+        if ($rows === [] && preg_match('/^(\d{1,18}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-z]{26})$/i', $text) === 1) {
+            try {
+                $rows = $this->offered()->where($key, $text)->limit(1)->get()->all();
+            } catch (\RuntimeException) {
+                $rows = [];
+            }
+        }
+
+        $row = array_values($rows)[0] ?? null;
+
+        return $this->found[$text] = $row === null ? null : Text::plain($row->{$key});
     }
 }

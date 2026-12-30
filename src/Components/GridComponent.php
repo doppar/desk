@@ -10,6 +10,7 @@ use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\Grid\Total;
 use Doppar\Desk\Grid\View;
+use Doppar\Desk\Import\Importer;
 use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
@@ -450,6 +451,9 @@ class GridComponent extends Component
         $hasMore = count($rows) > $perPage;
         $rows = array_slice($rows, 0, $perPage);
 
+        $selectable = array_filter($grid->getActions(), static fn(Action $action): bool => $action->isOnSelection());
+        $canExport = $grid->isExportable() && $this->access()->allows($this->source(), 'export');
+
         return view('desk::grid', [
             'source' => $this->source(),
             'grid' => $grid,
@@ -468,7 +472,8 @@ class GridComponent extends Component
             'tabs' => $this->views(),
             'canSave' => $this->canSaveViews() && $this->store()->isReady() && $this->filter !== '' && $this->view === '' && $isValid,
             'sorted' => $this->sortColumn(),
-            'selectable' => array_filter($grid->getActions(), static fn(Action $action): bool => $action->isOnSelection()),
+            'selectable' => $selectable,
+            'canSelect' => $selectable !== [] || $canExport,
             'actionsOf' => fn(Model $record): array => array_values($this->actionsFor($this->access(), $this->source(), $grid->getActions(), $record)),
             'createUrl' => $hasForm && $this->access()->allows($this->source(), 'create') ? $this->desk()->recordUrl($this->source()) : null,
             'editUrl' => fn(Model $record): ?string => $hasForm && $this->canUpdate($record) ? $this->desk()->recordUrl($this->source(), $record) : null,
@@ -477,6 +482,8 @@ class GridComponent extends Component
                 : null,
             'parentTitle' => $this->source() instanceof RelatedResource ? $this->source()->parent()->titleOf($this->source()->parentRecord()) : '',
             'attachUrl' => $this->source() instanceof RelatedResource && $this->source()->canAttach() ? $this->desk()->resourceUrl($this->source(), 'attach') : null,
+            'canExport' => $canExport,
+            'canImport' => Importer::isOffered($this->source(), $this->access()),
             'canEdit' => fn(Column $column, Model $record): bool => $column->isEditable() && $this->canUpdate($record),
             'opened' => $this->opened(),
             'example' => $this->example(),

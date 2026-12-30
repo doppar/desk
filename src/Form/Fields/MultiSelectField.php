@@ -70,4 +70,15 @@ class MultiSelectField extends ListField
         return '<div class="dk-relation" data-control data-value="' . $this->json((array) $value) . '" data-options="' . $this->json($options) . '" data-placeholder="' . Text::escape($empty) . '">'
             . "<button type=\"button\" class=\"dk-select\" aria-haspopup=\"dialog\"{$attributes}><span class=\"is-blank\">" . Text::escape($empty) . '</span>' . Icon::svg('down') . '</button></div>';
     }
+
+    /**
+     * Turn the text of a file into what a person would fill in
+     *
+     * @param string $text
+     * @return list<string>
+     */
+    public function import(string $text): array
+    {
+        return array_map($this->optionOf(...), parent::import($text));
+    }
 }

@@ -116,4 +116,17 @@ class NumberField extends TextField
             'autocomplete' => 'off',
         ]) . $attributes);
     }
+
+    /**
+     * Turn the text of a file into what a person would fill in
+     *
+     * @param string $text
+     * @return string
+     */
+    public function import(string $text): string
+    {
+        $number = trim(str_replace(array_filter([$this->prefix, $this->suffix, '$', '€', '£', '%', ' ', "\u{A0}"]), '', $text));
+
+        return preg_match('/^-?\d{1,3}(,\d{3})+(\.\d+)?$/', $number) === 1 ? str_replace(',', '', $number) : $number;
+    }
 }

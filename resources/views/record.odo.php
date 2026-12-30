@@ -73,4 +73,7 @@
 #endif
 <script src="[[ $desk->url('assets/fields.js') ]]?v=[[ $version ]]" defer></script>
 <script src="[[ $desk->url('assets/form.js') ]]?v=[[ $version ]]" defer></script>
+#if ($opened !== null)
+    <script src="[[ $desk->url('assets/transfer.js') ]]?v=[[ $version ]]" defer></script>
+#endif
 #endsection

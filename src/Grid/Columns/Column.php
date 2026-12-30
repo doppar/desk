@@ -36,6 +36,8 @@ abstract class Column
 
     protected ?string $rules = null;
 
+    protected ?Closure $exporting = null;
+
     protected ?Closure $adjustFilter = null;
 
     /**
@@ -455,5 +457,50 @@ abstract class Column
         }
 
         return $value;
+    }
+
+    /**
+     * Get the value for a file from a callback instead of the row
+     *
+     * @param Closure(Model): mixed $exporting
+     * @return static
+     */
+    public function exportUsing(Closure $exporting): static
+    {
+        $this->exporting = $exporting;
+
+        return $this;
+    }
+
+    /**
+     * Get the value for a file
+     *
+     * @param Model $record
+     * @return mixed
+     */
+    public function export(Model $record): mixed
+    {
+        if ($this->exporting !== null) {
+            return ($this->exporting)($record);
+        }
+
+        $value = $this->value($record);
+
+        return $value === null || $value === '' || $value === [] ? '' : $this->plain($value);
+    }
+
+    /**
+     * Turn a value into text, a number or a date for a file
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    protected function plain(mixed $value): mixed
+    {
+        return match (true) {
+            is_int($value), is_float($value), $value instanceof \DateTimeInterface => $value,
+            is_iterable($value) => implode(', ', array_map(Text::plain(...), [...$value])),
+            default => Text::plain($value),
+        };
     }
 }

@@ -79,4 +79,17 @@ class BadgeColumn extends Column
 
         return $value;
     }
+
+    /**
+     * Turn a value into text, a number or a date for a file
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    protected function plain(mixed $value): mixed
+    {
+        $stored = Text::plain($value);
+
+        return $this->options[$stored] ?? $stored;
+    }
 }

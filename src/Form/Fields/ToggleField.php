@@ -65,4 +65,20 @@ class ToggleField extends Field
         return '<span class="dk-switch"><input type="checkbox" role="switch" data-control' . ($value === '1' ? ' checked' : '') . "{$attributes}><i></i>"
             . ($this->text === '' ? '' : "<label for=\"field-{$this->name}\">" . Text::escape($this->text) . '</label>') . '</span>';
     }
+
+    /**
+     * Turn the text of a file into what a person would fill in
+     *
+     * @param string $text
+     * @return string
+     * @throws \InvalidArgumentException
+     */
+    public function import(string $text): string
+    {
+        return match (mb_strtolower($text)) {
+            '1', 'yes', 'true', 'on', 'y' => '1',
+            '0', 'no', 'false', 'off', 'n' => '0',
+            default => throw new \InvalidArgumentException('Write yes or no.'),
+        };
+    }
 }

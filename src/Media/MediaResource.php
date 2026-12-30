@@ -46,7 +46,7 @@ class MediaResource extends Resource
      */
     public function grid(Grid $grid): Grid
     {
-        return $grid;
+        return $grid->exportable(false)->importable(false);
     }
 
     /**

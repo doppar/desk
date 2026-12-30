@@ -132,4 +132,15 @@ class NumberColumn extends Column
     {
         return ['type' => 'number', 'value' => Text::plain($record->{$this->name})];
     }
+
+    /**
+     * Turn a value into text, a number or a date for a file
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    protected function plain(mixed $value): mixed
+    {
+        return is_numeric($value) && strlen(preg_replace('/\D/', '', (string) $value) ?? '') <= 15 ? $value + 0 : parent::plain($value);
+    }
 }

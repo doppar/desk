@@ -6,6 +6,7 @@ use Doppar\Desk\Account\Feature;
 use Doppar\Desk\Account\Login;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Files\FileType;
+use Doppar\Desk\Files\Uploads;
 use Doppar\Desk\Form\InvalidForm;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Columns\Column;
@@ -14,6 +15,7 @@ use Doppar\Desk\Grid\Total;
 use Doppar\Desk\Notifications\Inbox;
 use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
+use Doppar\Desk\Sheets\XlsxWriter;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Text;
 use Phaseolies\Auth\Authable;
@@ -198,6 +200,9 @@ abstract class Controller
             'pages' => $source->related() !== [],
             'url' => $this->desk->resourceUrl($source),
             'key' => $source->storageKey(),
+            'label' => lcfirst($source->label()),
+            'excel' => XlsxWriter::isAvailable(),
+            'upload' => Uploads::limit(),
             'searchable' => $grid->getSearchable() !== [],
             'counted' => $grid->isCounted(),
             'limit' => $this->desk->selectionLimit(),

@@ -166,9 +166,9 @@ return [
     |--------------------------------------------------------------------------
     |
     | The largest file that people may upload, in megabytes. It counts for the
-    | media library, file fields and pictures in the text editor, unless one of
-    | them sets a limit of its own. The "upload_max_filesize" and "post_max_size"
-    | settings of PHP must allow this size as well.
+    | media library, file fields, pictures in the text editor and imports,
+    | unless one of them sets a limit of its own. The "upload_max_filesize" and
+    | "post_max_size" settings of PHP must allow this size as well.
     |
     */
 

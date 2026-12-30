@@ -42,4 +42,14 @@ class HiddenField extends Field
     {
         return '<input type="hidden" data-control disabled value="' . Text::escape($this->line($value)) . "\"{$attributes}>";
     }
+
+    /**
+     * Determine if a file can fill the field
+     *
+     * @return bool
+     */
+    public function isImportable(): bool
+    {
+        return false;
+    }
 }
