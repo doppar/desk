@@ -72,7 +72,7 @@ final class FormWriter
         }
 
         $locked = $isNew ? array_filter($offered, static fn(Field $field): bool => $field->isLocked()) : [];
-        $written = [...$changed, ...$locked];
+        $written = array_filter([...$changed, ...$locked], static fn(Field $field): bool => $field->isSaved());
         $files = array_filter($written, static fn(Field $field): bool => $field instanceof TakesFiles);
 
         try {

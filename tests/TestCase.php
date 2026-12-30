@@ -37,7 +37,7 @@ abstract class TestCase extends BaseTestCase
         $dsn = getenv('DESK_TEST_DSN') ?: 'sqlite::memory:';
         $driver = strstr($dsn, ':', true);
 
-        $config = [
+        $config = array_replace_recursive([
             'database' => ['default' => 'default', 'connections' => ['default' => ['driver' => $driver]]],
             'desk' => ['path' => 'desk', 'ability' => 'viewDesk', 'saved_views' => true, 'selection_limit' => 3],
             'app' => ['url' => 'https://example.com'],
@@ -45,7 +45,7 @@ abstract class TestCase extends BaseTestCase
                 'local' => ['root' => $this->container->storagePath('app')],
                 'public' => ['root' => $this->container->storagePath('app/public'), 'url' => 'https://example.com/storage'],
             ]],
-        ];
+        ], $this->settings());
 
         $this->container->singleton('config', static fn() => new class($config) {
             /**
@@ -110,6 +110,16 @@ abstract class TestCase extends BaseTestCase
         $desk = (new DeskManager($access))->resources([ArticleResource::class]);
         $this->container->instance(DeskManager::class, $desk);
         $this->container->instance(MediaLibrary::class, new MediaLibrary($desk, $access));
+    }
+
+    /**
+     * Get settings that a group of tests needs on top of the usual ones
+     *
+     * @return array<string, mixed>
+     */
+    protected function settings(): array
+    {
+        return [];
     }
 
     protected function tearDown(): void

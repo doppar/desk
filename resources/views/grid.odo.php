@@ -32,7 +32,8 @@
             <div class="dk-bar__tools">
                 <label class="dk-search" data-dk-box>
                     [[! \Doppar\Desk\Support\Icon::svg('search') !]]
-                    <input type="text" data-dk-search placeholder="Search" aria-label="Search [[ $source->label() ]]" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="500">
+                    <input type="text" data-dk-search placeholder="Search" aria-label="Search [[ $source->label() ]]" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="500">
+                    <button type="button" class="dk-go" data-dk-search-go aria-label="Search" title="Search"><kbd>↵</kbd></button>
                     <button type="button" class="dk-query__clear" data-dk-search-clear aria-label="Clear the search">[[! \Doppar\Desk\Support\Icon::svg('close') !]]</button>
                     <kbd>/</kbd>
                 </label>

@@ -21,6 +21,8 @@ abstract class Field
 
     protected bool $locked = false;
 
+    protected bool $saved = true;
+
     protected bool $onCreate = true;
 
     protected bool $onEdit = true;
@@ -157,6 +159,18 @@ abstract class Field
     }
 
     /**
+     * Check the value without saving it, so the field needs no column
+     *
+     * @return static
+     */
+    public function notSaved(): static
+    {
+        $this->saved = false;
+
+        return $this;
+    }
+
+    /**
      * Offer the field for a new row only
      *
      * @return static
@@ -243,6 +257,16 @@ abstract class Field
     public function isLocked(): bool
     {
         return $this->locked;
+    }
+
+    /**
+     * Determine if the value goes to the database
+     *
+     * @return bool
+     */
+    public function isSaved(): bool
+    {
+        return $this->saved;
     }
 
     /**

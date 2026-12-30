@@ -220,7 +220,7 @@
         onclick: () => { put(now.includes(option.value) ? now.filter((value) => value !== option.value) : [...now, option.value]); mark(); },
       }, el('i', { class: 'dk-option__box', icon: 'check' }), el('span', {}, option.label)));
       const finder = options.length > 8 ? searchBox('Search', (typed) => items.forEach((item) => { item.hidden = !item.dataset.text.includes(typed.toLowerCase()); })) : null;
-      openPop(button, [finder, el('div', { class: 'dk-pop__list' }, items), el('div', { class: 'dk-pop__foot' },
+      openPop(button, [finder, el('div', { class: 'dk-pop__list dk-form__list dk-pop__list--short' }, items), el('div', { class: 'dk-pop__foot' },
         el('button', { type: 'button', class: 'dk-text-button', onclick: () => { put([...new Set([...now, ...items.filter((item) => !item.hidden).map((item) => item.dataset.value)])]); mark(); } }, 'Pick all'),
         el('button', { type: 'button', class: 'dk-text-button dk-text-button--quiet', onclick: () => { put([]); mark(); } }, 'Clear'))], { label: entry.dataset.label, width: Math.max(220, button.offsetWidth) });
       mark();

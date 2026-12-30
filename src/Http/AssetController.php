@@ -7,6 +7,7 @@ use Phaseolies\Http\Response;
 class AssetController
 {
     private const FILES = [
+        'account.js' => 'text/javascript; charset=UTF-8',
         'desk.css' => 'text/css; charset=UTF-8',
         'desk.js' => 'text/javascript; charset=UTF-8',
         'editor.js' => 'text/javascript; charset=UTF-8',

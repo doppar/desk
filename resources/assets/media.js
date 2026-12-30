@@ -88,7 +88,7 @@
     /* The frame */
 
     const chooser = el('input', { type: 'file', multiple: mode !== 'one', hidden: true, accept: accepted.map((type) => `.${type}`).join(','), onchange: () => { const chosen = [...chooser.files]; chooser.value = ''; send(chosen); } });
-    const search = el('input', { type: 'text', placeholder: 'Search', 'aria-label': 'Search the library', autocomplete: 'off', spellcheck: 'false', maxlength: '200', value: state.search });
+    const search = el('input', { type: 'text', placeholder: 'Search', 'aria-label': 'Search the library', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search', maxlength: '200', value: state.search });
     const tabs = el('nav', { class: 'dk-tabs', 'aria-label': 'Kinds of files' }, kinds.length > 2 ? kinds.map((kind) => el('button', { type: 'button', class: 'dk-tab', 'data-kind': kind, onclick: () => { state.kind = kind; reload(); } }, el('span', {}, KINDS[kind]), el('b'))) : null);
     const folderTool = el('button', { type: 'button', class: 'dk-tool', 'aria-haspopup': 'dialog', icon: 'folder', onclick: () => openFolders(folderTool, folders, {
       now: state.folder,
@@ -116,8 +116,10 @@
     const body = el('div', { class: 'dk-media__body' }, head, tiles, blank, more);
     const foot = el('div', { class: 'dk-footer' }, el('span', { class: 'dk-range', role: 'status' }));
     const clear = el('button', { type: 'button', class: 'dk-query__clear', icon: 'close', 'aria-label': 'Clear the search', onclick: () => { search.value = ''; typed(); search.focus(); } });
+    const go = el('button', { type: 'button', class: 'dk-go', 'aria-label': 'Search', title: 'Search' }, el('kbd', {}, '↵'));
+    const searchBox = el('label', { class: 'dk-search', icon: 'search' }, search, go, clear, isManaged ? el('kbd', {}, '/') : null);
     box.replaceChildren(
-      el('div', { class: 'dk-bar' }, tabs, el('div', { class: 'dk-bar__tools' }, el('label', { class: 'dk-search', icon: 'search' }, search, clear, isManaged ? el('kbd', {}, '/') : null), folderTool, sortTool, layouts, upload)),
+      el('div', { class: 'dk-bar' }, tabs, el('div', { class: 'dk-bar__tools' }, searchBox, folderTool, sortTool, layouts, upload)),
       body, foot, chooser, el('div', { class: 'dk-media__drop', 'aria-hidden': 'true' }, el('i', { icon: 'upload' }), el('strong', {}, 'Drop to upload')));
 
     const count = el('span');
@@ -178,14 +180,18 @@
     const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) fetchPage(false); }, { rootMargin: '400px' });
     const watch = () => { observer.unobserve(more); if (next) observer.observe(more); };
 
-    let wait = 0;
-    const typed = () => {
-      clearTimeout(wait);
-      wait = setTimeout(() => { if (state.search !== search.value.trim()) { state.search = search.value.trim(); reload(); } }, 220);
+    const apply = () => {
+      searchBox.classList.remove('is-typed');
+      if (state.search !== search.value.trim()) { state.search = search.value.trim(); reload(); }
     };
+    const typed = () => {
+      if (search.value.trim() === '') apply();
+      else searchBox.classList.toggle('is-typed', search.value.trim() !== state.search);
+    };
+    go.addEventListener('click', apply);
     search.addEventListener('input', typed);
     search.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') event.preventDefault();
+      if (event.key === 'Enter') { event.preventDefault(); apply(); }
       if (event.key === 'Escape' && search.value) { event.preventDefault(); event.stopPropagation(); search.value = ''; typed(); }
     });
 

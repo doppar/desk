@@ -41,6 +41,10 @@ class RepeaterField extends Field
                 throw new \LogicException("The field \"{$field->getName()}\" cannot be locked inside \"{$this->name}\", because items have nothing to compare its value with. Lock \"{$this->name}\" instead.");
             }
 
+            if (!$field->isSaved()) {
+                throw new \LogicException("The field \"{$field->getName()}\" has to be saved, because \"{$this->name}\" saves its items as a whole.");
+            }
+
             $this->fields[$field->getName()] = $field;
         }
 
@@ -71,7 +75,7 @@ class RepeaterField extends Field
      */
     public function item(string $name, ?string $field = null): static
     {
-        $this->item = $name;
+        $this->item = mb_ucfirst($name);
         $this->title = $field;
 
         return $this;

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>[[ $title ]] - [[ $desk->getBrand() ]]</title>
-    <script>try { document.documentElement.dataset.theme = localStorage.getItem('desk-theme') || 'system'; document.documentElement.dataset.density = localStorage.getItem('desk-density') || 'compact'; } catch {}</script>
+    <script>try { document.documentElement.dataset.theme = localStorage.getItem('desk-theme') || 'system'; document.documentElement.dataset.density = localStorage.getItem('desk-density') || 'compact'; document.documentElement.dataset.sidebar = localStorage.getItem('desk-sidebar') || 'full'; } catch {}</script>
     <link rel="stylesheet" href="[[ $desk->url('assets/desk.css') ]]?v=[[ $version ]]">
     [[! ripple_scripts() !]]
     <script src="[[ $desk->url('assets/desk.js') ]]?v=[[ $version ]]" defer></script>
@@ -18,35 +18,71 @@
                 <span>[[ $desk->getBrand() ]]</span>
             </a>
             <nav class="dk-nav" aria-label="Main">
+                <a href="[[ $desk->url() ]]" class="dk-nav__link" [[! $isHome ? 'aria-current="page"' : '' !]]>
+                    [[! \Doppar\Desk\Support\Icon::svg('grid') !]]
+                    <span>Dashboard</span>
+                </a>
                 #foreach ($desk->menu() as $group => $items)
-                    #if ($group !== '')
-                        <h2>[[ $group ]]</h2>
+                    #if ($group === '' || count($items) === 1)
+                        #foreach ($items as $item)
+                            <a href="[[ $desk->url($item->slug()) ]]" class="dk-nav__link" [[! $source !== null && $item->slug() === ($parent ?? $source)->slug() ? 'aria-current="page"' : '' !]]>
+                                [[! \Doppar\Desk\Support\Icon::svg($item->icon()) !]]
+                                <span>[[ $item->label() ]]</span>
+                            </a>
+                        #endforeach
+                    #else
+                        <details class="dk-nav__group" data-nav="[[ $group ]]" [[! $source !== null && array_any($items, fn($item) => $item->slug() === ($parent ?? $source)->slug()) ? 'open' : '' !]]>
+                            <summary class="dk-nav__link">
+                                [[! \Doppar\Desk\Support\Icon::svg($desk->groupIcon($group)) !]]
+                                <span>[[ $group ]]</span>
+                                [[! \Doppar\Desk\Support\Icon::svg('right') !]]
+                            </summary>
+                            <div class="dk-nav__items" data-title="[[ $group ]]">
+                                #foreach ($items as $item)
+                                    <a href="[[ $desk->url($item->slug()) ]]" class="dk-nav__link" [[! $source !== null && $item->slug() === ($parent ?? $source)->slug() ? 'aria-current="page"' : '' !]]><span>[[ $item->label() ]]</span></a>
+                                #endforeach
+                            </div>
+                        </details>
                     #endif
-                    #foreach ($items as $item)
-                        <a href="[[ $desk->url($item->slug()) ]]" class="dk-nav__link" [[! $source !== null && $item->slug() === ($parent ?? $source)->slug() ? 'aria-current="page"' : '' !]]>
-                            [[! \Doppar\Desk\Support\Icon::svg($item->icon()) !]]
-                            <span>[[ $item->label() ]]</span>
-                        </a>
-                    #endforeach
                 #endforeach
             </nav>
+            <div class="dk-sidebar__foot">
+                <button type="button" class="dk-round" data-sidebar-fold aria-controls="sidebar" aria-expanded="true" aria-label="Collapse the menu" title="Collapse the menu">[[! \Doppar\Desk\Support\Icon::svg('sidebar') !]]</button>
+            </div>
+            <script>try { const isRail = document.documentElement.dataset.sidebar === 'rail' && matchMedia('(min-width: 901px)').matches; const open = JSON.parse(localStorage.getItem('desk-nav') || '[]'); document.querySelectorAll('[data-nav]').forEach((group) => { group.open = !isRail && (group.open || open.includes(group.dataset.nav)); }); } catch {}</script>
         </aside>
         <button type="button" class="dk-shade" data-sidebar-close aria-label="Close the menu"></button>
         <div class="dk-frame">
             <header class="dk-topbar">
                 <button type="button" class="dk-round dk-menu" data-sidebar-open aria-label="Open the menu">[[! \Doppar\Desk\Support\Icon::svg('menu') !]]</button>
+                <a href="/" target="_blank" rel="noopener" class="dk-topbar__link">[[! \Doppar\Desk\Support\Icon::svg('external') !]]<span>View site</span></a>
                 <details class="dk-drop" data-drop>
-                    <summary class="dk-round" aria-label="Theme" title="Theme">[[! \Doppar\Desk\Support\Icon::svg('screen') !]][[! \Doppar\Desk\Support\Icon::svg('sun') !]][[! \Doppar\Desk\Support\Icon::svg('moon') !]]</summary>
-                    <div class="dk-drop__list">
-                        <button type="button" class="dk-option" data-theme-choice="system">[[! \Doppar\Desk\Support\Icon::svg('screen') !]]<span>System</span></button>
-                        <button type="button" class="dk-option" data-theme-choice="light">[[! \Doppar\Desk\Support\Icon::svg('sun') !]]<span>Light</span></button>
-                        <button type="button" class="dk-option" data-theme-choice="dark">[[! \Doppar\Desk\Support\Icon::svg('moon') !]]<span>Dark</span></button>
+                    <summary class="dk-round" aria-label="Your account" title="Your account">[[! \Doppar\Desk\Support\Icon::svg('user') !]]</summary>
+                    <div class="dk-drop__list dk-profile">
+                        #if ($account['name'] !== '')
+                            <p class="dk-profile__who"><b>[[ $account['name'] ]]</b>[[ $account['email'] ]]</p>
+                        #endif
+                        <div class="dk-profile__part">
+                            #if ($account['hasSettings'])
+                                <a class="dk-option" href="[[ $desk->url('account') ]]"><span>Settings</span></a>
+                            #endif
+                            <details class="dk-fly" data-fly>
+                                <summary class="dk-option"><span>Appearance</span>[[! \Doppar\Desk\Support\Icon::svg('right') !]]</summary>
+                                <div class="dk-fly__list">
+                                    #foreach (['system' => ['screen', 'System'], 'light' => ['sun', 'Light'], 'dark' => ['moon', 'Dark']] as $theme => [$icon, $name])
+                                        <button type="button" class="dk-option" data-theme-choice="[[ $theme ]]">[[! \Doppar\Desk\Support\Icon::svg($icon) !]]<span>[[ $name ]]</span>[[! \Doppar\Desk\Support\Icon::svg('check') !]]</button>
+                                    #endforeach
+                                </div>
+                            </details>
+                        </div>
+                        #if ($account['id'] !== null)
+                            <div class="dk-profile__part"><button type="button" class="dk-option" data-copy="[[ $account['id'] ]]"><span>Copy account ID</span></button></div>
+                        #endif
+                        #if ($account['canLogOut'])
+                            <div class="dk-profile__part"><button type="button" class="dk-option is-danger" data-logout="[[ $desk->url('logout') ]]"><span>Log out</span></button></div>
+                        #endif
                     </div>
                 </details>
-                <a href="/" target="_blank" rel="noopener" class="dk-topbar__link">[[! \Doppar\Desk\Support\Icon::svg('external') !]]<span>View site</span></a>
-                #if ($user !== '')
-                    <span class="dk-topbar__user"><span class="dk-avatar" aria-hidden="true">[[ \Doppar\Desk\Support\Text::initials($user) ]]</span><span>[[ $user ]]</span></span>
-                #endif
             </header>
             <main class="dk-main">
                 #yield('content')

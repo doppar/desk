@@ -67,7 +67,7 @@ window.Desk.mount = (form, schema, modal = null) => {
       const finder = options.length > 8 ? searchBox('Search', (typed) => items.forEach((item) => { item.hidden = !item.dataset.text.includes(typed.toLowerCase()); })) : null;
       const pop = openPop(button, [
         finder,
-        el('div', { class: 'dk-pop__list' }, items),
+        el('div', { class: 'dk-pop__list dk-form__list dk-pop__list--short' }, items),
         isRequired || now === '' ? null : el('div', { class: 'dk-pop__foot' }, el('button', { type: 'button', class: 'dk-text-button', onclick: () => pick('') }, 'Clear')),
       ], { label: entry.dataset.label, width: button.offsetWidth });
       (finder?.querySelector('input') || pop.node.querySelector('[aria-checked="true"]') || pop.node.querySelector('button')).focus();
@@ -113,7 +113,7 @@ window.Desk.mount = (form, schema, modal = null) => {
 
     button.addEventListener('click', () => {
       if (button.classList.contains('is-open')) return void closePop();
-      const list = el('div', { class: 'dk-pop__list dk-form__list' }, el('p', { class: 'dk-pop__note' }, 'Loading…'));
+      const list = el('div', { class: 'dk-pop__list dk-form__list dk-pop__list--short' }, el('p', { class: 'dk-pop__note' }, 'Loading…'));
       let timer;
       let turn = 0;
       let choices = [];

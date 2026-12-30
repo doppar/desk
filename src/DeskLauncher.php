@@ -4,8 +4,10 @@ namespace Doppar\Desk;
 
 use Doppar\Authorizer\Authorizer;
 use Doppar\Desk\Console\MakeResourceCommand;
+use Doppar\Desk\Http\AccountController;
 use Doppar\Desk\Http\AssetController;
 use Doppar\Desk\Http\GridController;
+use Doppar\Desk\Http\GuestController;
 use Doppar\Desk\Http\MediaController;
 use Doppar\Desk\Http\PageController;
 use Doppar\Desk\Http\RecordController;
@@ -72,7 +74,32 @@ class DeskLauncher extends ServiceLauncher
 
         $this->app['route']->get($path . '/assets/{file}', [AssetController::class, 'show']);
 
+        $guests = [
+            ['get', '/login', [GuestController::class, 'login']],
+            ['post', '/login', [GuestController::class, 'attempt']],
+            ['get', '/two-factor', [GuestController::class, 'twoFactor']],
+            ['post', '/two-factor', [GuestController::class, 'complete']],
+            ['get', '/forgot-password', [GuestController::class, 'forgot']],
+            ['post', '/forgot-password', [GuestController::class, 'sendReset']],
+            ['get', '/reset-password/{id}/{expires}/{signature}', [GuestController::class, 'reset']],
+            ['post', '/reset-password/{id}/{expires}/{signature}', [GuestController::class, 'saveReset']],
+            ['get', '/register', [GuestController::class, 'register']],
+            ['post', '/register', [GuestController::class, 'store']],
+            ['get', '/verify-email', [GuestController::class, 'notice']],
+            ['post', '/verify-email', [GuestController::class, 'resend']],
+            ['get', '/verify-email/{id}/{expires}/{signature}', [GuestController::class, 'verify']],
+            ['post', '/logout', [GuestController::class, 'logout']],
+        ];
+
+        $open = array_values(array_filter($middleware, static fn(mixed $name): bool => !is_string($name) || !str_starts_with($name, 'auth')));
+        $this->addRoutes($path, $guests, $open);
+
         $routes = [
+            ['get', '/account', [AccountController::class, 'show']],
+            ['post', '/account', [AccountController::class, 'update']],
+            ['post', '/account/password', [AccountController::class, 'password']],
+            ['post', '/account/devices', [AccountController::class, 'devices']],
+            ['post', '/account/two-factor/{step}', [AccountController::class, 'twoFactor']],
             ['get', '', [PageController::class, 'home']],
             ['get', '/{resource}', [PageController::class, 'show']],
             ['get', '/{resource}/options', [GridController::class, 'options']],
@@ -100,6 +127,19 @@ class DeskLauncher extends ServiceLauncher
             ['post', '/{resource}/record/{key}/run', [RecordController::class, 'run']],
         ];
 
+        $this->addRoutes($path, $routes, $middleware);
+    }
+
+    /**
+     * Add routes under the path of the panel
+     *
+     * @param string $path
+     * @param list<array{0: string, 1: string, 2: array{0: class-string, 1: string}}> $routes
+     * @param list<mixed> $middleware
+     * @return void
+     */
+    private function addRoutes(string $path, array $routes, array $middleware): void
+    {
         foreach ($routes as [$method, $uri, $action]) {
             $route = $this->app['route']->{$method}($path . $uri, $action);
 
