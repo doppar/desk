@@ -472,11 +472,15 @@
     node.style.left = `${Math.max(8, Math.min(left, innerWidth - node.offsetWidth - 8))}px`;
   }
 
-  document.addEventListener('transitionend', (event) => {
-    if (pop?.kind !== 'suggest' || event.target !== pop.anchor) return;
+  function followPop() {
+    if (!pop?.anchor.isConnected) return;
     pop.box = pop.anchor.getBoundingClientRect();
     placePop();
-  });
+  }
+
+  document.addEventListener('transitionend', (event) => { if (pop?.kind === 'suggest' && event.target === pop.anchor) followPop(); });
+  addEventListener('resize', followPop);
+  document.addEventListener('scroll', (event) => { if (pop && event.target.contains?.(pop.anchor)) followPop(); }, true);
 
   let hadPop = false;
   document.addEventListener('pointerdown', (event) => {
@@ -728,15 +732,15 @@
   })();
 
   /** The days of a month. The caller owns the month and says which days are chosen. */
-  function monthView({ month, range, choose }) {
+  function monthView({ month, range, choose, first = firstDay }) {
     const today = dayText(new Date());
     const title = el('strong', { 'aria-live': 'polite' });
     const days = el('div', { class: 'dk-days' });
-    const names = Array.from({ length: 7 }, (_, index) => el('span', {}, new Date(2023, 0, 1 + ((firstDay + index) % 7)).toLocaleDateString('en', { weekday: 'short' }).slice(0, 2)));
+    const names = Array.from({ length: 7 }, (_, index) => el('span', {}, new Date(2023, 0, 1 + ((first + index) % 7)).toLocaleDateString('en', { weekday: 'short' }).slice(0, 2)));
 
     const paint = () => {
       title.textContent = month.toLocaleDateString('en', { month: 'long', year: 'numeric' });
-      const offset = (month.getDay() - firstDay + 7) % 7;
+      const offset = (month.getDay() - first + 7) % 7;
       const [start, end] = range();
       const shown = dayText(month).slice(0, 7);
       const stop = start.startsWith(shown) ? start : today.startsWith(shown) ? today : dayText(month);

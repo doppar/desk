@@ -19,6 +19,10 @@ The filter is the heart of it. Type `status:active author:ada created:last-30-da
 
 Forms save only what a person changed. When two people edit the same row, nobody's work is lost: Desk asks before it replaces what somebody else wrote. Fields can be searched, depend on each other and check their values, and nothing typed is lost when saving fails.
 
+There is a field for every kind of value: text, numbers, dates, times, months, weeks, colors, sliders, switches, checkboxes, radio buttons, menus, tags, relations, named values, code, Markdown and rich text. A repeater holds a list of items with fields of their own, which people can add, copy, move and remove. It owns its whole column, so a key without a field is dropped when the list is saved.
+
+Files and pictures are sent as soon as they are chosen, and move to their place only when the form is saved. Desk checks what a file really is, refuses types that could run on your site, and removes a file when it is replaced. Private files open only for people who may change their row. The text editor has headings, lists, quotes, links and pictures, and the server keeps only formatting that is known to be safe.
+
 The panel is private by default: [Guard](https://github.com/doppar/guard) abilities decide who may open it, and who may see, create, change or delete a row. It works on phones, in light and dark mode and from the keyboard, and there is nothing to build.
 
 ## Documentation

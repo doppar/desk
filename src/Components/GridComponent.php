@@ -364,7 +364,7 @@ class GridComponent extends Component
             }
 
             try {
-                $this->atomically($record, static fn() => $action->run($record));
+                $this->perform($this->source(), $action, $record);
                 $done++;
             } catch (\RuntimeException $exception) {
                 $error = $this->refusal($exception);

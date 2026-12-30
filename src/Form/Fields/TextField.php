@@ -18,6 +18,11 @@ class TextField extends Field
     protected ?string $source = null;
 
     /**
+     * @var list<string>
+     */
+    protected array $suggestions = [];
+
+    /**
      * Ask for an email address
      *
      * @return static
@@ -93,6 +98,19 @@ class TextField extends Field
     }
 
     /**
+     * Offer values while somebody types, who may still write another one
+     *
+     * @param list<string> $suggestions
+     * @return static
+     */
+    public function suggestions(array $suggestions): static
+    {
+        $this->suggestions = $suggestions;
+
+        return $this;
+    }
+
+    /**
      * Write the value for an address from another field, until somebody changes it
      *
      * @param string $field
@@ -121,6 +139,7 @@ class TextField extends Field
             $this->max !== null && mb_strlen($text) > $this->max => "Use at most {$this->max} characters.",
             $this->kind === 'email' && filter_var($text, FILTER_VALIDATE_EMAIL) === false => 'Write an email address such as name@example.com.',
             $this->kind === 'url' && (filter_var($text, FILTER_VALIDATE_URL) === false || preg_match('#^https?://#i', $text) !== 1) => 'Write an address that starts with https://.',
+            $this->kind === 'tel' && preg_match('#^\+?[\d\s().\-/]*\d[\d\s().\-/]*((x|ext\.?)\s*\d+)?$#iD', $text) !== 1 => 'Write a phone number such as +1 555 010 2030.',
             default => null,
         };
     }
@@ -134,15 +153,19 @@ class TextField extends Field
      */
     protected function control(string|array $value, string $attributes): string
     {
+        $list = $this->suggestions === [] ? null : "field-{$this->name}-list";
+        $offers = implode('', array_map(static fn(string $text): string => '<option value="' . Text::escape($text) . '"></option>', $this->suggestions));
+
         return $this->box($this->attributes([
             'type' => $this->kind,
             'value' => $this->line($value),
             'placeholder' => $this->placeholder,
             'maxlength' => $this->max,
             'data-slug' => $this->source,
+            'list' => $list,
             'autocomplete' => 'off',
             'spellcheck' => $this->kind === 'text' && $this->source === null ? null : 'false',
-        ]) . $attributes);
+        ]) . $attributes) . ($list === null ? '' : '<datalist id="' . Text::escape($list) . "\">{$offers}</datalist>");
     }
 
     /**

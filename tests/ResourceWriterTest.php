@@ -20,6 +20,33 @@ final class ResourceWriterTest extends TestCase
         $this->assertSame(1, substr_count($code, 'use Doppar\Desk\Grid\Columns\TextColumn;'));
     }
 
+    public function test_it_knows_pictures_and_files_by_their_name(): void
+    {
+        $model = new class extends Article {
+            protected $creatable = ['cover_image', 'attachment'];
+        };
+        $code = (new ResourceWriter())->write($model, ['id', 'cover_image', 'attachment']);
+
+        $this->assertStringContainsString("ImageColumn::make('cover_image'),", $code);
+        $this->assertStringContainsString("ImageField::make('cover_image'),", $code);
+        $this->assertStringContainsString("FileField::make('attachment'),", $code);
+    }
+
+    public function test_it_picks_a_field_by_the_name_of_a_column(): void
+    {
+        $model = new class extends Article {
+            protected $creatable = ['birthday', 'start_time', 'brand_color', 'phone', 'website', 'body_markdown'];
+        };
+        $code = (new ResourceWriter())->write($model, ['id', 'birthday', 'start_time', 'brand_color', 'phone', 'website', 'body_markdown']);
+
+        $this->assertStringContainsString("DateField::make('birthday'),", $code);
+        $this->assertStringContainsString("TimeField::make('start_time'),", $code);
+        $this->assertStringContainsString("ColorField::make('brand_color'),", $code);
+        $this->assertStringContainsString("TextField::make('phone')->tel(),", $code);
+        $this->assertStringContainsString("TextField::make('website')->url(),", $code);
+        $this->assertStringContainsString("MarkdownField::make('body_markdown'),", $code);
+    }
+
     public function test_the_form_offers_what_may_be_filled(): void
     {
         $code = (new ResourceWriter())->write(new Article(), ['id', 'title', 'views', 'author_id', 'stock', 'created_at']);

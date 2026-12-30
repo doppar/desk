@@ -150,7 +150,11 @@
     });
     if (isMany) box.append(chips);
     paint();
-    return { get, set: (value) => { chosen = value; paint(); }, focus: () => button.focus(), mark: button };
+    return {
+      get, focus: () => button.focus(), mark: button,
+      set: (value) => { chosen = value; paint(); },
+      settle: (saved, isTouched) => { if (!isTouched) { chosen = saved; paint(); } return saved.map((item) => item.value).sort(); },
+    };
   }
 
   function dateKind(entry, changed) {
@@ -188,10 +192,139 @@
     return { get: () => plain(box.value).replace('T', ' '), set: (value) => { box.value = value; }, focus: () => box.focus(), mark: box };
   }
 
-  const kinds = { toggle: toggleKind, radio: radioKind, select: selectKind, relation: relationKind, date: dateKind };
+  /** Send a file and hear about its progress. The server keeps it until the form is saved. */
+  async function upload(name, file, onprogress = () => {}, signal = undefined) {
+    const attempt = () => new Promise((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      const body = new FormData();
+      body.append('file', file);
+      request.open('POST', `${schema.url}/upload?${new URLSearchParams({ name, key: schema.record })}`);
+      request.setRequestHeader('Accept', 'application/json');
+      request.setRequestHeader('X-CSRF-TOKEN', document.querySelector('meta[name="csrf-token"]')?.content || '');
+      request.upload.onprogress = (event) => { if (event.lengthComputable) onprogress(event.loaded / event.total); };
+      request.onload = () => resolve(request);
+      request.onerror = () => reject(new Error('There is no connection. The file was not sent.'));
+      request.onabort = () => reject(new DOMException('Stopped', 'AbortError'));
+      signal?.addEventListener('abort', () => request.abort());
+      request.send(body);
+    });
+    let request = await attempt();
+    if (request.status === 419 && await renewToken()) {
+      signal?.throwIfAborted();
+      request = await attempt();
+    }
+    let data = null;
+    try { data = JSON.parse(request.responseText); } catch {}
+    if (request.status === 200 && data?.value) return data;
+    throw new Error((request.status === 422 && data?.message)
+      || { 401: 'You are logged out. Log in again in another tab, then come back.', 403: 'You do not have access to do this.', 413: 'This file is too large for the server.', 419: 'You are logged out. Log in again in another tab, then come back.' }[request.status]
+      || 'The file could not be sent. Try it again.');
+  }
+
+  const typeOf = (name) => (name.includes('.') ? name.split('.').pop().toLowerCase() : '');
+
+  function fileKind(entry, changed) {
+    const box = entry.querySelector('[data-control]');
+    const pick = box.querySelector('.dk-file__pick');
+    const { types, limit, tooLarge, note } = box.dataset;
+    const name = entry.dataset.field;
+    const isLocked = pick.disabled;
+    const chooser = el('input', { type: 'file', accept: types.split(',').map((type) => `.${type}`).join(','), hidden: true, onchange: () => { if (chooser.files[0]) send(chooser.files[0]); chooser.value = ''; } });
+    let state = JSON.parse(box.dataset.state);
+    let sending = null;
+    let preview = '';
+
+    const address = () => (state.web ? state.value : preview || (state.value && !state.value.startsWith('desk:') && !isNew ? `${schema.submit}/file?${new URLSearchParams({ name, v: state.value })}` : ''));
+    const forget = () => { if (preview) URL.revokeObjectURL(preview); preview = ''; };
+    const paint = () => {
+      box.classList.toggle('is-filled', state.value !== '' || sending !== null);
+      if (sending) {
+        const bar = el('i', { style: `width:${Math.round(sending.part * 100)}%` });
+        sending.bar = bar;
+        return void box.replaceChildren(chooser, el('div', { class: 'dk-file__item' },
+          el('span', { class: 'dk-file__type', icon: 'file' }),
+          el('div', { class: 'dk-file__text' }, el('strong', {}, sending.name), el('div', { class: 'dk-file__bar', role: 'progressbar', 'aria-label': `Sending ${sending.name}` }, bar)),
+          el('button', { type: 'button', class: 'dk-round', icon: 'close', 'aria-label': 'Stop', onclick: stop })));
+      }
+      if (!state.value) {
+        pick.replaceChildren(el('i', { icon: 'upload' }).firstChild, el('span', {}, el('strong', {}, 'Choose a file'), ' or drop it here'), el('small', {}, note));
+        return void box.replaceChildren(chooser, pick);
+      }
+      const url = address();
+      const open = (...children) => (url ? el('a', { href: url, target: '_blank', rel: 'noopener' }, children) : el('span', {}, children));
+      box.replaceChildren(chooser,
+        state.image && url ? el('a', { class: 'dk-file__picture', href: url, target: '_blank', rel: 'noopener', 'aria-label': `Open ${state.name}` }, el('img', { src: url, alt: '' })) : null,
+        el('div', { class: 'dk-file__item' },
+          state.image && url ? null : el('span', { class: 'dk-file__type', icon: state.image ? 'image' : 'file' }),
+          el('div', { class: 'dk-file__text' }, open(el('strong', {}, state.name)), el('small', {}, state.size || (state.web ? 'On another site' : 'This file is missing'))),
+          isLocked ? null : el('button', { type: 'button', class: 'dk-button', 'data-file-replace': true, onclick: () => chooser.click() }, 'Replace'),
+          isLocked ? null : el('button', { type: 'button', class: 'dk-round', icon: 'trash', 'aria-label': `Remove ${state.name}`, title: 'Remove', onclick: () => { forget(); state = { value: '' }; paint(); changed(); pick.focus(); } })));
+    };
+    const stop = () => {
+      sending?.abort.abort();
+      sending = null;
+      paint();
+      changed();
+      (box.querySelector('[data-file-replace]') || pick).focus();
+    };
+    const fail = (message) => { changed(); setError(fields.get(name), message); };
+    const send = async (file) => {
+      if (!types.split(',').includes(typeOf(file.name))) return void fail(`Choose a file of the type ${note.replace(/, up to .*/, '')}.`);
+      if (file.size > Number(limit)) return void fail(tooLarge);
+      sending?.abort.abort();
+      const mine = sending = { name: file.name, part: 0, abort: new AbortController() };
+      paint();
+      changed();
+      let problem = '';
+      try {
+        const next = await upload(name, file, (part) => { mine.part = part; if (mine.bar) mine.bar.style.width = `${Math.round(part * 100)}%`; }, mine.abort.signal);
+        if (sending !== mine) return;
+        forget();
+        state = next;
+        if (next.image) preview = URL.createObjectURL(file);
+      } catch (error) {
+        if (sending !== mine) return;
+        problem = error.message;
+      }
+      sending = null;
+      paint();
+      if (problem) fail(problem);
+      else changed();
+      (box.querySelector('[data-file-replace]') || pick).focus();
+    };
+
+    if (!isLocked) {
+      pick.addEventListener('click', () => chooser.click());
+      let depth = 0;
+      const over = (is) => box.classList.toggle('is-over', is);
+      box.addEventListener('dragenter', (event) => { if (event.dataTransfer?.types.includes('Files')) { depth++; over(true); } });
+      box.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) over(false); });
+      box.addEventListener('dragover', (event) => event.preventDefault());
+      box.addEventListener('drop', (event) => {
+        event.preventDefault();
+        depth = 0;
+        over(false);
+        const [file] = event.dataTransfer.files;
+        if (file) send(file);
+      });
+    }
+    paint();
+    return {
+      get: () => state.value,
+      settle: (saved, isTouched) => { if (!isTouched) { state = saved; paint(); } return saved.value; },
+      focus: () => (box.querySelector('[data-file-replace]') || pick).focus(),
+      mark: pick,
+      problem: () => (sending ? 'Wait until the file is sent.' : ''),
+    };
+  }
+
+  const richKind = (entry, changed) => window.Desk.editor(entry, changed, { upload, typeOf, fail: (message) => setError(fields.get(entry.dataset.field), message) });
+
+  const kinds = { ...window.Desk.kinds, file: fileKind, rich: richKind, toggle: toggleKind, radio: radioKind, select: selectKind, relation: relationKind, date: dateKind };
+  const make = (entry, changed) => (kinds[entry.dataset.type] || textKind)(entry, changed, { make, textKind, searchBox });
   const fields = new Map([...form.querySelectorAll('[data-field]')].map((entry) => {
     const name = entry.dataset.field;
-    const kind = (kinds[entry.dataset.type] || textKind)(entry, () => change(name));
+    const kind = make(entry, () => change(name));
     return [name, { ...kind, entry, when: JSON.parse(entry.dataset.when || 'null'), error: entry.querySelector('.dk-entry__error') }];
   }));
   const read = () => Object.fromEntries([...fields].map(([name, field]) => [name, field.get()]));
@@ -240,7 +373,7 @@
 
   /* A slug follows its source until somebody writes one */
 
-  const slugs = [...form.querySelectorAll('[data-slug]')].map((box) => ({ box, name: box.closest('[data-field]').dataset.field, source: box.dataset.slug, isOwn: box.value !== '' }));
+  const slugs = [...form.querySelectorAll('[data-slug]')].filter((box) => !box.closest('[data-cell]')).map((box) => ({ box, name: box.closest('[data-field]').dataset.field, source: box.dataset.slug, isOwn: box.value !== '' }));
   const slugOf = (text) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 
   function writeSlugs(name) {
@@ -255,6 +388,17 @@
 
   /* Sending */
 
+  /** Get a new security token after the old one ran out, while somebody is still logged in. */
+  async function renewToken() {
+    const token = document.querySelector('meta[name="csrf-token"]');
+    if (!token) return false;
+    const page = new DOMParser().parseFromString(await (await fetch(location.href, { credentials: 'same-origin' })).text(), 'text/html');
+    const fresh = page.querySelector('meta[name="csrf-token"]')?.content;
+    if (!fresh || !page.querySelector('[data-dk-form]')) return false;
+    token.content = fresh;
+    return true;
+  }
+
   async function post(path, body) {
     const token = document.querySelector('meta[name="csrf-token"]');
     const attempt = () => fetch(path, {
@@ -264,14 +408,7 @@
       body: JSON.stringify(body),
     });
     let response = await attempt();
-    if (response.status === 419 && token) {
-      const page = new DOMParser().parseFromString(await (await fetch(location.href, { credentials: 'same-origin' })).text(), 'text/html');
-      const fresh = page.querySelector('meta[name="csrf-token"]')?.content;
-      if (fresh && page.querySelector('[data-dk-form]')) {
-        token.content = fresh;
-        response = await attempt();
-      }
-    }
+    if (response.status === 419 && await renewToken()) response = await attempt();
     const isJson = (response.headers.get('content-type') || '').includes('json');
     if ([401, 419].includes(response.status) || response.redirected || (response.ok && !isJson)) {
       return { status: 401, data: { message: 'You are logged out. Log in again in another tab, then come back and save.' } };
@@ -328,10 +465,11 @@
     fields.forEach((field, name) => {
       setError(field, '');
       const isTouched = !same(field.get(), sent[name]);
+      if (field.settle) return void (before[name] = field.settle(data.values[name], isTouched));
       const typed = isTouched ? field.get() : null;
-      if (!isTouched || typeof typed === 'string') field.set(data.values[name]);
+      field.set(data.values[name]);
       before[name] = field.get();
-      if (typeof typed === 'string') field.set(typed);
+      if (isTouched) field.set(typed);
     });
     Object.entries(data.details).forEach(([name, html]) => { form.querySelector(`[data-detail="${CSS.escape(name)}"]`).innerHTML = html; });
     find('title').textContent = data.title;
@@ -386,6 +524,7 @@
       if (find('submit')) save();
     }
   });
+  ['dragover', 'drop'].forEach((name) => window.addEventListener(name, (event) => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); }));
   window.addEventListener('beforeunload', (event) => { if (!isLeaving && fields.size && isDirty()) event.preventDefault(); });
   window.addEventListener('pageshow', (event) => { if (event.persisted) isLeaving = false; });
 

@@ -11,6 +11,8 @@ final class ResourceWriter
 {
     private const TITLES = ['title', 'name', 'label', 'subject', 'email'];
 
+    private const PICTURES = '/(^|_)(image|photo|picture|avatar|logo|thumbnail)$/';
+
     private const SECRETS = '/password|secret|token|recovery|otp/i';
 
     /**
@@ -102,6 +104,7 @@ final class ResourceWriter
             $column === $title => ['TextColumn', "{$name}->strong()->sortable()->searchable()"],
             str_ends_with($column, '_at') => ['DateColumn', "{$name}->relative()->sortable()->filterable()"],
             preg_match('/^(is|has)_/', $column) === 1 => ['BooleanColumn', "{$name}->sortable()->filterable()"],
+            preg_match(self::PICTURES, $column) === 1 => ['ImageColumn', $name],
             preg_match('/(price|cost|total|amount|stock|quantity|count)$/', $column) === 1 => ['NumberColumn', "{$name}->sortable()->filterable()"],
             default => ['TextColumn', "{$name}->sortable()->filterable()"],
         };
@@ -134,10 +137,18 @@ final class ResourceWriter
             $column === 'email' => ['TextField', "{$name}->email()->required()->unique()"],
             $column === $title => ['TextField', "{$name}->required()"],
             str_ends_with($column, '_at') => ['DateField', "{$name}->withTime()"],
+            preg_match('/(^|_)(date|birthday|day)$/', $column) === 1 => ['DateField', $name],
+            preg_match('/(^|_)time$/', $column) === 1 => ['TimeField', $name],
+            preg_match('/(^|_)colou?r$/', $column) === 1 => ['ColorField', $name],
+            preg_match('/(^|_)(phone|mobile|tel)$/', $column) === 1 => ['TextField', "{$name}->tel()"],
+            preg_match('/(^|_)(url|website|homepage)$/', $column) === 1 => ['TextField', "{$name}->url()"],
+            preg_match('/(^|_)markdown$/', $column) === 1 => ['MarkdownField', $name],
             preg_match('/^(is|has)_/', $column) === 1 => ['ToggleField', $name],
             preg_match('/(price|cost|total|amount)$/', $column) === 1 => ['NumberField', "{$name}->decimals(2)"],
             preg_match('/(stock|quantity|count)$/', $column) === 1 => ['NumberField', $name],
             preg_match('/(body|content|description|excerpt|notes|summary)$/', $column) === 1 => ['TextareaField', $name],
+            preg_match(self::PICTURES, $column) === 1 => ['ImageField', $name],
+            preg_match('/(^|_)(file|attachment)$/', $column) === 1 => ['FileField', $name],
             default => ['TextField', $name],
         };
     }

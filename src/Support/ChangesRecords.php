@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Support;
 
 use Closure;
+use Doppar\Desk\Form\Fields\TakesFiles;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Resource;
 use Phaseolies\Database\Database;
@@ -21,6 +22,28 @@ trait ChangesRecords
     protected function atomically(Model $record, Closure $change): mixed
     {
         return (new Database($record->getConnectionName()))->transaction($change);
+    }
+
+    /**
+     * Run an action on a row, and remove the files of the row when it is gone afterwards
+     *
+     * @param Resource $resource
+     * @param Action $action
+     * @param Model $record
+     * @return void
+     */
+    protected function perform(Resource $resource, Action $action, Model $record): void
+    {
+        $this->atomically($record, static fn() => $action->run($record));
+        $fields = array_filter($resource->getForm()->getFields(), static fn(object $field): bool => $field instanceof TakesFiles);
+
+        if ($fields === [] || $record->newQuery()->withoutSoftDeleteScope()->where($record->getKeyName(), $record->getKey())->exists()) {
+            return;
+        }
+
+        foreach ($fields as $field) {
+            $field->discard($record);
+        }
     }
 
     /**
