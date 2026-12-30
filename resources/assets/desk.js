@@ -56,6 +56,84 @@
   const flash = memory.take('desk-flash');
   if (flash) toast(flash);
 
+  function closeDrop(drop) {
+    drop.open = false;
+    drop.querySelectorAll('[data-fly]').forEach((fly) => { fly.open = false; });
+  }
+
+  /* Sidebar */
+
+  const wide = matchMedia('(min-width: 901px)');
+  const isRail = () => root.dataset.sidebar === 'rail' && wide.matches;
+  const groups = () => [...document.querySelectorAll('[data-nav]')];
+
+  function paintSidebar() {
+    const button = document.querySelector('[data-sidebar-fold]');
+    if (!button) return;
+    const label = isRail() ? 'Expand the menu' : 'Collapse the menu';
+    button.setAttribute('aria-expanded', String(!isRail()));
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    document.querySelectorAll('.dk-nav > .dk-nav__link, .dk-nav__group > summary').forEach((link) => {
+      if (isRail()) link.title = link.textContent.trim();
+      else link.removeAttribute('title');
+    });
+  }
+
+  function arrangeGroups() {
+    let open = [];
+    try { open = JSON.parse(store.get('desk-nav') || '[]'); } catch {}
+    groups().forEach((group) => {
+      group.open = !isRail() && (open.includes(group.dataset.nav) || group.querySelector('[aria-current]') !== null);
+    });
+    paintSidebar();
+  }
+
+  function foldSidebar() {
+    root.dataset.sidebar = root.dataset.sidebar === 'rail' ? 'full' : 'rail';
+    store.set('desk-sidebar', root.dataset.sidebar);
+    arrangeGroups();
+  }
+
+  function placeGroup(group) {
+    const list = group.querySelector('.dk-nav__items');
+    const top = group.getBoundingClientRect().top - 6;
+    list.style.setProperty('--top', `${top}px`);
+    list.style.setProperty('--top', `${Math.max(8, Math.min(top, innerHeight - list.scrollHeight - 8))}px`);
+  }
+
+  function closeGroups(except = null) {
+    if (isRail()) groups().forEach((group) => { if (group !== except) group.open = false; });
+  }
+
+  wide.addEventListener('change', arrangeGroups);
+  document.querySelector('.dk-nav')?.addEventListener('scroll', () => closeGroups(), { passive: true });
+
+  async function copyText(text, message = 'Copied.') {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const area = el('textarea', { class: 'dk-hidden' });
+      area.value = text;
+      (topDialog() || document.body).append(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    toast(message);
+  }
+
+  async function logOut(button) {
+    button.disabled = true;
+    try {
+      const { data } = await post(button.dataset.logout, {});
+      location.assign(data.url || button.dataset.logout.replace(/\/logout$/, ''));
+    } catch {
+      button.disabled = false;
+      toast('There is no connection.', 'danger');
+    }
+  }
+
   document.addEventListener('click', (event) => {
     const theme = event.target.closest('[data-theme-choice]');
     if (theme) {
@@ -63,21 +141,43 @@
       store.set('desk-theme', root.dataset.theme);
       paintTheme();
     }
+    const copy = event.target.closest('[data-copy]');
+    if (copy) copyText(copy.dataset.copy);
+    const leave = event.target.closest('[data-logout]');
+    if (leave) logOut(leave);
     document.querySelectorAll('[data-drop][open]').forEach((drop) => {
-      if (theme || !drop.contains(event.target)) drop.open = false;
+      if (theme || copy || !drop.contains(event.target)) closeDrop(drop);
     });
+    closeGroups(event.target.closest('[data-nav]'));
+    if (event.target.closest('[data-sidebar-fold]')) foldSidebar();
     if (event.target.closest('[data-sidebar-open]')) document.body.classList.add('is-menu-open');
     if (event.target.closest('[data-sidebar-close]')) document.body.classList.remove('is-menu-open');
   });
   document.addEventListener('keydown', (event) => {
     const drop = event.key === 'Escape' && document.querySelector('[data-drop][open]');
     if (drop) {
-      drop.open = false;
-      drop.querySelector('summary').focus();
+      const inner = drop.querySelector('[data-fly][open]') || drop;
+      closeDrop(inner);
+      inner.querySelector('summary').focus();
+      return;
+    }
+    const group = event.key === 'Escape' && isRail() && groups().find((item) => item.open);
+    if (group) {
+      group.open = false;
+      group.querySelector('summary').focus();
     }
   });
+  document.addEventListener('toggle', (event) => {
+    if (!event.target.matches?.('[data-nav]')) return;
+    if (!isRail()) store.set('desk-nav', JSON.stringify(groups().filter((group) => group.open).map((group) => group.dataset.nav)));
+    else if (event.target.open) {
+      closeGroups(event.target);
+      placeGroup(event.target);
+    }
+  }, true);
   window.addEventListener('desk:toast', (event) => toast(event.detail.message, event.detail.tone));
   paintTheme();
+  paintSidebar();
 
   if (!schema) return;
 
@@ -359,15 +459,34 @@
   const wordsOf = (text) => piecesOf(text).filter((piece) => piece.kind === 'word').map((piece) => piece.text).join(' ');
   const withoutWords = (text) => piecesOf(text).filter((piece) => piece.kind !== 'word').map((piece) => (piece.isWhole ? `(${piece.text})` : piece.text)).join(' ');
 
+  /** What is typed in the quick search and not searched for yet. The server hears of it on Enter. */
+  let draft = null;
+
   function applySearch(typed) {
+    draft = null;
+    rest = withoutWords(input().value);
     const words = rest && hasTopOr(readFilter(typed)) ? `(${typed.trim()})` : typed.trim();
-    commit([rest, words].filter(Boolean).join(' '));
+    const next = [rest, words].filter(Boolean).join(' ');
+    if (next !== input().value) commit(next);
+    settle();
   }
 
-  /** Turn finished conditions in the quick search into chips. */
+  /** Turn finished conditions in the quick search into chips, and keep what is still being typed. */
   function settle() {
-    search().value = wordsOf(input().value);
+    const shown = wordsOf(input().value);
+    if (draft !== null && draft.trim() === shown) draft = null;
+    if (search().value !== (draft ?? shown)) search().value = draft ?? shown;
+    search().closest('.dk-search').classList.toggle('is-typed', draft !== null);
     rest = withoutWords(input().value);
+  }
+
+  /** The filter as text waits for Enter as well, or for the field to be left. */
+  let isWriting = false;
+
+  function applyText() {
+    if (!isWriting) return;
+    isWriting = false;
+    commit(input().value);
   }
 
   const splice = (piece, text) => commit(`${input().value.slice(0, piece.start)}${text}${input().value.slice(piece.end)}`.replace(/ {2,}/g, ' ').trim());
@@ -699,7 +818,7 @@
 
   function optionsForm(form) {
     const { filter } = form;
-    const list = el('div', { class: 'dk-pop__list dk-form__list' }, el('p', { class: 'dk-pop__note' }, 'Loading…'));
+    const list = el('div', { class: 'dk-pop__list dk-form__list dk-pop__list--short' }, el('p', { class: 'dk-pop__note' }, 'Loading…'));
     const side = segments('How to compare', [['is', 'Is'], ['not', 'Is not']], (way) => form.put({ way }));
     let choices = null;
     let typed = '';
@@ -717,6 +836,7 @@
       const focused = document.activeElement?.dataset?.value;
       const missing = typed ? [] : form.state.values.filter((value) => !choices.some((choice) => choice.value === value)).map((value) => ({ value, label: value }));
       const shown = [...missing, ...choices];
+      const top = list.scrollTop;
       const most = Math.max(1, ...shown.map((choice) => choice.count || 0));
       list.replaceChildren(
         ...shown.map((choice) => el('button', {
@@ -729,7 +849,8 @@
         choice.count == null ? null : el('small', {}, number.format(choice.count)))),
         shown.length ? '' : el('p', { class: 'dk-pop__note' }, `Nothing found for "${typed}"`),
       );
-      if (focused != null) list.querySelector(`[data-value="${CSS.escape(focused)}"]`)?.focus();
+      if (focused != null) list.querySelector(`[data-value="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+      list.scrollTop = top;
     };
     const fetchChoices = async () => {
       const mine = ++turn;
@@ -755,22 +876,32 @@
     return { nodes: [finder, list], side, paint, ready: fetchChoices };
   }
 
+  /** A field of a filter form waits for Enter, or for its button, before the grid is asked for rows. */
+  function onEnter(apply) {
+    const button = el('button', { type: 'button', class: 'dk-go', hidden: true, 'aria-label': 'Apply', title: 'Apply', onclick: apply }, el('kbd', {}, '↵'));
+    const onkeydown = (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      event.stopPropagation();
+      apply();
+      const back = closePop();
+      if (back?.isConnected) back.focus();
+    };
+    return { button, props: { enterkeyhint: 'done', onkeydown, oninput: () => { button.hidden = false; } } };
+  }
+
   function textForm(form) {
-    let timer;
-    const text = field({
-      'data-first': '', 'aria-label': form.filter.label, placeholder: 'Type a word or a phrase', value: form.state.value,
-      oninput: (event) => {
-        clearTimeout(timer);
-        timer = setTimeout(() => form.put({ way: ['any', 'none'].includes(form.state.way) ? 'has' : form.state.way, value: event.target.value }), 200);
-      },
-    }, { icon: 'search' });
+    const go = onEnter(() => form.put({ way: ['any', 'none'].includes(form.state.way) ? 'has' : form.state.way, value: box.value }));
+    const text = field({ 'data-first': '', 'aria-label': form.filter.label, placeholder: 'Type a word or a phrase', value: form.state.value, ...go.props }, { icon: 'search' });
     const box = text.querySelector('input');
+    text.append(go.button);
     const ways = operators.text.filter(([way]) => !['any', 'none'].includes(way)).map(([way, label]) => el('button', {
-      type: 'button', class: 'dk-option', role: 'radio', 'data-way': way, onclick: () => { clearTimeout(timer); form.put({ way, value: box.value }); },
+      type: 'button', class: 'dk-option', role: 'radio', 'data-way': way, onclick: () => form.put({ way, value: box.value }),
     }, el('span', {}, words(label)), el('i', { class: 'dk-option__tick', icon: 'check' })));
     const paint = () => {
       ways.forEach((button) => button.setAttribute('aria-checked', String(button.dataset.way === form.state.way)));
       if (document.activeElement !== box) box.value = form.state.value;
+      go.button.hidden = true;
     };
     return { nodes: [el('div', { class: 'dk-form__row' }, text), el('div', { class: 'dk-pop__list dk-form__list' }, ways)], paint };
   }
@@ -780,28 +911,29 @@
     const isNot = form.state.way === 'not';
     const first = form.state.value.split('..');
     let mode = { '>=': 'between', '<=': 'between', not: first.length > 1 ? 'between' : '=', any: 'between', none: 'between' }[form.state.way] || form.state.way;
-    let timer;
     const apply = () => {
       const from = least.querySelector('input').value.trim();
       const to = most.querySelector('input').value.trim();
       const value = mode === 'between' ? (from || to ? `${from}..${to}` : '') : from;
       form.put({ way: isNot && ['between', '='].includes(mode) ? 'not' : mode, value, values: [] });
     };
+    const go = onEnter(apply);
     const box = (label, value, isFirst) => field({
       type: 'number', step: 'any', value, placeholder: label, 'aria-label': label, 'data-first': isFirst ? '' : null,
-      oninput: () => { clearTimeout(timer); timer = setTimeout(apply, 250); },
+      ...go.props,
     }, { before: form.filter.prefix });
     const least = box('From', form.state.way === '<=' ? '' : first[0], true);
     const most = box('To', form.state.way === '<=' ? first[0] : first[1] || '');
     const dash = el('span', { class: 'dk-form__dash' }, '–');
-    const pick = segments('How to compare', modes, (way) => { mode = way; paint(); apply(); least.querySelector('input').focus(); });
+    const pick = segments('How to compare', modes, (way) => { mode = way; apply(); least.querySelector('input').focus(); });
     const paint = () => {
       pick.show(mode);
       most.hidden = dash.hidden = mode !== 'between';
       least.querySelector('input').placeholder = mode === 'between' ? 'From' : 'Number';
       if (form.state.value === '' && !pop?.node.contains(document.activeElement?.closest('.dk-input'))) [least, most].forEach((part) => { part.querySelector('input').value = ''; });
+      go.button.hidden = true;
     };
-    return { nodes: [pick, el('div', { class: 'dk-form__row dk-form__row--pair' }, least, dash, most)], paint, width: 330 };
+    return { nodes: [pick, el('div', { class: 'dk-form__row dk-form__row--pair' }, least, dash, most, go.button)], paint, width: 330 };
   }
 
   /* Calendar */
@@ -1000,7 +1132,7 @@
         })));
       } else if (field.value === '') {
         items.unshift(...recent().filter((text) => text !== input().value).slice(0, 3).map((text) => ({
-          group: 'Recent', icon: 'clock', label: text, pick: () => { commit(text); settle(); closeSuggest(); field.blur(); },
+          group: 'Recent', icon: 'clock', label: text, pick: () => { draft = null; commit(text); settle(); closeSuggest(); field.blur(); },
         })));
       }
     }
@@ -1048,15 +1180,22 @@
     const after = value.slice(end).replace(/^ /, more ? ' ' : '');
     const next = value.slice(0, start) + text + space + after;
     const field = editor();
+    field.value = next;
     if (field === search()) {
-      field.value = next;
-      applySearch(next);
-    } else commit(next);
+      draft = next;
+      if (more) settle();
+      else applySearch(next);
+    } else if (more) {
+      isWriting = true;
+      paintFilter();
+    } else {
+      isWriting = false;
+      commit(next);
+    }
     field.focus();
     field.setSelectionRange(start + text.length + space.length, start + text.length + space.length);
     if (more) return suggest();
     closeSuggest();
-    if (field === search()) settle();
   }
 
   function showSuggest(items) {
@@ -1069,7 +1208,7 @@
       el('span', {}, item.badge?.color ? el('i', { class: `dk-badge dk-badge--${item.badge.color}`, icon: item.badge.icon }, item.label) : item.label),
       item.hint ? el('small', {}, item.hint) : null, item.count == null ? null : el('small', {}, number.format(item.count))),
     ]).filter(Boolean));
-    const keys = el('div', { class: 'dk-pop__keys' }, el('span', {}, el('kbd', {}, '↑'), el('kbd', {}, '↓'), 'move'), el('span', {}, el('kbd', {}, 'Enter'), 'pick'), el('span', {}, el('kbd', {}, 'Esc'), 'close'));
+    const keys = el('div', { class: 'dk-pop__keys' }, el('span', {}, el('kbd', {}, '↑'), el('kbd', {}, '↓'), 'move'), el('span', {}, el('kbd', {}, 'Enter'), 'search'), el('span', {}, el('kbd', {}, 'Esc'), 'close'));
     const box = editor().closest('[data-dk-box]');
     openPop(box, [list, keys], { label: 'Suggestions', kind: 'suggest', back: editor(), width: Math.min(innerWidth - 16, Math.max(340, Math.min(440, box.offsetWidth))) });
     pop.items = items;
@@ -1251,7 +1390,7 @@
     };
 
     if (editor.type === 'select') {
-      openPop(button, [el('div', { class: 'dk-pop__list' }, editor.options.map((option) => el('button', {
+      openPop(button, [el('div', { class: 'dk-pop__list dk-pop__list--short' }, editor.options.map((option) => el('button', {
         type: 'button', class: 'dk-option', role: 'radio', 'aria-checked': String(option.value === editor.value), onclick: () => save(option.value),
       }, el('span', {}, el('i', { class: `dk-badge dk-badge--${option.color}`, icon: option.icon }, option.label)))))], { label: 'Change' });
       pop.node.querySelector('button').focus();
@@ -1549,12 +1688,20 @@
     let turn = 0;
     let timer;
 
-    const show = () => {
+    const write = () => {
       const written = fromGroups(groups);
-      const mine = ++turn;
+      turn += 1;
+      clearTimeout(timer);
       preview.textContent = written || 'No rules yet, so every row is shown';
       preview.title = written;
-      clearTimeout(timer);
+      submit.textContent = 'Show the rows';
+      return written;
+    };
+
+    /** Rows are counted after a choice, or when a field is left, never for every letter. */
+    const show = () => {
+      const written = write();
+      const mine = turn;
       if (!schema.counted) return;
       timer = setTimeout(async () => {
         const { count } = await load('count', { filter: written }).catch(() => ({ count: null }));
@@ -1577,14 +1724,14 @@
       const kind = kindOf(rule);
       if (['any', 'none'].includes(rule.way)) return el('span', { class: 'dk-build__nothing' });
       if (kind === 'word' || kind === 'text') {
-        return field({ value: rule.value, 'aria-label': 'Value', placeholder: 'Type a word or a phrase', oninput: (event) => { rule.value = event.target.value; show(); } });
+        return field({ value: rule.value, 'aria-label': 'Value', placeholder: 'Type a word or a phrase', oninput: (event) => { rule.value = event.target.value; write(); }, onchange: show });
       }
       const filter = filters.get(rule.field);
       if (kind === 'number') {
         const ends = rule.value.split('..');
         const box = (place, label) => field({
           type: 'number', step: 'any', value: ends[place] || '', 'aria-label': label, placeholder: label,
-          oninput: (event) => { ends[place] = event.target.value; rule.value = ends.join('..'); show(); },
+          oninput: (event) => { ends[place] = event.target.value; rule.value = ends.join('..'); write(); }, onchange: show,
         }, { before: filter.prefix });
         if (rule.way !== 'between' && ends.length === 1) return box(0, 'Number');
         ends[1] ??= '';
@@ -1722,7 +1869,7 @@
       else if (isOpen && (event.key === 'Tab' || event.key === 'Enter') && pop.active >= 0) pop.items[pop.active].pick();
       else if (event.key === 'Enter') {
         closeSuggest();
-        if (event.target === search()) { settle(); remember(); }
+        if (event.target === search()) { applySearch(search().value); remember(); } else applyText();
       } else if (event.key === 'Backspace' && event.target === search() && search().value === '' && rest !== '') {
         const last = piecesOf(input().value).filter((piece) => piece.kind !== 'word').at(-1);
         splice(last, '');
@@ -1792,8 +1939,9 @@
       openRecord(target.href);
     } else if ((target = hit('[data-dk-attach]'))) openRecord(target.dataset.dkAttach);
     else if (hit('[data-dk-clear]')) { commit(''); input().focus(); }
-    else if (hit('[data-dk-search-clear]')) { search().value = ''; applySearch(''); search().focus(); }
-    else if (hit('[data-dk-reset]')) { isText = false; commit(''); }
+    else if (hit('[data-dk-search-clear]')) { applySearch(''); search().focus(); }
+    else if (hit('[data-dk-search-go]')) { closeSuggest(); applySearch(search().value); remember(); }
+    else if (hit('[data-dk-reset]')) { isText = false; draft = null; commit(''); }
     else if (hit('[data-dk-text]')) setText(!isText);
     else if ((target = hit('[data-dk-filters]'))) {
       const hasRules = piecesOf(input().value).some((piece) => piece.kind !== 'word');
@@ -1832,13 +1980,30 @@
     }
   });
 
+  /** The buttons in a search keep the focus in its field, which is wider on a phone while somebody types. */
+  document.addEventListener('mousedown', (event) => { if (event.target.closest('.dk-search button')) event.preventDefault(); });
+
+  const suggestSoon = () => {
+    if (pop?.kind !== 'suggest') closePop();
+    clearTimeout(suggestTimer);
+    suggestTimer = setTimeout(suggest, 200);
+  };
+
   document.addEventListener('input', (event) => {
+    if (!event.isTrusted || !grid() || event.target !== input()) return;
+    event.stopPropagation();
+    isWriting = true;
+    paintFilter();
+    suggestSoon();
+  }, true);
+
+  document.addEventListener('input', (event) => {
+    if (!grid()) return;
     if (event.target === search()) {
-      applySearch(search().value);
-      if (/\s$/.test(search().value) && withoutWords(input().value) !== rest && !hasTopOr(readFilter(search().value))) settle();
-      if (pop?.kind !== 'suggest') closePop();
-      clearTimeout(suggestTimer);
-      suggestTimer = setTimeout(suggest, 120);
+      draft = search().value;
+      if (draft.trim() === '') applySearch('');
+      else settle();
+      suggestSoon();
       return;
     }
     if (event.target !== input()) return;
@@ -1847,10 +2012,6 @@
     paintChips();
     paintSelection();
     grid().closest('[data-ripple]').setAttribute('data-ripple-pending', '');
-    if (!event.isTrusted) return;
-    if (pop?.kind !== 'suggest') closePop();
-    clearTimeout(suggestTimer);
-    suggestTimer = setTimeout(suggest, 120);
   });
 
   document.addEventListener('focusin', (event) => {
@@ -1860,7 +2021,8 @@
   document.addEventListener('focusout', (event) => {
     if (![input(), search()].includes(event.target)) return;
     closeSuggest();
-    if (event.target === search()) { settle(); remember(); }
+    if (event.target === search()) settle();
+    else applyText();
   });
   document.addEventListener('scroll', (event) => { if (event.target === input()) scrollPaint(); }, true);
   document.addEventListener('selectionchange', () => { if (document.activeElement === input()) scrollPaint(); });
@@ -1911,6 +2073,8 @@
       tabCounts = {};
       shownView = null;
       isText = false;
+      isWriting = false;
+      draft = null;
       rest = '';
       describe(described);
       readWidths();
@@ -1937,7 +2101,7 @@
     if (!tab.hasAttribute('aria-current')) openRelated(tab);
   });
 
-  window.Desk = { store, el, schema: page, memory, toast, ask, load, openPop, closePop, openModal, topDialog, monthView, dayOf, dayText, post, sendFile };
+  window.Desk = { store, el, schema: page, memory, toast, copyText, ask, load, openPop, closePop, openModal, topDialog, monthView, dayOf, dayText, post, sendFile };
 
   if (!grid()) return;
   refresh();

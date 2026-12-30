@@ -8,13 +8,25 @@ return [
     |--------------------------------------------------------------------------
     |
     | The address of the panel, and the names of the route middleware that run
-    | before it. Add "auth" to send guests to your login page.
+    | before it. Add "auth" to send guests to the login page of your application
+    | instead of the one that comes with the panel.
     |
     */
 
     'path' => env('DESK_PATH', 'desk'),
 
     'middleware' => [],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Brand
+    |--------------------------------------------------------------------------
+    |
+    | The name beside the logo, on the dashboard and in the title of each page.
+    |
+    */
+
+    'brand' => env('DESK_BRAND', 'Doppar Desk'),
 
     /*
     |--------------------------------------------------------------------------
@@ -30,6 +42,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Account
+    |--------------------------------------------------------------------------
+    |
+    | The pages with which people log in and manage their own account. A new
+    | account sees nothing until the ability above allows it. "verify_email"
+    | needs a nullable "email_verified_at" column on the table of your users.
+    |
+    */
+
+    'account' => [
+        'login' => true,
+        'registration' => false,
+        'password_reset' => true,
+        'verify_email' => false,
+        'profile' => true,
+        'two_factor' => true,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Resources
     |--------------------------------------------------------------------------
     |
@@ -42,6 +74,34 @@ return [
         'path' => base_path('src/Desk'),
         'namespace' => 'App\\Desk',
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Menu Groups
+    |--------------------------------------------------------------------------
+    |
+    | The icon of each group in the menu, in the order they should appear.
+    | Groups that are not listed here come last, with a folder. A group with
+    | one resource is a plain link with the icon of the resource.
+    |
+    */
+
+    'groups' => [
+        // 'Content' => 'file',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Users
+    |--------------------------------------------------------------------------
+    |
+    | A page for the people who log in, until your application has a resource
+    | of its own for them. The abilities "users.view", "users.create",
+    | "users.update" and "users.delete" decide who may do what.
+    |
+    */
+
+    'users' => true,
 
     /*
     |--------------------------------------------------------------------------

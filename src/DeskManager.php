@@ -2,6 +2,8 @@
 
 namespace Doppar\Desk;
 
+use Doppar\Desk\Account\UserResource;
+use Doppar\Desk\Account\Users;
 use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\Media\MediaResource;
 use Doppar\Desk\Query\Related;
@@ -73,7 +75,7 @@ class DeskManager
      */
     public function getBrand(): string
     {
-        return $this->brand ?? (string) config('app.name', 'Desk');
+        return $this->brand ?? (string) config('desk.brand', 'Doppar Desk');
     }
 
     /**
@@ -131,13 +133,24 @@ class DeskManager
      */
     public function menu(): array
     {
-        $menu = ['' => []];
+        $menu = ['' => []] + array_map(static fn(): array => [], (array) config('desk.groups', []));
 
         foreach (array_filter($this->visible(), static fn(Resource $resource): bool => $resource->isInMenu()) as $resource) {
             $menu[$resource->group() ?? ''][] = $resource;
         }
 
         return array_filter($menu);
+    }
+
+    /**
+     * Get the icon of a heading in the menu
+     *
+     * @param string $group
+     * @return string
+     */
+    public function groupIcon(string $group): string
+    {
+        return (string) (((array) config('desk.groups', []))[$group] ?? 'folder');
     }
 
     /**
@@ -200,6 +213,7 @@ class DeskManager
         if (!$this->discovered) {
             $this->discovered = true;
             $this->discover((string) config('desk.resources.path', ''), (string) config('desk.resources.namespace', 'App\\Desk'));
+            $this->addUsers();
             $this->addMedia();
         }
 
@@ -214,6 +228,30 @@ class DeskManager
     public function media(): ?MediaResource
     {
         return array_find($this->all(), static fn(Resource $resource): bool => $resource instanceof MediaResource);
+    }
+
+    /**
+     * Determine if the application has resources of its own
+     *
+     * @return bool
+     */
+    public function hasOwnResources(): bool
+    {
+        return array_any($this->all(), static fn(Resource $resource): bool => !in_array($resource::class, [UserResource::class, MediaResource::class], true));
+    }
+
+    /**
+     * Add the people who log in, unless they are turned off or the application has its own resource for them
+     *
+     * @return void
+     */
+    protected function addUsers(): void
+    {
+        $entity = config('desk.users', true) ? Users::entity() : null;
+
+        if ($entity !== null && !array_any($this->resources, static fn(Resource $resource): bool => $resource->entity() === $entity)) {
+            $this->resources['users'] ??= new UserResource();
+        }
     }
 
     /**

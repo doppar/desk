@@ -2,12 +2,14 @@
 
 namespace Doppar\Desk\Http;
 
+use Composer\InstalledVersions;
 use Doppar\Desk\Components\GridComponent;
 use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Media\MediaResource;
 use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Ripple\Facade\Ripple;
+use Phaseolies\Application;
 use Phaseolies\Http\Request;
 use Phaseolies\Http\Response;
 use Phaseolies\Http\Response\JsonResponse;
@@ -15,19 +17,20 @@ use Phaseolies\Http\Response\JsonResponse;
 class PageController extends Controller
 {
     /**
-     * Open the first resource
+     * Show the dashboard
      *
-     * @return mixed
+     * @return Response
      */
-    public function home(): mixed
+    public function home(): Response
     {
         $this->authorize();
-        $hasOwn = array_any($this->desk->all(), static fn(Resource $resource): bool => !$resource instanceof MediaResource);
-        $first = !$hasOwn || $this->desk->menu() === [] ? null : array_values($this->desk->menu())[0][0];
 
-        return $first === null
-            ? $this->page('desk::empty', ['title' => 'Welcome'])
-            : redirect($this->desk->url($first->slug()));
+        return $this->page('desk::dashboard', [
+            'title' => 'Dashboard',
+            'isHome' => true,
+            'isNew' => !$this->desk->hasOwnResources(),
+            'release' => $this->release(),
+        ]);
     }
 
     /**
@@ -76,5 +79,19 @@ class PageController extends Controller
             'isReady' => $library->isReady(),
             'schema' => ['url' => $this->desk->url($source->slug()), 'library' => $library->describe()],
         ]);
+    }
+
+    /**
+     * Describe the versions of the panel and the framework
+     *
+     * @return string
+     */
+    private function release(): string
+    {
+        $isInstalled = InstalledVersions::isInstalled('doppar/desk');
+        $version = $isInstalled ? ltrim((string) InstalledVersions::getPrettyVersion('doppar/desk'), 'v') : '';
+        $framework = 'Doppar v' . Application::VERSION;
+
+        return preg_match('/^\d+\.\d/', $version) === 1 ? "v{$version} on {$framework}" : "Runs on {$framework}";
     }
 }

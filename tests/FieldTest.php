@@ -226,6 +226,7 @@ final class FieldTest extends TestCase
             'another group' => [RepeaterField::make('x')],
             'a unique value' => [TextField::make('x')->unique()],
             'a locked value' => [TextField::make('x')->locked()],
+            'a value that is not saved' => [TextField::make('x')->notSaved()],
         ];
     }
 

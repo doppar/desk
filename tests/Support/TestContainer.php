@@ -28,4 +28,9 @@ class TestContainer extends Container
     {
         return true;
     }
+
+    public function defer(callable $callback): void
+    {
+        $callback();
+    }
 }

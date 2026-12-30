@@ -3,8 +3,11 @@
 namespace Doppar\Desk\Support;
 
 use Doppar\Authorizer\Authorizer;
+use Doppar\Desk\Account\EmailVerification;
 use Doppar\Desk\Resource;
+use Phaseolies\Auth\Authable;
 use Phaseolies\Database\Entity\Model;
+use Phaseolies\Support\Facades\Auth;
 
 class Access
 {
@@ -20,9 +23,35 @@ class Access
      */
     public function canOpen(): bool
     {
+        return $this->isAllowed() && !EmailVerification::isPending($this->user());
+    }
+
+    /**
+     * Determine if the current user has the ability to open the panel
+     *
+     * @return bool
+     */
+    public function isAllowed(): bool
+    {
+        if ($this->user() instanceof Authable && Auth::check() && !app('auth')->isSessionCurrent()) {
+            return false;
+        }
+
         $ability = config('desk.ability', 'viewDesk');
 
         return is_string($ability) && $ability !== '' && $this->guard->allows($ability);
+    }
+
+    /**
+     * Get the current user
+     *
+     * @return object|null
+     */
+    public function user(): ?object
+    {
+        $user = $this->guard->resolveUser();
+
+        return is_object($user) ? $user : null;
     }
 
     /**
@@ -64,12 +93,8 @@ class Access
      */
     public function userId(): ?string
     {
-        $user = $this->guard->resolveUser();
-        $id = match (true) {
-            $user instanceof Model => $user->getKey(),
-            is_object($user) => $user->id ?? null,
-            default => null,
-        };
+        $user = $this->user();
+        $id = $user instanceof Model ? $user->getKey() : $user->id ?? null;
 
         return $id === null ? null : (string) $id;
     }
@@ -81,9 +106,9 @@ class Access
      */
     public function userName(): string
     {
-        $user = $this->guard->resolveUser();
+        $user = $this->user();
 
-        return is_object($user) ? Text::plain($user->name ?? $user->email ?? '') : '';
+        return Text::plain($user->name ?? $user->email ?? '');
     }
 
     /**

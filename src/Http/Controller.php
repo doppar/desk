@@ -2,14 +2,20 @@
 
 namespace Doppar\Desk\Http;
 
+use Doppar\Desk\Account\Feature;
+use Doppar\Desk\Account\Login;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Files\FileType;
+use Doppar\Desk\Form\InvalidForm;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Filters\Filter;
 use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
+use Doppar\Desk\Support\Text;
+use Phaseolies\Auth\Authable;
+use Phaseolies\Http\Exceptions\HttpResponseException;
 use Phaseolies\Http\Request;
 use Phaseolies\Http\Response;
 use Phaseolies\Http\Response\JsonResponse;
@@ -33,8 +39,86 @@ abstract class Controller
      */
     protected function authorize(): void
     {
-        if (!$this->access->canOpen()) {
-            abort(403, 'You do not have access to this page.');
+        if ($this->access->canOpen()) {
+            return;
+        }
+
+        if ($this->access->isAllowed()) {
+            $this->sendTo('verify-email');
+        }
+
+        if ($this->access->user() === null && Feature::Login->isOn()) {
+            $this->sendTo('login');
+        }
+
+        abort(403, 'You do not have access to this page.');
+    }
+
+    /**
+     * Send the visitor to a page that has to come first
+     *
+     * @param string $page
+     * @return never
+     */
+    private function sendTo(string $page): never
+    {
+        $request = request();
+        $isPage = $request->getMethod() === 'GET' && !str_contains((string) $request->headers->get('Accept'), 'application/json');
+
+        if (!$isPage) {
+            throw new HttpResponseException('You are logged out.', 401, null, $this->json(['message' => 'You are logged out.'], 401));
+        }
+
+        session()->put(Login::INTENDED, $request->getRequestUri());
+
+        throw new HttpResponseException('Log in first.', 302, null, redirect($this->desk->url($page)));
+    }
+
+    /**
+     * Describe the current user for the menu
+     *
+     * @return array{id: string|null, name: string, email: string, hasSettings: bool, canLogOut: bool}
+     */
+    private function account(): array
+    {
+        $user = $this->access->user();
+        $name = $this->access->userName();
+        $email = Text::plain($user->email ?? '');
+
+        return [
+            'id' => $this->access->userId(),
+            'name' => $name,
+            'email' => $email === $name ? '' : $email,
+            'hasSettings' => $user instanceof Authable && Feature::Profile->isOn(),
+            'canLogOut' => $user instanceof Authable,
+        ];
+    }
+
+    /**
+     * Get the values that a small form sent
+     *
+     * @param Request $request
+     * @return array<string, mixed>
+     */
+    protected function input(Request $request): array
+    {
+        $body = json_decode((string) $request->getContent(), true);
+
+        return is_array($body) ? $body : [];
+    }
+
+    /**
+     * Change something and answer with the result, or with what is wrong with the input
+     *
+     * @param \Closure(): array<string, mixed> $change
+     * @return JsonResponse
+     */
+    protected function attemptTo(\Closure $change): JsonResponse
+    {
+        try {
+            return $this->json($change());
+        } catch (InvalidForm $exception) {
+            return $this->json(['message' => $exception->getMessage(), 'errors' => $exception->errors], 422);
         }
     }
 
@@ -68,8 +152,9 @@ abstract class Controller
         return view($view, [
             'desk' => $this->desk,
             'source' => null,
+            'isHome' => false,
             'parent' => ($data['source'] ?? null) instanceof RelatedResource ? $data['source']->parent() : null,
-            'user' => $this->access->userName(),
+            'account' => $this->account(),
             'version' => AssetController::version(),
             ...$data,
         ], [

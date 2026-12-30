@@ -153,6 +153,25 @@ final class FormTest extends TestCase
         $this->assertSame(4, $this->total());
     }
 
+    public function test_a_field_without_a_column_is_checked_but_not_saved(): void
+    {
+        $form = (new Form())->fields([TextField::make('title')->required(), TextField::make('note')->rules('min:3')->notSaved()]);
+        $article = $this->article(1);
+
+        try {
+            (new FormWriter($form))->save($article, ['title' => 'Changed', 'note' => 'x']);
+            $this->fail('A short note was accepted.');
+        } catch (InvalidForm $exception) {
+            $this->assertSame(['note'], array_keys($exception->errors));
+        }
+
+        (new FormWriter($form))->save($article, ['title' => 'Changed', 'note' => 'Long enough'], (new FormWriter($form))->versions($article));
+        $this->assertSame('Changed', $this->article(1)->title);
+
+        $new = (new FormWriter($form))->save(new Article(), ['title' => 'New', 'note' => 'Long enough']);
+        $this->assertArrayNotHasKey('note', $new->getAttributes());
+    }
+
     public function test_fields_can_be_for_one_of_the_two_forms(): void
     {
         $form = (new Form())->fields([TextField::make('title')->onlyOnCreate(), ToggleField::make('status')->onlyOnEdit()]);
