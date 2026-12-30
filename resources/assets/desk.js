@@ -43,6 +43,15 @@
     setTimeout(() => note.remove(), tone === 'danger' ? 8000 : 4000);
   }
 
+  const memory = {
+    get(key) { try { return sessionStorage.getItem(key); } catch { return null; } },
+    set(key, value) { try { sessionStorage.setItem(key, value); } catch {} },
+    take(key) { const value = memory.get(key); try { sessionStorage.removeItem(key); } catch {} return value; },
+  };
+
+  const flash = memory.take('desk-flash');
+  if (flash) toast(flash);
+
   document.addEventListener('click', (event) => {
     const theme = event.target.closest('[data-theme-choice]');
     if (theme) {
@@ -70,8 +79,8 @@
 
   /* Page state */
 
-  const filters = new Map(schema.filters.map((filter) => [filter.name, filter]));
-  const columns = new Map(schema.columns.map((column) => [column.name, column]));
+  const filters = new Map((schema.filters || []).map((filter) => [filter.name, filter]));
+  const columns = new Map((schema.columns || []).map((column) => [column.name, column]));
   const selected = new Set();
   let everything = false;
   let focusedKey = null;
@@ -80,7 +89,7 @@
   let rest = '';
 
   const grid = () => document.querySelector('[data-dk-grid]');
-  const part = (name) => grid().querySelector(`[data-dk-${name}]`);
+  const part = (name) => grid()?.querySelector(`[data-dk-${name}]`);
   const input = () => part('filter');
   const search = () => part('search');
   const editor = () => (document.activeElement === input() ? input() : search());
@@ -718,9 +727,57 @@
     } catch { return 1; }
   })();
 
+  /** The days of a month. The caller owns the month and says which days are chosen. */
+  function monthView({ month, range, choose }) {
+    const today = dayText(new Date());
+    const title = el('strong', { 'aria-live': 'polite' });
+    const days = el('div', { class: 'dk-days' });
+    const names = Array.from({ length: 7 }, (_, index) => el('span', {}, new Date(2023, 0, 1 + ((firstDay + index) % 7)).toLocaleDateString('en', { weekday: 'short' }).slice(0, 2)));
+
+    const paint = () => {
+      title.textContent = month.toLocaleDateString('en', { month: 'long', year: 'numeric' });
+      const offset = (month.getDay() - firstDay + 7) % 7;
+      const [start, end] = range();
+      const shown = dayText(month).slice(0, 7);
+      const stop = start.startsWith(shown) ? start : today.startsWith(shown) ? today : dayText(month);
+      const focused = document.activeElement?.dataset?.day;
+      days.replaceChildren(...names, ...Array.from({ length: 42 }, (_, index) => {
+        const date = new Date(month.getFullYear(), month.getMonth(), 1 - offset + index);
+        const text = dayText(date);
+        const isEnd = text === start || text === end;
+        const isIn = start && end && text > start && text < end;
+        return el('button', {
+          type: 'button', 'data-day': text, 'aria-label': date.toLocaleDateString('en', { dateStyle: 'long' }), 'aria-pressed': String(isEnd), tabindex: text === stop ? '0' : '-1',
+          class: [date.getMonth() !== month.getMonth() && 'is-other', text === today && 'is-today', isIn && 'is-in', isEnd && start !== end && start && end && (text === start ? 'is-start' : 'is-end')].filter(Boolean).join(' '),
+        }, date.getDate());
+      }));
+      if (focused) days.querySelector(`[data-day="${focused}"]`)?.focus();
+    };
+    const step = (months) => { month.setMonth(month.getMonth() + months); paint(); };
+
+    days.addEventListener('click', (event) => { if (event.target.dataset.day) choose(event.target.dataset.day); });
+    days.addEventListener('keydown', (event) => {
+      const move = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+      const date = dayOf(event.target.dataset.day || '');
+      if (!move || !date) return;
+      event.preventDefault();
+      event.stopPropagation();
+      date.setDate(date.getDate() + move);
+      if (date.getMonth() !== month.getMonth() || date.getFullYear() !== month.getFullYear()) {
+        month.setFullYear(date.getFullYear(), date.getMonth(), 1);
+        paint();
+      }
+      days.querySelector(`[data-day="${dayText(date)}"]`).focus();
+    });
+
+    const head = el('div', { class: 'dk-date__month' },
+      el('button', { type: 'button', class: 'dk-round', 'aria-label': 'Previous month', icon: 'left', onclick: () => step(-1) }), title,
+      el('button', { type: 'button', class: 'dk-round', 'aria-label': 'Next month', icon: 'right', onclick: () => step(1) }));
+    return { head, days, paint };
+  }
+
   function dateForm(form) {
     const isSingle = /^[<>]/.test(form.state.way);
-    const today = dayText(new Date());
     let from = '';
     let to = '';
     let isPicking = false;
@@ -748,50 +805,18 @@
       hovered = '';
       apply();
     };
-    const step = (months) => { month.setMonth(month.getMonth() + months); paintDays(); };
-    const title = el('strong', { 'aria-live': 'polite' });
-    const days = el('div', { class: 'dk-days' });
-    const head = Array.from({ length: 7 }, (_, index) => el('span', {}, new Date(2023, 0, 1 + ((firstDay + index) % 7)).toLocaleDateString('en', { weekday: 'short' }).slice(0, 2)));
-
-    const paintDays = () => {
-      title.textContent = month.toLocaleDateString('en', { month: 'long', year: 'numeric' });
-      const offset = (month.getDay() - firstDay + 7) % 7;
-      const [start, end] = isPicking && hovered ? [from, hovered].sort() : [from, to];
-      const focused = document.activeElement?.dataset?.day;
-      days.replaceChildren(...head, ...Array.from({ length: 42 }, (_, index) => {
-        const date = new Date(month.getFullYear(), month.getMonth(), 1 - offset + index);
-        const text = dayText(date);
-        const isEnd = text === start || text === end;
-        const isIn = start && end && text > start && text < end;
-        return el('button', {
-          type: 'button', 'data-day': text, 'aria-label': date.toLocaleDateString('en', { dateStyle: 'long' }), 'aria-pressed': String(isEnd),
-          tabindex: text === (from || (today.startsWith(dayText(month).slice(0, 7)) ? today : dayText(month))) ? '0' : '-1',
-          class: [date.getMonth() !== month.getMonth() && 'is-other', text === today && 'is-today', isIn && 'is-in', isEnd && start !== end && start && end && (text === start ? 'is-start' : 'is-end')].filter(Boolean).join(' '),
-        }, date.getDate());
-      }));
-      if (focused) days.querySelector(`[data-day="${focused}"]`)?.focus();
-    };
-    days.addEventListener('click', (event) => { if (event.target.dataset.day) choose(event.target.dataset.day); });
+    const calendar = monthView({
+      month,
+      range: () => (isPicking && hovered ? [from, hovered].sort() : [from, to]),
+      choose,
+    });
+    const { days, paint: paintDays } = calendar;
     days.addEventListener('pointerover', (event) => {
       if (!isPicking || !event.target.dataset.day || event.target.dataset.day === hovered) return;
       hovered = event.target.dataset.day;
       const [start, end] = [from, hovered].sort();
       days.querySelectorAll('[data-day]').forEach((button) => button.classList.toggle('is-in', button.dataset.day > start && button.dataset.day < end));
     });
-    days.addEventListener('keydown', (event) => {
-      const move = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
-      const date = dayOf(event.target.dataset.day || '');
-      if (!move || !date) return;
-      event.preventDefault();
-      event.stopPropagation();
-      date.setDate(date.getDate() + move);
-      if (date.getMonth() !== month.getMonth() || date.getFullYear() !== month.getFullYear()) {
-        month.setFullYear(date.getFullYear(), date.getMonth(), 1);
-        paintDays();
-      }
-      days.querySelector(`[data-day="${dayText(date)}"]`).focus();
-    });
-
     const typed = (label, set) => field({
       placeholder: 'YYYY-MM-DD', 'aria-label': label, maxlength: '10', inputmode: 'numeric',
       oninput: (event) => {
@@ -828,10 +853,7 @@
         el('div', { class: 'dk-date__periods' }, presets),
         el('div', { class: 'dk-date__calendar' },
           el('div', { class: 'dk-form__pair' }, start, end),
-          el('div', { class: 'dk-date__month' },
-            el('button', { type: 'button', class: 'dk-round', 'aria-label': 'Previous month', icon: 'left', onclick: () => step(-1) }), title,
-            el('button', { type: 'button', class: 'dk-round', 'aria-label': 'Next month', icon: 'right', onclick: () => step(1) })),
-          days))],
+          calendar.head, days))],
       paint,
       width: 476,
     };
@@ -1064,8 +1086,10 @@
     const item = (icon, label, run, danger) => el('button', { type: 'button', class: `dk-option${danger ? ' is-danger' : ''}`, onclick: () => { closePop(); run(); } },
       el('i', { icon }).firstChild, el('span', {}, label));
     const names = button.dataset.dkMenu.split(',').filter(Boolean);
+    const page = button.parentElement.querySelector('[data-dk-open]');
     openPop(button, [el('div', { class: 'dk-pop__list' },
       item('eye', 'Open', () => call('open', key)),
+      page ? item('pencil', 'Edit', () => page.click()) : null,
       names.map((name) => item(schema.actions[name].danger ? 'trash' : 'right', schema.actions[name].label, () => runAction(name, key), schema.actions[name].danger)))],
     { label: 'Actions' });
     pop.node.querySelector('button').focus();
@@ -1501,7 +1525,7 @@
   function openKeys() {
     const keys = [
       [['/'], 'Search or type a filter'], [['F'], 'Add a filter'], [['Shift', 'F'], 'Open the advanced filter'], [['S'], 'Sort'], [['D'], 'Rows and columns'], [['J'], 'Next row'], [['K'], 'Previous row'],
-      [['Enter'], 'Open the row'], [['X'], 'Select the row'], [['E'], 'Change the first value of the row'],
+      [['Enter'], 'Open the row'], [['X'], 'Select the row'], [['E'], 'Change the first value of the row'], ...(grid().querySelector('[data-dk-open]') ? [[['Shift', 'E'], 'Edit the row']] : []), ...(grid().querySelector('[data-dk-new]') ? [[['N'], 'Create a new row']] : []),
       [['←', '→'], 'Previous or next page'], [['Esc'], 'Close or clear'],
     ];
     openModal({
@@ -1526,7 +1550,8 @@
       const wasSuggest = pop.kind === 'suggest';
       const back = closePop();
       if (!wasSuggest && back?.isConnected) back.focus();
-    } else if ([input(), search()].includes(document.activeElement)) document.activeElement.blur();
+    } else if (!grid()) return;
+    else if ([input(), search()].includes(document.activeElement)) document.activeElement.blur();
     else if (!part('panel').hidden) runTrigger('close');
     else if (selected.size || everything) { clearSelection(); paintSelection(); }
   }
@@ -1565,7 +1590,7 @@
       return;
     }
 
-    if (event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName) && event.target.type !== 'checkbox' || pop) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName) && event.target.type !== 'checkbox' || pop || !grid()) return;
     const row = rows().find((item) => item.dataset.key === focusedKey);
     const actions = {
       '/': () => { search().focus(); search().select(); },
@@ -1581,6 +1606,8 @@
       ArrowLeft: () => part('previous').click(),
       ArrowRight: () => part('next').click(),
       x: () => row && toggleRow(row.dataset.key),
+      n: () => grid().querySelector('[data-dk-new]')?.click(),
+      E: () => row?.querySelector('[data-dk-open]')?.click(),
       e: () => row?.querySelector('[data-dk-edit]') && openEditor(row.querySelector('[data-dk-edit]')),
       Enter: () => row && call('open', row.dataset.key),
     };
@@ -1697,6 +1724,7 @@
     paintSelection();
     paintCounts();
     paintWidths();
+    memory.set(`desk-list:${schema.url}`, location.search);
     const views = grid().querySelectorAll('[data-view]').length;
     if (shownView !== null && shownView !== views) loadCounts();
     shownView = views;
@@ -1709,6 +1737,9 @@
   });
   const watch = () => observer.observe(document.querySelector('.dk-main'), { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ripple-state', 'data-total'] });
 
+  window.Desk = { el, schema, memory, toast, ask, load, openPop, closePop, openModal, monthView, dayOf, dayText };
+
+  if (!grid()) return;
   refresh();
   watch();
   loadCounts();

@@ -60,26 +60,4 @@ class PageController extends Controller
             ],
         ]);
     }
-
-    /**
-     * Show a page of the panel
-     *
-     * @param string $view
-     * @param array<string, mixed> $data
-     * @return Response
-     */
-    private function page(string $view, array $data): Response
-    {
-        return view($view, [
-            'desk' => $this->desk,
-            'source' => null,
-            'user' => $this->access->userName(),
-            'version' => AssetController::version(),
-            ...$data,
-        ], [
-            'Cache-Control' => 'no-store, private',
-            'X-Frame-Options' => 'DENY',
-            'X-Robots-Tag' => 'noindex, nofollow',
-        ]);
-    }
 }

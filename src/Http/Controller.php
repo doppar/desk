@@ -5,6 +5,9 @@ namespace Doppar\Desk\Http;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
+use Phaseolies\Http\Request;
+use Phaseolies\Http\Response;
+use Phaseolies\Http\Response\JsonResponse;
 
 abstract class Controller
 {
@@ -45,5 +48,53 @@ abstract class Controller
         }
 
         return $resource;
+    }
+
+    /**
+     * Show a page of the panel
+     *
+     * @param string $view
+     * @param array<string, mixed> $data
+     * @return Response
+     */
+    protected function page(string $view, array $data): Response
+    {
+        return view($view, [
+            'desk' => $this->desk,
+            'source' => null,
+            'user' => $this->access->userName(),
+            'version' => AssetController::version(),
+            ...$data,
+        ], [
+            'Cache-Control' => 'no-store, private',
+            'X-Frame-Options' => 'DENY',
+            'X-Robots-Tag' => 'noindex, nofollow',
+        ]);
+    }
+
+    /**
+     * Get text from the address
+     *
+     * @param Request $request
+     * @param string $name
+     * @return string
+     */
+    protected function text(Request $request, string $name): string
+    {
+        $value = $request->query->all()[$name] ?? '';
+
+        return is_scalar($value) ? (string) $value : '';
+    }
+
+    /**
+     * Send data that is never cached
+     *
+     * @param array<string, mixed> $data
+     * @param int $status
+     * @return JsonResponse
+     */
+    protected function json(array $data, int $status = 200): JsonResponse
+    {
+        return new JsonResponse($data, $status, ['Cache-Control' => 'no-store, private']);
     }
 }

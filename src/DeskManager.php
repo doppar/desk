@@ -3,6 +3,7 @@
 namespace Doppar\Desk;
 
 use Doppar\Desk\Support\Access;
+use Phaseolies\Database\Entity\Model;
 use Phaseolies\Http\Exceptions\HttpException;
 
 class DeskManager
@@ -79,6 +80,18 @@ class DeskManager
     public function url(string $path = ''): string
     {
         return rtrim('/' . trim((string) config('desk.path', 'desk'), '/') . '/' . ltrim($path, '/'), '/');
+    }
+
+    /**
+     * Get the address of the page of a row, or of the page for a new one
+     *
+     * @param Resource $resource
+     * @param Model|null $record
+     * @return string
+     */
+    public function recordUrl(Resource $resource, ?Model $record = null): string
+    {
+        return $this->url($resource->slug() . ($record === null ? '/create' : '/record/' . rawurlencode((string) $record->getKey())));
     }
 
     /**

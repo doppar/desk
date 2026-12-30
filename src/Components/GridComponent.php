@@ -11,18 +11,19 @@ use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\Grid\View;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
+use Doppar\Desk\Support\ChangesRecords;
 use Doppar\Desk\Views\ViewStore;
 use Doppar\Ripple\Attributes\Invokable;
 use Doppar\Ripple\Attributes\Locked;
 use Doppar\Ripple\Attributes\QueryString;
 use Doppar\Ripple\Component;
-use Phaseolies\Database\Database;
 use Phaseolies\Database\Entity\Model;
-use Phaseolies\Support\Facades\Log;
 use Phaseolies\Support\Validation\Sanitizer;
 
 class GridComponent extends Component
 {
+    use ChangesRecords;
+
     #[Locked]
     public string $resource = '';
 
@@ -358,7 +359,7 @@ class GridComponent extends Component
         $error = null;
 
         foreach ($records as $record) {
-            if (!$this->canRun($action, $record)) {
+            if (!$this->mayRun($this->access(), $this->source(), $action, $record)) {
                 continue;
             }
 
@@ -366,7 +367,7 @@ class GridComponent extends Component
                 $this->atomically($record, static fn() => $action->run($record));
                 $done++;
             } catch (\RuntimeException $exception) {
-                $error = $exception instanceof \PDOException ? $this->refusal($exception) : $exception->getMessage();
+                $error = $this->refusal($exception);
 
                 break;
             }
@@ -389,6 +390,7 @@ class GridComponent extends Component
         $perPage = $this->pageSize();
         $columns = $this->shownColumns();
         $isValid = $query->filter()->isValid();
+        $hasForm = !$this->source()->getForm()->isEmpty();
         $total = $isValid && $grid->isCounted() ? $query->rows()->count() : null;
 
         if ($total !== null) {
@@ -417,7 +419,9 @@ class GridComponent extends Component
             'canSave' => $this->canSaveViews() && $this->store()->isReady() && $this->filter !== '' && $this->view === '' && $isValid,
             'sorted' => $this->sortColumn(),
             'selectable' => array_filter($grid->getActions(), static fn(Action $action): bool => $action->isOnSelection()),
-            'actionsOf' => $this->actionsOf(...),
+            'actionsOf' => fn(Model $record): array => array_values($this->actionsFor($this->access(), $this->source(), $grid->getActions(), $record)),
+            'createUrl' => $hasForm && $this->access()->allows($this->source(), 'create') ? $this->desk()->recordUrl($this->source()) : null,
+            'editUrl' => fn(Model $record): ?string => $hasForm && $this->canUpdate($record) ? $this->desk()->recordUrl($this->source(), $record) : null,
             'canEdit' => fn(Column $column, Model $record): bool => $column->isEditable() && $this->canUpdate($record),
             'opened' => $this->opened(),
             'example' => $this->example(),
@@ -480,32 +484,6 @@ class GridComponent extends Component
     }
 
     /**
-     * Get the actions people can run on a row
-     *
-     * @param Model $record
-     * @return list<Action>
-     */
-    private function actionsOf(Model $record): array
-    {
-        return array_values(array_filter(
-            $this->grid()->getActions(),
-            fn(Action $action): bool => $action->isOnRows() && $this->canRun($action, $record)
-        ));
-    }
-
-    /**
-     * Determine if an action can run on a row
-     *
-     * @param Action $action
-     * @param Model $record
-     * @return bool
-     */
-    private function canRun(Action $action, Model $record): bool
-    {
-        return $action->isVisibleFor($record) && $this->access()->allows($this->source(), $action->getAbility(), $record);
-    }
-
-    /**
      * Get the selected rows, and one more when there are too many
      *
      * @param string $keys
@@ -520,18 +498,6 @@ class GridComponent extends Component
             : $this->source()->query()->whereIn($query->keyName(), array_map($query->castKey(...), array_unique(explode(',', $keys))));
 
         return array_values($rows->orderBy($query->keyName())->limit($limit + 1)->get()->all());
-    }
-
-    /**
-     * Change a row completely or not at all
-     *
-     * @param Model $record
-     * @param \Closure(): mixed $change
-     * @return mixed
-     */
-    private function atomically(Model $record, \Closure $change): mixed
-    {
-        return (new Database($record->getConnectionName()))->transaction($change);
     }
 
     /**
@@ -559,19 +525,6 @@ class GridComponent extends Component
 
         $skipped = $asked - $done;
         $this->toast($action->message($done) . ($skipped > 0 ? " {$skipped} skipped." : ''));
-    }
-
-    /**
-     * Log an error of the database and get a message without its details
-     *
-     * @param \PDOException $exception
-     * @return string
-     */
-    private function refusal(\PDOException $exception): string
-    {
-        Log::error($exception->getMessage());
-
-        return 'The database refused the change.';
     }
 
     /**

@@ -2,6 +2,8 @@
 
 namespace Doppar\Desk;
 
+use Doppar\Desk\Form\Fields\RelationField;
+use Doppar\Desk\Form\Form;
 use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\Support\Text;
 use Phaseolies\Database\Entity\Builder;
@@ -37,6 +39,17 @@ abstract class Resource
      * @return Grid
      */
     abstract public function grid(Grid $grid): Grid;
+
+    /**
+     * Describe the form that creates and changes a row
+     *
+     * @param Form $form
+     * @return Form
+     */
+    public function form(Form $form): Form
+    {
+        return $form;
+    }
 
     /**
      * Get the query that every grid, count and action of the resource starts from
@@ -159,5 +172,23 @@ abstract class Resource
     final public function getGrid(): Grid
     {
         return $this->grid(new Grid());
+    }
+
+    /**
+     * Get the finished form
+     *
+     * @return Form
+     */
+    final public function getForm(): Form
+    {
+        $form = $this->form(new Form());
+
+        foreach ($form->getFields() as $field) {
+            if ($field instanceof RelationField) {
+                $field->of($this->newEntity());
+            }
+        }
+
+        return $form;
     }
 }

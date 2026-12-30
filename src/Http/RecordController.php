@@ -1,0 +1,332 @@
+<?php
+
+namespace Doppar\Desk\Http;
+
+use Doppar\Desk\Form\ChangedMeanwhile;
+use Doppar\Desk\Form\Fields\Field;
+use Doppar\Desk\Form\Fields\RelationField;
+use Doppar\Desk\Form\Form;
+use Doppar\Desk\Form\FormWriter;
+use Doppar\Desk\Form\InvalidForm;
+use Doppar\Desk\Grid\Actions\Action;
+use Doppar\Desk\Grid\Columns\Column;
+use Doppar\Desk\Grid\GridQuery;
+use Doppar\Desk\Resource;
+use Doppar\Desk\Support\ChangesRecords;
+use Phaseolies\Database\Entity\Model;
+use Phaseolies\Http\Exceptions\HttpException;
+use Phaseolies\Http\Request;
+use Phaseolies\Http\Response;
+use Phaseolies\Http\Response\JsonResponse;
+
+class RecordController extends Controller
+{
+    use ChangesRecords;
+
+    /**
+     * Show the form of a new row
+     *
+     * @param string $resource
+     * @return Response
+     */
+    public function create(string $resource): Response
+    {
+        $source = $this->resource($resource);
+        $form = $this->creatableForm($source);
+
+        return $this->page('desk::record', [
+            'title' => 'New ' . lcfirst($source->singular()),
+            'source' => $source,
+            'record' => null,
+            'form' => $form,
+            'fields' => $form->getFieldsFor(true),
+            'values' => array_map(static fn(Field $field): string|array => $field->initial(), $form->getFieldsFor(true)),
+            'details' => [],
+            'schema' => $this->schema($source, null),
+        ]);
+    }
+
+    /**
+     * Create a row
+     *
+     * @param Request $request
+     * @param string $resource
+     * @return JsonResponse
+     */
+    public function store(Request $request, string $resource): JsonResponse
+    {
+        $source = $this->resource($resource);
+        $form = $this->creatableForm($source);
+
+        return $this->answer(function () use ($request, $source, $form): array {
+            $record = (new FormWriter($form))->save($source->newEntity(), $this->body($request)['values']);
+            $canOpen = $this->find($source, (string) $record->getKey()) !== null && $this->access->allows($source, 'view', $record);
+
+            return [
+                'message' => "{$source->singular()} created.",
+                'url' => $canOpen ? $this->desk->recordUrl($source, $record) : $this->desk->url($source->slug()),
+            ];
+        });
+    }
+
+    /**
+     * Show the page of a row, with its form for those who may change it
+     *
+     * @param string $resource
+     * @param string $key
+     * @return Response
+     */
+    public function show(string $resource, string $key): Response
+    {
+        $source = $this->resource($resource);
+        $record = $this->findOrAbort($source, $key);
+        $form = $this->access->allows($source, 'update', $record) ? $source->getForm() : new Form();
+        $fields = $form->getFieldsFor(false);
+
+        return $this->page('desk::record', [
+            'title' => $source->titleOf($record),
+            'source' => $source,
+            'record' => $record,
+            'form' => $form,
+            'fields' => $fields,
+            'values' => array_map(static fn(Field $field): string|array => $field->value($record), $fields),
+            'details' => $this->details($source, $fields),
+            'schema' => $this->schema($source, $record) + ['versions' => (new FormWriter($form))->versions($record)],
+        ]);
+    }
+
+    /**
+     * Change a row
+     *
+     * @param Request $request
+     * @param string $resource
+     * @param string $key
+     * @return JsonResponse
+     */
+    public function update(Request $request, string $resource, string $key): JsonResponse
+    {
+        $source = $this->resource($resource);
+        $record = $this->findOrAbort($source, $key);
+
+        if (!$this->access->allows($source, 'update', $record)) {
+            abort(403, 'You cannot change this row.');
+        }
+
+        return $this->answer(function () use ($request, $source, $record): array {
+            $body = $this->body($request);
+            $form = $source->getForm();
+            (new FormWriter($form))->save($record, $body['values'], $body['versions'], $body['force']);
+            $fresh = $this->find($source, (string) $record->getKey());
+
+            if ($fresh === null || !$this->access->allows($source, 'view', $fresh)) {
+                return ['message' => "{$source->singular()} saved.", 'url' => $this->desk->url($source->slug())];
+            }
+
+            $fields = $form->getFieldsFor(false);
+            $title = $source->titleOf($fresh);
+
+            return [
+                'message' => "{$source->singular()} saved.",
+                'title' => $title,
+                'actions' => $this->questions($source, $fresh),
+                'values' => array_map(static fn(Field $field): mixed => $field->state($field->value($fresh)), $fields),
+                'versions' => (new FormWriter($form))->versions($fresh),
+                'details' => array_map(static fn(Column $column): string => $column->html($fresh), $this->details($source, $fields)),
+            ];
+        });
+    }
+
+    /**
+     * Run an action on a row
+     *
+     * @param Request $request
+     * @param string $resource
+     * @param string $key
+     * @return JsonResponse
+     */
+    public function run(Request $request, string $resource, string $key): JsonResponse
+    {
+        $source = $this->resource($resource);
+        $record = $this->findOrAbort($source, $key);
+        $action = $source->getGrid()->getActions()[$this->body($request)['name']] ?? null;
+
+        if ($action === null || !$action->isOnRows() || !$this->mayRun($this->access, $source, $action, $record)) {
+            throw HttpException::fromStatusCode(403, 'You cannot do this with this row.');
+        }
+
+        return $this->answer(function () use ($source, $record, $action, $key): array {
+            $this->atomically($record, static fn() => $action->run($record));
+
+            return [
+                'message' => $action->message(1),
+                'url' => $this->find($source, $key) === null ? $this->desk->url($source->slug()) : $this->desk->recordUrl($source, $record),
+            ];
+        });
+    }
+
+    /**
+     * Get the related rows to pick from
+     *
+     * @param Request $request
+     * @param string $resource
+     * @return JsonResponse
+     */
+    public function choices(Request $request, string $resource): JsonResponse
+    {
+        $source = $this->resource($resource);
+        $key = $this->text($request, 'key');
+        $isAllowed = $key === ''
+            ? $this->access->allows($source, 'create')
+            : $this->access->allows($source, 'update', $this->findOrAbort($source, $key));
+
+        if (!$isAllowed) {
+            abort(403, 'You do not have access to this page.');
+        }
+
+        $field = $source->getForm()->getFieldsFor($key === '')[$this->text($request, 'name')] ?? null;
+
+        return $this->json([
+            'choices' => $field instanceof RelationField && !$field->isLocked() ? $field->choices(trim($this->text($request, 'search'))) : [],
+        ]);
+    }
+
+    /**
+     * Do something and tell the browser how it went
+     *
+     * @param \Closure(): array<string, mixed> $change
+     * @return JsonResponse
+     */
+    private function answer(\Closure $change): JsonResponse
+    {
+        try {
+            return $this->json($change());
+        } catch (InvalidForm $exception) {
+            return $this->json(['message' => $exception->getMessage(), 'errors' => $exception->errors], 422);
+        } catch (ChangedMeanwhile $exception) {
+            return $this->json(['message' => $exception->getMessage()], 409);
+        } catch (\RuntimeException $exception) {
+            return $this->json(['message' => $this->refusal($exception)], 422);
+        }
+    }
+
+    /**
+     * Get the form of a new row, when the current user may create one
+     *
+     * @param Resource $source
+     * @return Form
+     */
+    private function creatableForm(Resource $source): Form
+    {
+        $form = $source->getForm();
+
+        if ($form->isEmpty()) {
+            abort(404, 'Page not found.');
+        }
+
+        if (!$this->access->allows($source, 'create')) {
+            abort(403, 'You do not have access to this page.');
+        }
+
+        return $form;
+    }
+
+    /**
+     * Find a row with what its page shows
+     *
+     * @param Resource $source
+     * @param string $key
+     * @return Model|null
+     */
+    private function find(Resource $source, string $key): ?Model
+    {
+        $grid = $source->getGrid();
+
+        return (new GridQuery($source, $grid))->find($key, array_values($grid->getDetails()));
+    }
+
+    /**
+     * Find a row that the current user may see
+     *
+     * @param Resource $source
+     * @param string $key
+     * @return Model
+     */
+    private function findOrAbort(Resource $source, string $key): Model
+    {
+        $record = $this->find($source, $key) ?? throw HttpException::fromStatusCode(404, 'Page not found.');
+
+        if (!$this->access->allows($source, 'view', $record)) {
+            abort(403, 'You do not have access to this page.');
+        }
+
+        return $record;
+    }
+
+    /**
+     * Get the values of the grid that are not in the form
+     *
+     * @param Resource $source
+     * @param array<string, Field> $fields
+     * @return array<string, Column>
+     */
+    private function details(Resource $source, array $fields): array
+    {
+        return array_filter(
+            $source->getGrid()->getDetails(),
+            static fn(Column $column): bool => !isset($fields[$column->relation() ?? $column->getName()]) || $column->counts() !== null
+        );
+    }
+
+    /**
+     * Describe the page for the browser
+     *
+     * @param Resource $source
+     * @param Model|null $record
+     * @return array<string, mixed>
+     */
+    private function schema(Resource $source, ?Model $record): array
+    {
+        return [
+            'record' => $record === null ? '' : (string) $record->getKey(),
+            'url' => $this->desk->url($source->slug()),
+            'submit' => $this->desk->recordUrl($source, $record),
+            'actions' => $record === null ? (object) [] : $this->questions($source, $record),
+        ];
+    }
+
+    /**
+     * Get the actions of a row with the questions to ask first
+     *
+     * @param Resource $source
+     * @param Model $record
+     * @return object
+     */
+    private function questions(Resource $source, Model $record): object
+    {
+        return (object) array_map(static fn(Action $action): array => [
+            'label' => $action->getLabel(),
+            'icon' => $action->getIcon(),
+            'danger' => $action->isDanger(),
+            'question' => $action->question(1),
+        ], $this->actionsFor($this->access, $source, $source->getGrid()->getActions(), $record));
+    }
+
+    /**
+     * Read what the browser sent
+     *
+     * @param Request $request
+     * @return array{values: array<string, mixed>, versions: array<string, mixed>, force: bool, name: string}
+     */
+    private function body(Request $request): array
+    {
+        $body = json_decode((string) $request->getContent(), true);
+        $body = is_array($body) ? $body : [];
+
+        return [
+            'values' => is_array($body['values'] ?? null) ? $body['values'] : [],
+            'versions' => is_array($body['versions'] ?? null) ? $body['versions'] : [],
+            'force' => ($body['force'] ?? false) === true,
+            'name' => is_string($body['name'] ?? null) ? $body['name'] : '',
+        ];
+    }
+}
