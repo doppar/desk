@@ -34,11 +34,14 @@ class PageController extends Controller
     {
         $source = $this->resource($resource);
         $grid = $source->getGrid();
+        $form = $source->getForm();
 
         return $this->page('desk::resource', [
             'title' => $source->label(),
             'source' => $source,
+            'form' => $form,
             'schema' => [
+                'modal' => $form->getModal() !== null,
                 'url' => $this->desk->url($source->slug()),
                 'searchable' => $grid->getSearchable() !== [],
                 'counted' => $grid->isCounted(),

@@ -13,6 +13,8 @@ class Form
      */
     protected array $sections = [];
 
+    protected ?string $modal = null;
+
     protected ?Closure $saving = null;
 
     protected ?Closure $saved = null;
@@ -37,6 +39,23 @@ class Form
     public function sections(array $sections): static
     {
         $this->sections = $sections;
+
+        return $this;
+    }
+
+    /**
+     * Open the form in a modal on top of the grid instead of on a page of its own
+     *
+     * @param string $size
+     * @return static
+     */
+    public function modal(string $size = 'sm'): static
+    {
+        if (!in_array($size, ['sm', 'lg', 'xl'], true)) {
+            throw new \InvalidArgumentException("The size of a modal is \"sm\", \"lg\" or \"xl\", not \"{$size}\".");
+        }
+
+        $this->modal = $size;
 
         return $this;
     }
@@ -75,6 +94,16 @@ class Form
     public function getSections(): array
     {
         return $this->sections;
+    }
+
+    /**
+     * Get the size of the modal, or null when the form has a page of its own
+     *
+     * @return string|null
+     */
+    public function getModal(): ?string
+    {
+        return $this->modal;
     }
 
     /**

@@ -190,7 +190,7 @@
             </dl>
             <footer class="dk-panel__foot" data-key="[[ $opened->getKey() ]]">
                 #if ($editUrl($opened) !== null)
-                    <a class="dk-button dk-button--main" href="[[ $editUrl($opened) ]]" data-ripple-key="run-open">[[! \Doppar\Desk\Support\Icon::svg('pencil') !]]<span>Edit</span></a>
+                    <a class="dk-button dk-button--main" href="[[ $editUrl($opened) ]]" data-dk-open data-ripple-key="run-open">[[! \Doppar\Desk\Support\Icon::svg('pencil') !]]<span>Edit</span></a>
                 #endif
                 #foreach ($actionsOf($opened) as $action)
                     <button type="button" class="dk-button[[ $action->isDanger() ? ' dk-button--danger' : '' ]]" data-dk-run="[[ $action->getName() ]]" data-ripple-key="run-[[ $action->getName() ]]">[[! $action->getIcon() === null ? '' : \Doppar\Desk\Support\Icon::svg($action->getIcon()) !]]<span>[[ $action->getLabel() ]]</span></button>

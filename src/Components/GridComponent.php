@@ -279,6 +279,14 @@ class GridComponent extends Component
     }
 
     /**
+     * Show the rows again after one of them was saved somewhere else
+     *
+     * @return void
+     */
+    #[Invokable]
+    public function refresh(): void {}
+
+    /**
      * Change one value of a row
      *
      * @param string $key

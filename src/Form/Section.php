@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Form;
 
 use Doppar\Desk\Form\Fields\Field;
+use Doppar\Desk\Support\Text;
 
 class Section
 {
@@ -108,5 +109,32 @@ class Section
     public function isAside(): bool
     {
         return $this->aside;
+    }
+
+    /**
+     * Get the HTML of the section, with the fields that have a value
+     *
+     * @param array<string, string|list<string>> $values
+     * @param bool $isNew
+     * @return string
+     */
+    public function html(array $values, bool $isNew): string
+    {
+        $fields = '';
+
+        foreach ($this->fields as $field) {
+            if (isset($values[$field->getName()])) {
+                $fields .= $field->html($values[$field->getName()], $isNew);
+            }
+        }
+
+        if ($fields === '') {
+            return '';
+        }
+
+        $description = $this->description === null ? '' : '<p>' . Text::escape($this->description) . '</p>';
+        $header = $this->title === '' ? '' : '<header><h2>' . Text::escape($this->title) . "</h2>{$description}</header>";
+
+        return "<section class=\"dk-section\">{$header}<div class=\"dk-section__fields\">{$fields}</div></section>";
     }
 }

@@ -35,11 +35,14 @@
     });
   }
 
+  const topDialog = () => [...document.querySelectorAll('dialog[open]')].at(-1) ?? null;
+
   function toast(message, tone = 'success') {
     const box = document.getElementById('toasts');
     const note = el('div', { class: `dk-toast dk-toast--${tone}` }, message);
     box.append(note);
     while (box.children.length > 4) box.firstChild.remove();
+    if (topDialog()) { box.hidePopover(); box.showPopover(); }
     setTimeout(() => note.remove(), tone === 'danger' ? 8000 : 4000);
   }
 
@@ -455,7 +458,7 @@
     closePop();
     const node = el('div', { class: 'dk-pop', role: 'dialog', 'aria-label': label }, children);
     if (width) node.style.width = `${width}px`;
-    (document.querySelector('dialog[open]') || document.body).append(node);
+    (topDialog() || document.body).append(node);
     anchor.classList.add('is-open');
     pop = { node, anchor, kind, back, box: anchor.getBoundingClientRect(), abort: new AbortController() };
     placePop();
@@ -490,10 +493,10 @@
 
   /* Modals */
 
-  function openModal({ title, text = '', icon = '', size = 'sm', isAlert = false, body, extra = null, submit = null, dismiss = 'Cancel', onsubmit = () => {}, onclose = () => {} }) {
+  function openModal({ title, text = '', icon = '', size = 'sm', isAlert = false, body, extra = null, submit = null, dismiss = 'Cancel', guard = null, onsubmit = () => {}, onclose = () => {} }) {
     const intro = text ? el('div', { class: 'dk-dialog__intro' }, el('p', {}, text)) : null;
     const content = el('div', { class: 'dk-dialog__body' }, body);
-    const close = () => dialog.close('');
+    const close = async () => { if (!guard || await guard()) dialog.close(''); };
     const handle = isAlert ? null : el('div', { class: 'dk-dialog__handle', 'aria-hidden': 'true' });
     const dialog = el('dialog', { class: `dk-dialog dk-dialog--${size}`, role: isAlert ? 'alertdialog' : null, 'aria-label': title, tabindex: '-1' }, handle,
       el('form', { method: 'dialog', novalidate: true, onsubmit: (event) => { event.preventDefault(); const answer = onsubmit(); if (answer !== false) dialog.close(answer ?? 'yes'); } },
@@ -519,6 +522,11 @@
     dialog.addEventListener('pointerdown', (event) => { isPressed = !isAlert && !hadPop && isOutside(event); });
     dialog.addEventListener('click', (event) => { if (isPressed && isOutside(event)) close(); });
     handle?.addEventListener('pointerdown', (event) => swipe(event, dialog, handle, close));
+
+    if (guard) {
+      dialog.addEventListener('cancel', (event) => { if (event.target === dialog) { event.preventDefault(); close(); } });
+      dialog.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !pop) { event.preventDefault(); close(); } });
+    }
 
     dialog.addEventListener('close', async () => {
       closePop();
@@ -1064,6 +1072,58 @@
     });
   }
 
+  /* Forms on top of the grid. The address of the link stays a page, for a new tab or a shared link. */
+
+  let savedKey = null;
+  let isOpening = false;
+
+  async function openRecord(url) {
+    if (isOpening) return;
+    isOpening = true;
+    const loadForm = async () => {
+      const response = await fetch(`${url}?modal=1`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+      if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+      return response.json();
+    };
+
+    try {
+      const data = await loadForm();
+      const isNew = data.schema.record === '';
+      const body = el('div', { class: 'dk-modal' });
+      const again = isNew ? el('button', { type: 'button', class: 'dk-button', 'data-dk-submit': 'again' }, el('span', {}, 'Create ', el('span', { class: 'dk-dialog__more' }, 'and add '), 'another')) : null;
+      const submit = el('div', { class: 'dk-dialog__end' }, again, el('button', { type: 'submit', class: 'dk-button dk-button--main', 'data-dk-submit': '' }, data.submit));
+      let form = null;
+
+      const fill = ({ html, schema: described }) => {
+        form?.stop();
+        body.innerHTML = html;
+        form = window.Desk.mount(body.closest('form'), described, { saved });
+      };
+      const saved = async (answer, isAgain) => {
+        toast(answer.message);
+        savedKey = answer.key ?? data.schema.record;
+        setTimeout(() => { savedKey = null; }, 3000);
+        call('refresh');
+        loadCounts();
+        if (!isAgain) return void dialog.close('yes');
+        form.stop();
+        try { fill(await loadForm()); } catch { location.assign(url); }
+      };
+
+      const dialog = openModal({
+        title: data.title, size: data.size, body, submit,
+        guard: async () => !form.isSaving() && (!form.isDirty() || Boolean(await ask({ title: 'Leave without saving?', text: 'What you wrote in this form will be lost.', button: 'Leave', danger: true }))),
+        onsubmit: () => false,
+        onclose: () => form.stop(),
+      });
+      fill(data);
+    } catch {
+      location.assign(url);
+    } finally {
+      isOpening = false;
+    }
+  }
+
   async function runAction(name, keys) {
     const action = schema.actions[name];
     const count = keys === '*' ? total() : keys.split(',').length;
@@ -1561,7 +1621,7 @@
   }
 
   document.addEventListener('keydown', (event) => {
-    const dialog = document.querySelector('dialog[open]');
+    const dialog = topDialog();
     if (dialog && !(pop && dialog.contains(pop.node))) return;
     if (event.key === 'Escape') {
       if (dialog) event.preventDefault();
@@ -1640,7 +1700,10 @@
     const hit = (name) => event.target.closest(name);
     let target;
 
-    if (hit('[data-dk-clear]')) { commit(''); input().focus(); }
+    if (schema.modal && (target = hit('[data-dk-new], [data-dk-open]')) && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      openRecord(target.href);
+    } else if (hit('[data-dk-clear]')) { commit(''); input().focus(); }
     else if (hit('[data-dk-search-clear]')) { search().value = ''; applySearch(''); search().focus(); }
     else if (hit('[data-dk-reset]')) { isText = false; commit(''); }
     else if (hit('[data-dk-text]')) setText(!isText);
@@ -1728,6 +1791,7 @@
     paintSelection();
     paintCounts();
     paintWidths();
+    rows().find((row) => row.dataset.key === savedKey)?.animate([{ backgroundColor: getComputedStyle(root).getPropertyValue('--brand-row') }, {}], { duration: 1600, easing: 'ease-in' });
     memory.set(`desk-list:${schema.url}`, location.search);
     const views = grid().querySelectorAll('[data-view]').length;
     if (shownView !== null && shownView !== views) loadCounts();
@@ -1741,7 +1805,7 @@
   });
   const watch = () => observer.observe(document.querySelector('.dk-main'), { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ripple-state', 'data-total'] });
 
-  window.Desk = { el, schema, memory, toast, ask, load, openPop, closePop, openModal, monthView, dayOf, dayText };
+  window.Desk = { el, schema, memory, toast, ask, load, openPop, closePop, openModal, topDialog, monthView, dayOf, dayText };
 
   if (!grid()) return;
   refresh();
