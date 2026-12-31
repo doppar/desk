@@ -13,6 +13,12 @@ window.Desk.mount = (form, schema, modal = null) => {
   let versions = schema.versions || {};
   let isSaving = false;
   let isLeaving = false;
+  if (modal) {
+    form.querySelectorAll('[id^="field-"]').forEach((node) => { node.id = `modal-${node.id}`; });
+    ['for', 'aria-describedby', 'aria-labelledby'].forEach((name) => form.querySelectorAll(`[${name}*="field-"]`).forEach((node) => {
+      node.setAttribute(name, node.getAttribute(name).replace(/(^| )field-/g, '$1modal-field-'));
+    }));
+  }
   const hold = (is) => { if (modal) form.querySelector('.dk-dialog__body').inert = is; };
 
   /* Kinds of fields. Each one can read its value, show another one and take the focus. */
@@ -521,4 +527,4 @@ window.Desk.mount = (form, schema, modal = null) => {
   return { isDirty, isSaving: () => isSaving, stop: () => alive.abort() };
 };
 
-if (document.querySelector('[data-dk-form]')) window.Desk.mount(document.querySelector('[data-dk-form]'), window.Desk.schema);
+if (document.querySelector('[data-dk-form]')) window.Desk.form = window.Desk.mount(document.querySelector('[data-dk-form]'), window.Desk.schema);

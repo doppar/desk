@@ -9,6 +9,7 @@ use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\Media\Media;
 use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Media\MediaResource;
+use Doppar\Desk\Page;
 use Doppar\Desk\Query\Compiler;
 use Doppar\Desk\Query\Nodes\AllOf;
 use Doppar\Desk\Query\Nodes\Phrase;
@@ -68,6 +69,10 @@ class Finder
             if ($this->access->allows($resource, 'create') && !$resource->getForm()->isEmpty()) {
                 $forms[] = $this->place('Create', 'New ' . lcfirst($resource->singular()), 'plus', $this->desk->recordUrl($resource), 'create add');
             }
+        }
+
+        foreach (array_filter($this->desk->visiblePages(), static fn(Page $page): bool => $page->isInMenu()) as $page) {
+            $pages[] = $this->place('Go to', $page->label(), $page->icon(), $this->desk->url($page->slug()), trim("{$page->group()} {$page->description()}"));
         }
 
         if ($this->access->user() instanceof Authable && Feature::Profile->isOn()) {

@@ -4,6 +4,7 @@ namespace Doppar\Desk\Form;
 
 use Doppar\Desk\Form\Fields\Field;
 use Doppar\Desk\Form\Fields\TakesFiles;
+use Doppar\Desk\Pages\Setting;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\ChangesRecords;
 use Phaseolies\Database\Entity\Model;
@@ -257,7 +258,7 @@ final class FormWriter
      */
     private function isTaken(Field $field, string|array $value, Model $record): bool
     {
-        if (!$field->isUnique() || !is_string($value) || $value === '') {
+        if ($record instanceof Setting || !$field->isUnique() || !is_string($value) || $value === '') {
             return false;
         }
 

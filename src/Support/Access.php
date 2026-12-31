@@ -5,6 +5,7 @@ namespace Doppar\Desk\Support;
 use Doppar\Authorizer\Authorizer;
 use Doppar\Desk\Account\EmailVerification;
 use Doppar\Desk\Account\Users;
+use Doppar\Desk\Page;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Roles\Role;
 use Doppar\Desk\Roles\Roles;
@@ -116,6 +117,18 @@ class Access
     public function allowsAbility(string $ability): bool
     {
         return $this->canOpen() && $this->isGranted($ability) && (!$this->isDefined($ability) || $this->guard->allows($ability));
+    }
+
+    /**
+     * Determine if the current user may do something on a page of your own
+     *
+     * @param Page $page
+     * @param string $action
+     * @return bool
+     */
+    public function allowsPage(Page $page, string $action): bool
+    {
+        return $this->allowsAbility("{$page->slug()}.{$action}");
     }
 
     /**

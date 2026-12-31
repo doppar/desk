@@ -2268,7 +2268,7 @@
       describe(described);
       readWidths();
       document.querySelectorAll('[data-dk-related]').forEach((other) => (other === tab ? other.setAttribute('aria-current', 'true') : other.removeAttribute('aria-current')));
-      document.querySelector('[data-dk-whole]').href = tab.dataset.dkRelated;
+      document.querySelector('[data-dk-whole]').href = tab.dataset.dkFull || tab.dataset.dkRelated;
       history.replaceState({}, '', tab.href);
       observer.disconnect();
       stage.innerHTML = html;
