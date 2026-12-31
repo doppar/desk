@@ -21,13 +21,9 @@
                         </select>
                     </label>
                 #endif
-                #foreach ($buttons as $name => $button)
-                    #if ($button->getUrl() !== null)
-                        <a class="dk-button [[ $button->isDanger() ? 'dk-button--danger' : ($button->isMain() ? 'dk-button--main' : '') ]]" href="[[ $button->getUrl() ]]">[[! $button->getIcon() === null ? '' : \Doppar\Desk\Support\Icon::svg($button->getIcon()) !]]<span>[[ $button->getLabel() ]]</span></a>
-                    #else
-                        <button type="button" class="dk-button [[ $button->isDanger() ? 'dk-button--danger' : ($button->isMain() ? 'dk-button--main' : '') ]]" data-dk-button="[[ $name ]]" data-question="[[ $button->getQuestion() ?? '' ]]" [[! $button->isDanger() ? 'data-danger' : '' !]] [[! $button->getForm()->isEmpty() ? '' : 'data-form aria-haspopup="dialog"' !]]>[[! $button->getIcon() === null ? '' : \Doppar\Desk\Support\Icon::svg($button->getIcon()) !]]<span>[[ $button->getLabel() ]]</span></button>
-                    #endif
-                #endforeach
+                #if (!$isPlain)
+                    #include('desk::buttons')
+                #endif
             </div>
             #if ($values !== [])
                 <div class="dk-record__tools" data-dk-tools>
@@ -85,6 +81,11 @@
                     #endforeach
                 </nav>
                 <a class="dk-round" href="[[ $desk->resourceUrl($grids[$opened]['resource']) ]][[ $grids[$opened]['grid']->getFilter() === '' ? '' : '?filter=' . rawurlencode($grids[$opened]['grid']->getFilter()) ]]" data-dk-whole aria-label="[[ \Doppar\Desk\Support\Words::of('Open on a page of its own') ]]" title="[[ \Doppar\Desk\Support\Words::of('Open on a page of its own') ]]">[[! \Doppar\Desk\Support\Icon::svg('external') !]]</a>
+                #if ($isPlain && $buttons !== [])
+                    <div class="dk-own__buttons">
+                        #include('desk::buttons')
+                    </div>
+                #endif
             </header>
             <div class="dk-related__body" data-dk-stage>[[! ripple(\Doppar\Desk\Components\GridComponent::class, $gridState) !]]</div>
         </section>

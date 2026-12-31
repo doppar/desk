@@ -148,6 +148,8 @@ class PageController extends Controller
             ]
         )));
 
+        $own = $page->view() === null ? null : (string) view($page->view(), $page->data())->getBody();
+
         return $this->page('desk::page', [
             'title' => $page->label(),
             'page' => $page,
@@ -155,7 +157,8 @@ class PageController extends Controller
             'widgets' => $widgets,
             'periods' => array_any($widgets, static fn(Widget $widget): bool => $widget->isDated()) ? $board->periods() : [],
             'period' => $period,
-            'own' => $page->view() === null ? null : (string) view($page->view(), $page->data())->getBody(),
+            'own' => $own,
+            'isPlain' => $grids !== [] && $widgets === [] && $own === null && !$page->hasForm(),
             'buttons' => $this->desk->buttons($page),
             'grids' => $grids,
             'opened' => $opened,
