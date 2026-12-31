@@ -147,6 +147,7 @@ return [
     ':file is not a type of file that fits here.' => ':file is not a type of file that fits here.',
     ':file is too large.' => ':file is too large.',
     ':item :number, :field: :problem' => ':item :number, :field: :problem',
+    ':name created.' => ':name created.',
     ':name invited you to work together in :team.' => ':name invited you to work together in :team.',
     ':name invited you.' => ':name invited you.',
     ':name settings' => ':name settings',

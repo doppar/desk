@@ -55,10 +55,12 @@
     },
     "scripts": {
         "test": "phpunit",
+        "test:browser": "npm test --prefix tests/Browser",
         "analyse": "phpstan analyse --memory-limit=1G"
     },
     "scripts-descriptions": {
         "test": "Run the PHPUnit test suite",
+        "test:browser": "Run the browser tests, after \"npm install --prefix tests/Browser\"",
         "analyse": "Run PHPStan static analysis"
     },
     "extra": {

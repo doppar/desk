@@ -1,0 +1,11 @@
+{
+    "name": "desk-browser-tests",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "playwright test"
+    },
+    "devDependencies": {
+        "playwright": "1.60.0"
+    }
+}

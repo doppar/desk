@@ -215,7 +215,7 @@ class RecordController extends Controller
             'form' => $form,
             'fields' => $fields,
             'values' => array_map(static fn(Field $field): string|array => $field->value($record), $fields),
-            'details' => array_filter($this->details($source, $fields), static fn(Column $column): bool => !isset($related[$column->counts() ?? $column->relation() ?? ''])),
+            'details' => $this->details($source, $fields, $related),
             'schema' => $this->schema($source, $record) + ['versions' => (new FormWriter($form))->versions($record)],
             ...$this->relatedGrids($request, $related, array_values($fields)),
         ]);
@@ -246,19 +246,19 @@ class RecordController extends Controller
             $fresh = $this->find($source, (string) $record->getKey());
 
             if ($fresh === null || !$this->access->allows($source, 'view', $fresh)) {
-                return ['message' => "{$source->singular()} saved.", 'url' => $this->desk->resourceUrl($source)];
+                return ['message' => Words::of(':field saved.', ['field' => $source->singular()]), 'url' => $this->desk->resourceUrl($source)];
             }
 
             $fields = $form->getFieldsFor(false);
             $title = $source->titleOf($fresh);
 
             return [
-                'message' => ($source instanceof SettingsResource ? $source->label() : $source->singular()) . ' saved.',
+                'message' => Words::of(':field saved.', ['field' => $source instanceof SettingsResource ? $source->label() : $source->singular()]),
                 'title' => $title,
                 'actions' => $this->questions($source, $fresh),
                 'values' => array_map(static fn(Field $field): mixed => $field->state($field->value($fresh)), $fields),
                 'versions' => (new FormWriter($form))->versions($fresh),
-                'details' => array_map(static fn(Column $column): string => $column->html($fresh), $this->details($source, $fields)),
+                'details' => array_map(static fn(Column $column): string => $column->html($fresh), $this->details($source, $fields, $this->desk->related($source, $fresh))),
             ];
         });
     }
@@ -471,7 +471,7 @@ class RecordController extends Controller
             $canOpen = $this->find($source, (string) $record->getKey()) !== null && $this->access->allows($source, 'view', $record);
 
             return [
-                'message' => "{$source->singular()} created.",
+                'message' => Words::of(':name created.', ['name' => $source->singular()]),
                 'key' => (string) $record->getKey(),
                 'url' => $canOpen ? $this->desk->recordUrl($source, $record) : $this->desk->resourceUrl($source),
             ];
@@ -611,19 +611,21 @@ class RecordController extends Controller
     }
 
     /**
-     * Get the values of the grid that are not in the form
+     * Get the values of the grid that show neither in the form nor as related rows
      *
      * @param Resource $source
      * @param array<string, Field> $fields
+     * @param array<string, Resource> $related
      * @return array<string, Column>
      */
-    private function details(Resource $source, array $fields): array
+    private function details(Resource $source, array $fields, array $related): array
     {
         $fields = array_filter($fields, static fn(Field $field): bool => !$field instanceof HiddenField);
 
         return array_filter(
             $source->getGrid()->getDetails(),
-            static fn(Column $column): bool => !isset($fields[$column->relation() ?? $column->getName()]) || $column->counts() !== null
+            static fn(Column $column): bool => (!isset($fields[$column->relation() ?? $column->getName()]) || $column->counts() !== null)
+                && !isset($related[$column->counts() ?? $column->relation() ?? ''])
         );
     }
 

@@ -81,3 +81,41 @@ jobs:
           DESK_TEST_DSN: pgsql:host=127.0.0.1;port=5432;dbname=desk
           DESK_TEST_USER: postgres
           DESK_TEST_PASSWORD: desk
+
+  browser:
+    runs-on: ubuntu-24.04
+
+    name: Browser
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: dom, curl, exif, gd, libxml, mbstring, pdo_sqlite, zip
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: |
+          composer update --prefer-dist --no-interaction --no-progress
+          npm install --prefix tests/Browser --no-audit --no-fund
+
+      - name: Execute tests in Chrome
+        run: npm test --prefix tests/Browser
+
+      - name: Keep what the browser showed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-results
+          path: tests/Browser/results
+          retention-days: 7
