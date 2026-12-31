@@ -4,6 +4,7 @@ namespace Doppar\Desk\Tests;
 
 use Doppar\Desk\Account\InvalidInput;
 use Doppar\Desk\Components\GridComponent;
+use Doppar\Desk\Console\LearnCommand;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Form\Draft;
 use Doppar\Desk\Form\DraftStore;
@@ -15,6 +16,8 @@ use Doppar\Desk\Form\InvalidForm;
 use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\History\Change;
 use Doppar\Desk\History\ChangeLog;
+use Doppar\Desk\Meaning\Ledger;
+use Doppar\Desk\Meaning\Meaning;
 use Doppar\Desk\Media\Media;
 use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Pages\Answers;
@@ -40,6 +43,7 @@ use Doppar\Desk\Tests\Support\CountryResource;
 use Doppar\Desk\Tests\Support\Member;
 use Doppar\Desk\Tests\Support\Project;
 use Doppar\Desk\Tests\Support\ProjectResource;
+use Doppar\Desk\Tests\Support\SimpleEngine;
 use Doppar\Desk\Tests\Support\SitePage;
 use Doppar\Desk\Tests\Support\Task;
 use Doppar\Desk\Tests\Support\TaskResource;
@@ -53,6 +57,7 @@ use Phaseolies\Http\Request;
 use Phaseolies\Support\Mail\Contracts\MailInterface;
 use Phaseolies\Support\Mail\MailService;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 
@@ -314,6 +319,23 @@ class TeamTest extends TestCase
         $this->assertNotSame([], $finder->find('Alpha')['groups']);
         $this->assertSame([], $finder->recent(['projects/3', 'tasks/2']));
         $this->assertHides($finder->places());
+    }
+
+    public function test_a_search_by_meaning_stays_in_the_company(): void
+    {
+        $engine = new SimpleEngine();
+        $this->container->instance(Meaning::class, new Meaning($engine, new Ledger()));
+        $command = new CommandTester(new LearnCommand());
+        $command->execute([]);
+
+        $this->assertStringContainsString('4 of 4 rows', $command->getDisplay());
+        $this->assertContains('Alpha. Acme. Peru. ann. Beta', $engine->read);
+        $this->assertContains('Beta. Acme. Chad. bob', $engine->read);
+        $this->assertContains('SECRET two. Globex. Chad. bob. SECRET one. SECRET one', $engine->read);
+        $this->assertSame(['Alpha', 'Beta'], $this->names('projects', 'about:"alpha beta secret one two"'));
+
+        $this->open('globex');
+        $this->assertSame(['SECRET one', 'SECRET two'], $this->names('projects', 'about:"alpha beta secret one two"'));
     }
 
     public function test_history_stays_in_the_company(): void
@@ -655,6 +677,7 @@ class TeamTest extends TestCase
             'Support/ChangesRecords.php' => 'looks if a row that passed the limit is gone',
             'Grid/Sequence.php' => 'the company is a part of the order',
             'Media/MediaLibrary.php' => 'keeps files that any company uses',
+            'Meaning/Meaning.php' => 'learns the rows of every company, and a search only shows those in records()',
             'Form/Fields/FileField.php' => 'keeps files that any row uses',
             'Resource.php' => 'the limit is added in records()',
             'Deleted/DeletedResource.php' => 'the limit is added in records()',

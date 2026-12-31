@@ -762,6 +762,7 @@ class GridComponent extends Component
             'isFirst' => $place === null || ($place === 0 && $this->page === 1),
             'isLast' => $place === null || ($place === count($rows) - 1 && !$hasMore),
             'example' => $this->example(),
+            'words' => $rows === [] ? $query->words() : '',
         ]);
     }
 
@@ -1102,9 +1103,7 @@ class GridComponent extends Component
      */
     private function sortColumn(): string
     {
-        $column = $this->grid()->getColumns()[ltrim($this->sort, '-')] ?? null;
-
-        return $column?->isSortable() ? $this->sort : $this->grid()->getSort();
+        return $this->query()->order($this->sort);
     }
 
     /**

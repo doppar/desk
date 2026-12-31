@@ -10,6 +10,7 @@ use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\Grid\Sequence;
 use Doppar\Desk\History\ChangeLog;
 use Doppar\Desk\History\History;
+use Doppar\Desk\Meaning\Meaning;
 use Doppar\Desk\Overview\Overview;
 use Doppar\Desk\Related\RelatedGrid;
 use Doppar\Desk\Support\Text;
@@ -433,7 +434,7 @@ abstract class Resource
             }
         }
 
-        return $grid;
+        return $grid->meaningFilter(app(Meaning::class)->filterOf($this, $grid));
     }
 
     /**

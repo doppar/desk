@@ -38,6 +38,7 @@
     },
     "suggest": {
         "doppar/ai": "To let people ask for rows in their own words.",
+        "doppar/embeds": "To let people find rows by what they are about.",
         "ext-exif": "To turn photos the right way up in the media library.",
         "ext-gd": "To show small copies of pictures in the media library.",
         "ext-zip": "To export and import Excel files."

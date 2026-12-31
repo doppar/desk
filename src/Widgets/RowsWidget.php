@@ -103,7 +103,8 @@ class RowsWidget extends Widget
         $grid = $resource->getGrid();
         $columns = $this->shown($grid);
         $filter = $this->condition($resource, $scope->text);
-        $rows = array_slice($this->gridQuery($resource, $filter)->page($columns, $this->sort ?? $grid->getSort(), 1, $this->limit), 0, $this->limit);
+        $query = $this->gridQuery($resource, $filter);
+        $rows = array_slice($query->page($columns, $this->sort ?? $query->order(), 1, $this->limit), 0, $this->limit);
 
         return [
             'html' => $rows === [] ? '' : $this->table($scope, $resource, $columns, $rows),

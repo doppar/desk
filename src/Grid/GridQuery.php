@@ -4,7 +4,12 @@ namespace Doppar\Desk\Grid;
 
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Filters\Filter;
+use Doppar\Desk\Grid\Filters\MeaningFilter;
 use Doppar\Desk\Query\Compiler;
+use Doppar\Desk\Query\Nodes\AllOf;
+use Doppar\Desk\Query\Nodes\Condition;
+use Doppar\Desk\Query\Nodes\Node;
+use Doppar\Desk\Query\Nodes\Phrase;
 use Doppar\Desk\Query\ParsedFilter;
 use Doppar\Desk\Query\Parser;
 use Doppar\Desk\Query\Related;
@@ -18,6 +23,8 @@ use Phaseolies\Database\Entity\Query\BaseBuilder;
 
 final class GridQuery
 {
+    public const CLOSEST = '~closest';
+
     /**
      * @var array<string, Filter>
      */
@@ -60,6 +67,52 @@ final class GridQuery
     public function filters(): array
     {
         return $this->filters;
+    }
+
+    /**
+     * Get what to sort by: the column that was asked for, or the closest first after a search by meaning, or the usual column
+     *
+     * @param string $asked
+     * @return string
+     */
+    public function order(string $asked = ''): string
+    {
+        return match (true) {
+            ($this->grid->getColumns()[ltrim($asked, '-')] ?? null)?->isSortable() === true => $asked,
+            $this->meant() !== null => self::CLOSEST,
+            default => $this->grid->getSort(),
+        };
+    }
+
+    /**
+     * Get the loose words of the filter, when the grid can look for their meaning instead
+     *
+     * @return string
+     */
+    public function words(): string
+    {
+        $node = $this->filter->isValid() ? $this->filter->node : null;
+        $words = array_map(
+            static fn(?Node $child): string => $child instanceof Phrase ? $child->text : '',
+            $node instanceof AllOf ? $node->children : [$node]
+        );
+
+        return array_any($this->filters, static fn(Filter $filter): bool => $filter instanceof MeaningFilter) ? implode(' ', array_filter($words)) : '';
+    }
+
+    /**
+     * Get the condition that every row has to be about
+     *
+     * @return Condition|null
+     */
+    private function meant(): ?Condition
+    {
+        $node = $this->filter->isValid() ? $this->filter->node : null;
+
+        return array_find(
+            $node instanceof AllOf ? $node->children : [$node],
+            fn(?Node $child): bool => $child instanceof Condition && ($this->filters[$child->field] ?? null) instanceof MeaningFilter
+        );
     }
 
     /**
@@ -289,6 +342,13 @@ final class GridQuery
         $column = $this->grid->getColumns()[$name] ?? null;
         $direction = $descending ? 'DESC' : 'ASC';
         $sequence = $this->resource->sequence($this->grid);
+        $meant = $sort === self::CLOSEST ? $this->meant() : null;
+
+        if ($meant !== null) {
+            $this->sortByCloseness($query, $meant);
+
+            return;
+        }
 
         if ($sequence !== null && $sequence->column() === $name) {
             $sequence->sort($query, $direction);
@@ -313,6 +373,27 @@ final class GridQuery
         };
 
         $query->orderBy($key, $direction);
+    }
+
+    /**
+     * Sort by how close the meaning of a row is, the closest first
+     *
+     * @param Builder $query
+     * @param Condition $condition
+     * @return void
+     */
+    private function sortByCloseness(Builder $query, Condition $condition): void
+    {
+        $filter = $this->filters[$condition->field];
+        $keys = $filter instanceof MeaningFilter ? $filter->closest($condition) : [];
+        $name = $query->quoteIdentifier($this->keyName());
+
+        if ($keys !== []) {
+            $places = implode(' ', array_map(static fn(int $place): string => "WHEN ? THEN {$place}", array_keys($keys)));
+            $query->orderByRaw("CASE {$name} {$places} ELSE " . count($keys) . ' END ASC', $keys);
+        }
+
+        $query->orderBy($this->keyName(), 'DESC');
     }
 
     /**

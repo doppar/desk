@@ -185,6 +185,9 @@
                     #elseif ($filter !== '')
                         <h2>[[ \Doppar\Desk\Support\Words::of('No :names match this filter', ['names' => \Doppar\Desk\Support\Words::inside($source->label())]) ]]</h2>
                         <p>[[ \Doppar\Desk\Support\Words::of('Remove a part of it, or start again.') ]]</p>
+                        #if ($words !== '')
+                            <button type="button" class="dk-button dk-button--main" data-dk-about="[[ $words ]]">[[! \Doppar\Desk\Support\Icon::svg('idea') !]][[ \Doppar\Desk\Support\Words::of('Find by meaning') ]]</button>
+                        #endif
                         <button type="button" class="dk-button" ripple:call="openView('')">[[ \Doppar\Desk\Support\Words::of('Clear the filter') ]]</button>
                     #else
                         <h2>[[ $grid->getEmptyText() ?? \Doppar\Desk\Support\Words::of('There are no :names yet', ['names' => \Doppar\Desk\Support\Words::inside($source->label())]) ]]</h2>

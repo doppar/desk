@@ -8,6 +8,9 @@ use Doppar\Desk\DeskManager;
 use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\History\Change;
 use Doppar\Desk\History\ChangeLog;
+use Doppar\Desk\Meaning\Engine;
+use Doppar\Desk\Meaning\Ledger;
+use Doppar\Desk\Meaning\Meaning;
 use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Pages\SettingStore;
 use Doppar\Desk\Roles\Roles;
@@ -117,6 +120,7 @@ abstract class TestCase extends BaseTestCase
         $this->container->instance(Roles::class, new Roles());
         $access = new Access($this->guard, app(Roles::class));
         $this->container->instance(Access::class, $access);
+        $this->container->instance(Meaning::class, new Meaning(new Engine(), new Ledger()));
         $this->container->instance(SettingStore::class, new SettingStore());
         $this->container->instance(ViewStore::class, new ViewStore());
         $this->container->instance(ChangeLog::class, new ChangeLog());
@@ -143,7 +147,7 @@ abstract class TestCase extends BaseTestCase
 
     protected function createTables(): void
     {
-        foreach (['desk_team_invitations', 'desk_team_role', 'desk_team_user', 'desk_drafts', 'desk_settings', 'desk_role_user', 'desk_roles', 'desk_media', 'desk_changes', 'article_label', 'articles', 'labels', 'authors', 'desk_views'] as $table) {
+        foreach (['desk_meanings', 'desk_team_invitations', 'desk_team_role', 'desk_team_user', 'desk_drafts', 'desk_settings', 'desk_role_user', 'desk_roles', 'desk_media', 'desk_changes', 'article_label', 'articles', 'labels', 'authors', 'desk_views'] as $table) {
             $this->pdo->exec("DROP TABLE IF EXISTS {$table}");
         }
 

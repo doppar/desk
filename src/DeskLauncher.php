@@ -7,6 +7,7 @@ use Doppar\Desk\Account\ForgetLanguage;
 use Doppar\Desk\Account\Users;
 use Doppar\Desk\Ask\Assistant;
 use Doppar\Desk\Console\GenerateCommand;
+use Doppar\Desk\Console\LearnCommand;
 use Doppar\Desk\Console\MakeAdministratorCommand;
 use Doppar\Desk\Console\MakeDashboardCommand;
 use Doppar\Desk\Console\MakeLanguageCommand;
@@ -31,6 +32,9 @@ use Doppar\Desk\Http\RelatedController;
 use Doppar\Desk\Http\SearchController;
 use Doppar\Desk\Http\TeamController;
 use Doppar\Desk\Http\WidgetController;
+use Doppar\Desk\Meaning\Engine;
+use Doppar\Desk\Meaning\Ledger;
+use Doppar\Desk\Meaning\Meaning;
 use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Pages\SettingStore;
 use Doppar\Desk\Roles\ForgetRoles;
@@ -60,6 +64,7 @@ class DeskLauncher extends ServiceLauncher
         $this->app->singleton(Roles::class, static fn(): Roles => new Roles());
         $this->app->singleton(Teams::class, static fn(): Teams => new Teams());
         $this->app->singleton(ChangeLog::class, static fn(): ChangeLog => new ChangeLog());
+        $this->app->singleton(Meaning::class, static fn(): Meaning => new Meaning(new Engine(), new Ledger()));
         $this->app->singleton(SettingStore::class, static fn(): SettingStore => new SettingStore());
         $this->app->singleton(ViewStore::class, static fn(): ViewStore => new ViewStore());
         $this->app->bind(Access::class, static function (): Access {
@@ -90,7 +95,7 @@ class DeskLauncher extends ServiceLauncher
             __DIR__ . '/../config/desk.php' => config_path('desk.php'),
         ], 'config');
 
-        $this->commands([GenerateCommand::class, MakeResourceCommand::class, MakeDashboardCommand::class, MakePageCommand::class, MakeLanguageCommand::class, MakeAdministratorCommand::class]);
+        $this->commands([GenerateCommand::class, LearnCommand::class, MakeResourceCommand::class, MakeDashboardCommand::class, MakePageCommand::class, MakeLanguageCommand::class, MakeAdministratorCommand::class]);
 
         $this->followUsers();
         $this->registerRoutes();

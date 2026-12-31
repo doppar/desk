@@ -7,6 +7,7 @@ use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Actions\DeleteAction;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Filters\Filter;
+use Doppar\Desk\Grid\Filters\MeaningFilter;
 use Doppar\Desk\Support\Words;
 
 class Grid
@@ -59,6 +60,15 @@ class Grid
      * @var list<string>|bool|null
      */
     protected array|bool|null $quickSearch = null;
+
+    /**
+     * @var list<string>
+     */
+    protected array $meaning = [];
+
+    protected string $meaningName = 'about';
+
+    protected ?MeaningFilter $meaningFilter = null;
 
     protected ?string $emptyText = null;
 
@@ -278,6 +288,34 @@ class Grid
     }
 
     /**
+     * Let people find rows by what these columns mean, with a filter of this name
+     *
+     * @param list<string> $columns
+     * @param string $name
+     * @return static
+     */
+    public function searchByMeaning(array $columns, string $name = 'about'): static
+    {
+        $this->meaning = $columns;
+        $this->meaningName = $name;
+
+        return $this;
+    }
+
+    /**
+     * Set the filter that finds rows by their meaning
+     *
+     * @param MeaningFilter|null $filter
+     * @return static
+     */
+    public function meaningFilter(?MeaningFilter $filter): static
+    {
+        $this->meaningFilter = $filter;
+
+        return $this;
+    }
+
+    /**
      * Get the columns
      *
      * @return array<string, Column>
@@ -314,7 +352,9 @@ class Grid
             }
         }
 
-        return [...$filters, ...$this->filters];
+        $filters = [...$filters, ...$this->filters];
+
+        return $this->meaningFilter === null ? $filters : $filters + [$this->meaningFilter->getName() => $this->meaningFilter];
     }
 
     /**
@@ -355,6 +395,26 @@ class Grid
     public function getQuickSearch(): array|bool|null
     {
         return $this->quickSearch;
+    }
+
+    /**
+     * Get the columns whose meaning is searched
+     *
+     * @return list<string>
+     */
+    public function getMeaning(): array
+    {
+        return $this->meaning;
+    }
+
+    /**
+     * Get the name of the filter that finds rows by their meaning
+     *
+     * @return string
+     */
+    public function getMeaningName(): string
+    {
+        return $this->meaningName;
     }
 
     /**

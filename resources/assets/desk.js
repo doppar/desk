@@ -711,10 +711,13 @@
     settle();
   }
 
+  /** The filter that finds rows by what they are about, when the list has one. */
+  const meaning = () => schema.filters.find((filter) => filter.type === 'meaning');
+
   /** Loose words without quotes, brackets or conditions can be a question. */
   const isPlain = (text) => {
     const terms = readFilter(text);
-    return schema.askable && terms.length > 1 && !/["()]/.test(text) && terms.every((term) => ['word', 'or', 'and'].includes(term.kind) && !term.not);
+    return (schema.askable || meaning()) && terms.length > 1 && !/["()]/.test(text) && terms.every((term) => ['word', 'or', 'and'].includes(term.kind) && !term.not);
   };
 
   /** A sentence is a question, and one or two words are something to search for. */
@@ -757,10 +760,24 @@
     else if (before.filter) toast(say('These rows answer your question.'), 'success', [], undo);
   }
 
+  /** Show the rows that are about what somebody typed, the closest first. */
+  function findAbout(typed) {
+    const { name } = meaning();
+    const others = piecesOf(input().value).filter((piece) => piece.kind !== 'word' && piece.term?.field !== name);
+    const next = [...others.map((piece) => (piece.isWhole ? `(${piece.text})` : piece.text)), `${name}:${quote(typed)}`].join(' ');
+    closeSuggest();
+    draft = null;
+    isWriting = false;
+    clearSelection();
+    search().blur();
+    if (store.get('desk-rules') === 'hidden') store.set('desk-rules', 'shown');
+    call('showAnswer', next, '');
+  }
+
   function submitSearch() {
     const typed = search().value.trim();
     closeSuggest();
-    if (isQuestion(typed)) return askFor(typed);
+    if (isQuestion(typed)) return schema.askable ? askFor(typed) : findAbout(typed);
     applySearch(typed);
     remember();
   }
@@ -795,6 +812,7 @@
       return { way: (first.text.toLowerCase() === 'any') !== term.not ? 'any' : 'none', value: '', values: [] };
     }
     const value = values.join(', ');
+    if (type === 'meaning') return { way: term.not ? 'not' : 'has', value, values };
     const plain = !term.operator || term.operator === '=';
     if (type === 'number' && plain && !term.not && value.includes('..')) return { way: 'between', value, values };
     if (type === 'number' || type === 'date') return { way: !plain ? term.operator : term.not ? 'not' : '=', value, values };
@@ -927,7 +945,7 @@
     if (on) input().focus();
   }
 
-  const glyphs = { select: 'status', relation: 'link', date: 'calendar', number: 'hash', text: 'text' };
+  const glyphs = { select: 'status', relation: 'link', date: 'calendar', number: 'hash', text: 'text', meaning: 'idea' };
 
   /* Popovers */
 
@@ -1069,7 +1087,7 @@
     }, anchor);
   }
 
-  const firstWay = { select: 'is', relation: 'is', date: '=', number: 'between', text: 'has' };
+  const firstWay = { select: 'is', relation: 'is', date: '=', number: 'between', text: 'has', meaning: 'has' };
 
   function openForm(source, anchor) {
     const { filter } = source;
@@ -1084,9 +1102,9 @@
       },
     };
     const isEmpty = () => ['any', 'none'].includes(form.state.way);
-    const { nodes, side, ready, paint: paintBody, width } = { select: optionsForm, relation: optionsForm, date: dateForm, number: numberForm, text: textForm }[filter.type](form);
+    const { nodes, side, ready, paint: paintBody, width } = { select: optionsForm, relation: optionsForm, date: dateForm, number: numberForm, text: textForm, meaning: textForm }[filter.type](form);
     const clear = el('button', { type: 'button', class: 'dk-text-button dk-text-button--quiet', onclick: () => form.put({ way: firstWay[filter.type], value: '', values: [] }) }, say('Clear'));
-    const presence = [['any', say('Has a value')], ['none', say('Is empty')]].map(([way, label]) => el('button', {
+    const presence = (filter.type === 'meaning' ? [] : [['any', say('Has a value')], ['none', say('Is empty')]]).map(([way, label]) => el('button', {
       type: 'button', class: 'dk-pill', 'data-way': way, onclick: () => form.put({ way: form.state.way === way ? firstWay[filter.type] : way, value: '', values: [] }),
     }, label));
     const paint = () => {
@@ -1189,12 +1207,14 @@
     return { button, props: { enterkeyhint: 'done', onkeydown, oninput: () => { button.hidden = false; } } };
   }
 
+  const placeholderOf = (type) => (type === 'meaning' ? say('Say what it is about') : say('Type a word or a phrase'));
+
   function textForm(form) {
     const go = onEnter(() => form.put({ way: ['any', 'none'].includes(form.state.way) ? 'has' : form.state.way, value: box.value }));
-    const text = field({ 'data-first': '', 'aria-label': form.filter.label, placeholder: say('Type a word or a phrase'), value: form.state.value, ...go.props }, { icon: 'search' });
+    const text = field({ 'data-first': '', 'aria-label': form.filter.label, placeholder: placeholderOf(form.filter.type), value: form.state.value, ...go.props }, { icon: 'search' });
     const box = text.querySelector('input');
     text.append(go.button);
-    const ways = operators.text.filter(([way]) => !['any', 'none'].includes(way)).map(([way, label]) => el('button', {
+    const ways = operators[form.filter.type].filter(([way]) => !['any', 'none'].includes(way)).map(([way, label]) => el('button', {
       type: 'button', class: 'dk-option', role: 'radio', 'data-way': way, onclick: () => form.put({ way, value: box.value }),
     }, el('span', {}, words(label)), el('i', { class: 'dk-option__tick', icon: 'check' })));
     const paint = () => {
@@ -1411,12 +1431,17 @@
     const term = termAtCaret();
     let items = [];
     const typedText = field.value.trim();
-    const question = field === search() && isPlain(typedText) ? {
-      group: say('Ask in your own words'), icon: 'spark', label: typedText, hint: isQuestion(typedText) ? 'Enter' : '', pick: () => askFor(typedText),
+    const isAsked = isQuestion(typedText);
+    const about = field === search() && meaning() && typedText.length > 2 && !/["():]/.test(typedText) ? {
+      group: say('Find by meaning'), icon: 'idea', label: typedText, hint: isAsked && !schema.askable ? 'Enter' : '', pick: () => findAbout(typedText),
+    } : null;
+    const question = field === search() && schema.askable && isPlain(typedText) ? {
+      group: say('Ask in your own words'), icon: 'spark', label: typedText, hint: isAsked ? 'Enter' : '', pick: () => askFor(typedText),
     } : null;
 
-    if (question && isQuestion(typedText)) {
-      items = [question, { group: say('Or'), icon: 'search', label: say('Search for these words'), pick: () => { closeSuggest(); applySearch(typedText); remember(); } }];
+    if ((question || about) && isAsked) {
+      items = [question, about].filter(Boolean);
+      items.push({ group: say('Or'), icon: 'search', label: say('Search for these words'), pick: () => { closeSuggest(); applySearch(typedText); remember(); } });
     } else if (term?.kind === 'condition') {
       const filter = filters.get(term.field);
       if (!filter) return closeSuggest();
@@ -1444,12 +1469,12 @@
       }
     }
 
-    if (question && !items.includes(question)) items.unshift(question);
+    if (!isAsked) items.unshift(...[question, about].filter(Boolean));
     if (!items.length) return closeSuggest();
     showSuggest(items);
   }
 
-  const hints = { select: 'options', relation: 'names', date: 'today, 2026-12', number: '>100, 10..50', text: 'words, start*' };
+  const hints = { select: 'options', relation: 'names', date: 'today, 2026-12', number: '>100, 10..50', text: 'words, start*', meaning: '"…"' };
 
   const recentKey = () => `desk-recent:${schema.key}`;
 
@@ -1471,7 +1496,7 @@
     if (filter.type === 'date') {
       return filter.periods.filter((period) => (period.includes(typing) || nameOf(filter, period).toLowerCase().includes(typing.toLowerCase())) && period !== typing).map((period) => ({ group: filter.label, icon: 'calendar', label: nameOf(filter, period), pick: put(period) }));
     }
-    if (filter.type === 'number' || filter.type === 'text') return [];
+    if (['number', 'text', 'meaning'].includes(filter.type)) return [];
     const data = await load('options', { name: filter.name, filter: input().value, search: typing });
     const token = (choice) => (filter.type === 'select' ? choice.value : quote(choice.value));
     return data.options.slice(0, 8)
@@ -2142,6 +2167,7 @@
     relation: [['is', say('is')], ['not', say('is not')], ...presence],
     text: [['has', say('contains')], ['not', say('does not contain')], ['is', say('is exactly')], ['starts', say('starts with')], ['ends', say('ends with')], ...presence],
     number: [['between', say('is between')], ['=', say('is')], ['not', say('is not')], ['>', say('is above')], ['>=', say('is at least')], ['<', say('is below')], ['<=', say('is at most')], ...presence],
+    meaning: [['has', say('is about')], ['not', say('is not about')]],
     date: [['=', say('is in')], ['not', say('is not in')], ['>', say('is after')], ['>=', say('is from')], ['<', say('is before')], ['<=', say('is until')], ...presence],
   };
 
@@ -2182,6 +2208,7 @@
     if (way === 'between') return text === '..' ? '' : `${field}:${text.replace(/\s/g, '')}${text.includes('..') ? '' : '..'}`;
     if (type === 'number' || type === 'date') return `${minus}${field}:${['>', '>=', '<', '<='].includes(way) ? way : ''}${text.replace(/\s/g, '')}`;
     if (type === 'text') return `${minus}${field}:${textValue(way, text)}`;
+    if (type === 'meaning') return `${minus}${field}:${quote(text)}`;
     return `${minus}${field}:${list(text)}`;
   }
 
@@ -2250,8 +2277,8 @@
     const valueOf = (rule) => {
       const kind = kindOf(rule);
       if (['any', 'none'].includes(rule.way)) return el('span', { class: 'dk-build__nothing' });
-      if (kind === 'word' || kind === 'text') {
-        return field({ value: rule.value, 'aria-label': say('Value'), placeholder: say('Type a word or a phrase'), oninput: (event) => { rule.value = event.target.value; write(); }, onchange: show });
+      if (['word', 'text', 'meaning'].includes(kind)) {
+        return field({ value: rule.value, 'aria-label': say('Value'), placeholder: placeholderOf(kind), oninput: (event) => { rule.value = event.target.value; write(); }, onchange: show });
       }
       const filter = filters.get(rule.field);
       if (kind === 'number') {
@@ -2480,6 +2507,7 @@
     else if (hit('[data-dk-clear]')) { commit(''); input().focus(); }
     else if (hit('[data-dk-search-clear]')) { applySearch(''); search().focus(); }
     else if (hit('[data-dk-search-go]')) submitSearch();
+    else if (hit('[data-dk-about]')) findAbout(hit('[data-dk-about]').dataset.dkAbout);
     else if (hit('[data-dk-reset]')) { isText = false; draft = null; commit(''); }
     else if (hit('[data-dk-text]')) setText(!isText);
     else if ((target = hit('[data-dk-filters]'))) {
