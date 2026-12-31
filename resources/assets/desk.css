@@ -1564,6 +1564,7 @@ a.dk-widget__value:focus-visible::after { box-shadow: var(--halo-in); }
 }
 
 @media (max-width: 640px) {
+  .dk-heading { flex-wrap: wrap; }
   .dk-changes > div { grid-template-columns: 72px minmax(0, 1fr) auto; gap: 8px; }
   .dk-topbar__link span { display: none; }
   .dk-widgets { grid-template-columns: minmax(0, 1fr); gap: 16px; }

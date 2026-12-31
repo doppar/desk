@@ -571,6 +571,7 @@ class GridComponent extends Component
             'actionsOf' => fn(Model $record): array => array_values($this->actionsFor($this->access(), $this->source(), $grid->getActions(), $record)),
             'createUrl' => $hasForm && $this->access()->allows($this->source(), 'create') ? $this->desk()->recordUrl($this->source()) : null,
             'editUrl' => fn(Model $record): ?string => $hasForm && $this->canUpdate($record) ? $this->desk()->editUrl($this->source(), $record) : null,
+            'duplicateUrl' => fn(Model $record): ?string => $hasForm && $this->access()->mayDuplicate($this->source(), $record) ? $this->desk()->duplicateUrl($this->source(), $record) : null,
             'parentUrl' => $this->parentUrl(),
             'parentTitle' => $this->parentTitle(),
             'deletedUrl' => $deleted === null ? null : $this->desk()->resourceUrl($deleted),

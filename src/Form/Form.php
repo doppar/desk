@@ -19,6 +19,8 @@ class Form
 
     protected ?Closure $saved = null;
 
+    protected ?Closure $copied = null;
+
     /**
      * Set the fields of a form without sections
      *
@@ -82,6 +84,19 @@ class Form
     public function saved(Closure $saved): static
     {
         $this->saved = $saved;
+
+        return $this;
+    }
+
+    /**
+     * Do something after a row is duplicated, such as to copy what the form does not show
+     *
+     * @param Closure(Model, Model): mixed $copied
+     * @return static
+     */
+    public function copied(Closure $copied): static
+    {
+        $this->copied = $copied;
 
         return $this;
     }
@@ -170,6 +185,20 @@ class Form
     {
         if ($this->saved !== null) {
             ($this->saved)($record, $isNew);
+        }
+    }
+
+    /**
+     * Run the callback that comes after the copy of a row is saved
+     *
+     * @param Model $copy
+     * @param Model $original
+     * @return void
+     */
+    public function afterCopy(Model $copy, Model $original): void
+    {
+        if ($this->copied !== null) {
+            ($this->copied)($copy, $original);
         }
     }
 }

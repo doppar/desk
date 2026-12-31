@@ -28,6 +28,8 @@ abstract class Field implements Entry
 
     protected bool $shown = true;
 
+    protected bool $copied = true;
+
     protected bool $onCreate = true;
 
     protected bool $onEdit = true;
@@ -194,6 +196,18 @@ abstract class Field implements Entry
     public function notShown(): static
     {
         $this->shown = false;
+
+        return $this;
+    }
+
+    /**
+     * Leave the value behind when a row is duplicated
+     *
+     * @return static
+     */
+    public function notCopied(): static
+    {
+        $this->copied = false;
 
         return $this;
     }
@@ -638,5 +652,26 @@ abstract class Field implements Entry
     public function isShown(): bool
     {
         return $this->shown && $this->saved;
+    }
+
+    /**
+     * Determine if the copy of a row takes the value over
+     *
+     * @return bool
+     */
+    public function isCopied(): bool
+    {
+        return $this->copied;
+    }
+
+    /**
+     * Get the value that the copy of a row starts with
+     *
+     * @param Model $original
+     * @return string|list<string>
+     */
+    public function copy(Model $original): string|array
+    {
+        return $this->isUnique() ? $this->initial() : $this->value($original);
     }
 }

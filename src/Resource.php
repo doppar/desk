@@ -41,6 +41,8 @@ abstract class Resource
 
     protected bool $menu = true;
 
+    protected bool $duplicable = true;
+
     /**
      * Describe the grid of the resource
      *
@@ -249,6 +251,16 @@ abstract class Resource
     public function isInMenu(): bool
     {
         return $this->menu;
+    }
+
+    /**
+     * Determine if people may start a new row from one that exists
+     *
+     * @return bool
+     */
+    public function isDuplicable(): bool
+    {
+        return $this->duplicable;
     }
 
     /**

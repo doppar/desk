@@ -69,6 +69,23 @@ final class Presenter
     }
 
     /**
+     * Get the names of the columns and relations that the page of a row shows
+     *
+     * @param Model $record
+     * @return list<string>
+     */
+    public function names(Model $record): array
+    {
+        $fields = $this->fields($record);
+        $entries = array_map(fn(Entry|string $entry): ?Entry => is_string($entry) ? $this->entry($entry, $fields) : $entry, $this->overview($fields)->getEntries());
+
+        return array_map(
+            static fn(Entry $entry): string => $entry instanceof Column ? $entry->relation() ?? $entry->getName() : $entry->getName(),
+            array_values(array_filter($entries, static fn(?Entry $entry): bool => $entry !== null && !($entry instanceof Column && $entry->counts() !== null)))
+        );
+    }
+
+    /**
      * Get a field for a file that the page of a row shows
      *
      * @param Model $record
