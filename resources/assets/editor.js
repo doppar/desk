@@ -53,7 +53,7 @@
     return page.body.innerHTML.trim();
   }
 
-  window.Desk.editor = (entry, changed, { upload, typeOf, fail }) => {
+  window.Desk.editor = (entry, changed, { upload, typeOf, waiting, fail }) => {
     const box = entry.querySelector('[data-control]');
     const text = box.querySelector('.dk-prose');
     const tools = box.dataset.tools.split(',').filter(Boolean);
@@ -102,7 +102,13 @@
       if (buttons.heading && isHere) buttons.heading.firstChild.textContent = STYLES[around('h2, h3, h4, pre')?.nodeName.toLowerCase().replace('h4', 'h3')] || STYLES.p;
     };
     const touch = () => { isTouched = true; cached = null; paint(); changed(); };
-    const show = (html) => { stored = html; isTouched = false; cached = null; text.innerHTML = html; paint(); };
+    const show = (html) => {
+      stored = html;
+      isTouched = false;
+      cached = null;
+      text.innerHTML = html.replaceAll(/ src="(desk:[^"]*)"/g, (all, token) => ` src="${escape(waiting(token))}" data-token="${token}"`);
+      paint();
+    };
 
     /* What the buttons do */
 

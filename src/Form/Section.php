@@ -19,6 +19,11 @@ class Section
     protected array $fields = [];
 
     /**
+     * @var list<array{field: string, values: list<string>}>
+     */
+    protected array $conditions = [];
+
+    /**
      * @param string $title
      */
     final public function __construct(protected string $title = '') {}
@@ -71,6 +76,42 @@ class Section
         $this->fields = $fields;
 
         return $this;
+    }
+
+    /**
+     * Show the section while a field has one of these values
+     *
+     * @param string $field
+     * @param mixed $values
+     * @return static
+     */
+    public function when(string $field, mixed $values): static
+    {
+        $this->conditions[] = self::condition($field, $values);
+
+        return $this;
+    }
+
+    /**
+     * Describe what a field has to be for something else to show
+     *
+     * @param string $field
+     * @param mixed $values
+     * @return array{field: string, values: list<string>}
+     */
+    public static function condition(string $field, mixed $values): array
+    {
+        return ['field' => $field, 'values' => array_values(array_map(Text::plain(...), is_array($values) ? $values : [$values]))];
+    }
+
+    /**
+     * Get what other fields have to be for this section to show
+     *
+     * @return list<array{field: string, values: list<string>}>
+     */
+    public function getConditions(): array
+    {
+        return $this->conditions;
     }
 
     /**
@@ -137,7 +178,9 @@ class Section
         $description = $this->description === null ? '' : '<p>' . Text::escape($this->getDescription()) . '</p>';
         $header = $this->title === '' ? '' : '<header><h2>' . Text::escape($this->getTitle()) . "</h2>{$description}</header>";
 
-        return "<section class=\"dk-section\">{$header}<div class=\"dk-section__fields\">{$fields}</div></section>";
+        $condition = $this->conditions === [] ? '' : ' data-whens="' . Text::escape(json_encode($this->conditions, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)) . '"';
+
+        return "<section class=\"dk-section\"{$condition}>{$header}<div class=\"dk-section__fields\">{$fields}</div></section>";
     }
 
     /**

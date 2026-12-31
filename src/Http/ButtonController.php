@@ -6,7 +6,6 @@ use Doppar\Desk\Form\Fields\Field;
 use Doppar\Desk\Form\Form;
 use Doppar\Desk\Form\FormWriter;
 use Doppar\Desk\Form\InvalidForm;
-use Doppar\Desk\Form\Section;
 use Doppar\Desk\Page;
 use Doppar\Desk\Pages\Answers;
 use Doppar\Desk\Pages\Button;
@@ -36,7 +35,7 @@ class ButtonController extends Controller
         $values = array_map(static fn(Field $field): string|array => $field->initial(), $form->getFieldsFor(true));
 
         return $this->json([
-            'html' => implode('', array_map(static fn(Section $section): string => $section->html($values, true), $form->getSections())),
+            'html' => $form->html($values, true),
             'schema' => [
                 'record' => '',
                 'url' => $this->desk->resourceUrl(new ButtonResource($page, $button)),

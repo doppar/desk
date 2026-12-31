@@ -447,6 +447,21 @@ class RelationField extends Field
     }
 
     /**
+     * Get the HTML that shows a value before it is saved, or nothing when there is no value
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    public function preview(string|array $value): string
+    {
+        $names = array_map(Text::escape(...), $this->items($this->read($value)));
+
+        return $this->isMany() && $names !== []
+            ? '<span class="dk-tags">' . implode('', array_map(static fn(string $name): string => "<span class=\"dk-tag\">{$name}</span>", $names)) . '</span>'
+            : implode('', $names);
+    }
+
+    /**
      * Get what to fill in so that a row has an earlier value again, without the related rows that are gone
      *
      * @param string|list<string> $value

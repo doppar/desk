@@ -210,11 +210,17 @@ class FileField extends Field implements TakesFiles
      * Get what the browser needs to show a value
      *
      * @param string|list<string> $value
-     * @return array{value: string, name: string, size: string, image: bool, web: bool}
+     * @return array{value: string, name: string, size: string, image: bool, web: bool, preview?: string}
      */
     public function state(string|array $value): array
     {
         $value = $this->line($value);
+        $media = str_starts_with($value, MediaLibrary::PREFIX) ? $this->library()->picked($value, $this->disk) : null;
+
+        if ($media !== null) {
+            return ['value' => $value, 'preview' => $this->library()->address($media), 'name' => $media->name] + $this->state($media->path);
+        }
+
         $path = $this->pathTo($value);
         $isPending = str_starts_with($value, Uploads::PREFIX);
 
@@ -534,6 +540,33 @@ class FileField extends Field implements TakesFiles
         });
 
         return '<span class="dk-paper">' . Icon::svg('file') . ($isMissing ? "<b>{$name}</b>" : "<a class=\"dk-link\"{$link}>{$name}</a>") . "<small>{$note}</small></span>";
+    }
+
+    /**
+     * Get the HTML that shows a value before it is saved, or nothing when there is no value
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    public function preview(string|array $value): string
+    {
+        $state = $this->state($value);
+
+        return $state['value'] === '' ? '' : '<span class="dk-paper">' . Icon::svg($state['image'] ? 'image' : 'file') . '<b>' . Text::escape($state['name']) . '</b><small>' . Text::escape($state['size']) . '</small></span>';
+    }
+
+    /**
+     * Bring back the file of an unfinished form, or nothing when it is gone
+     *
+     * @param mixed $value
+     * @return string
+     */
+    public function resume(mixed $value): string
+    {
+        $value = $this->line($this->read($value));
+        $state = $this->state($value);
+
+        return $state['web'] || $state['size'] !== '' ? $value : '';
     }
 
     /**

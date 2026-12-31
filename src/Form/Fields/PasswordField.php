@@ -70,6 +70,27 @@ class PasswordField extends Field
     }
 
     /**
+     * Get the HTML that shows a value before it is saved, or nothing when there is no value
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    public function preview(string|array $value): string
+    {
+        return $value === '' || $value === [] ? '' : '••••••••';
+    }
+
+    /**
+     * Determine if an unfinished form keeps the value
+     *
+     * @return bool
+     */
+    public function isDrafted(): bool
+    {
+        return false;
+    }
+
+    /**
      * Get an empty value, because a password is never shown
      *
      * @param Model $record

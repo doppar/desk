@@ -163,6 +163,11 @@ final class Texts
      */
     private function readForm(Form $form): void
     {
+        foreach ($form->getSteps() as $step) {
+            $step->getTitle();
+            $step->getDescription();
+        }
+
         foreach ($form->getSections() as $section) {
             $section->getTitle();
             $section->getDescription();

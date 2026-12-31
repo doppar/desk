@@ -59,11 +59,14 @@
             <div class="dk-record__body">
                 #foreach ([false, true] as $aside)
                     <div class="[[ $aside ? 'dk-record__aside' : 'dk-record__main' ]]">
-                        #foreach ($form->getSections() as $section)
+                        #foreach ($form->getSteps() === [] ? $form->getSections() : [] as $section)
                             #if ($section->isAside() === $aside)
                                 [[! $section->html($values, false) !]]
                             #endif
                         #endforeach
+                        #if ($form->getSteps() !== [] && !$aside)
+                            [[! $form->html($values, false) !]]
+                        #endif
                     </div>
                 #endforeach
             </div>

@@ -12,6 +12,7 @@ window.Desk.mount = (form, schema, modal = null) => {
   const plain = (text) => text.trim().replace(/\r\n?/g, '\n');
   let versions = schema.versions || {};
   let isSaving = false;
+  let doing = '';
   let isLeaving = false;
   if (modal) {
     form.querySelectorAll('[id^="field-"]').forEach((node) => { node.id = `modal-${node.id}`; });
@@ -204,6 +205,9 @@ window.Desk.mount = (form, schema, modal = null) => {
 
   const upload = (name, file, onprogress, stopped) => sendFile(`${schema.url}/upload?${new URLSearchParams({ name, key: schema.record })}`, file, { onprogress, stops: [stopped, signal] });
 
+  const draft = (isNew && schema.draft) || null;
+  const waiting = (token) => (draft ? `${schema.url}/draft/file?${new URLSearchParams({ v: token })}` : '');
+
   const typeOf = (name) => (name.includes('.') ? name.split('.').pop().toLowerCase() : '');
 
   function fileKind(entry, changed) {
@@ -216,9 +220,9 @@ window.Desk.mount = (form, schema, modal = null) => {
     const chooser = el('input', { type: 'file', accept: types.split(',').map((type) => `.${type}`).join(','), hidden: true, onchange: () => { if (chooser.files[0]) send(chooser.files[0]); chooser.value = ''; } });
     let state = JSON.parse(box.dataset.state);
     let sending = null;
-    let preview = '';
+    let preview = state.preview || '';
 
-    const address = () => (state.web ? state.value : preview || (state.value && !state.value.startsWith('desk:') && (schema.copied || !isNew) ? `${schema.copied || schema.submit}/file?${new URLSearchParams({ name, v: state.value })}` : ''));
+    const address = () => (state.web ? state.value : preview || (state.value?.startsWith('desk:') ? waiting(state.value) : '') || (state.value && !state.value.startsWith('desk:') && (schema.copied || !isNew) ? `${schema.copied || schema.submit}/file?${new URLSearchParams({ name, v: state.value })}` : ''));
     const forget = () => { if (preview.startsWith('blob:')) URL.revokeObjectURL(preview); preview = ''; };
     const paint = () => {
       box.classList.toggle('is-filled', state.value !== '' || sending !== null);
@@ -325,14 +329,16 @@ window.Desk.mount = (form, schema, modal = null) => {
     };
   }
 
-  const richKind = (entry, changed) => window.Desk.editor(entry, changed, { upload, typeOf, fail: (message) => setError(fields.get(entry.dataset.field), message) });
+  const richKind = (entry, changed) => window.Desk.editor(entry, changed, { upload, typeOf, waiting, fail: (message) => setError(fields.get(entry.dataset.field), message) });
 
   const kinds = { ...window.Desk.kinds, file: fileKind, rich: richKind, toggle: toggleKind, radio: radioKind, select: selectKind, relation: relationKind, date: dateKind };
   const make = (entry, changed) => (kinds[entry.dataset.type] || textKind)(entry, changed, { make, textKind, searchBox });
+  const whensOf = (section) => JSON.parse(section?.dataset.whens || '[]');
   const fields = new Map([...form.querySelectorAll('[data-field]')].map((entry) => {
     const name = entry.dataset.field;
     const kind = make(entry, () => change(name));
-    return [name, { ...kind, entry, when: JSON.parse(entry.dataset.when || 'null'), error: entry.querySelector('.dk-entry__error') }];
+    const when = JSON.parse(entry.dataset.when || 'null');
+    return [name, { ...kind, entry, whens: [...(when ? [when] : []), ...whensOf(entry.closest('[data-whens]'))], error: entry.querySelector('.dk-entry__error') }];
   }));
   const read = () => Object.fromEntries([...fields].map(([name, field]) => [name, field.get()]));
   let before = read();
@@ -340,18 +346,21 @@ window.Desk.mount = (form, schema, modal = null) => {
   /* What is shown and what has changed */
 
   function isShown(field) {
-    if (!field.when) return true;
-    const other = fields.get(field.when.field);
-    return isShown(other) && [other.get()].flat().some((value) => field.when.values.includes(value));
+    return field.whens.every((when) => {
+      const other = fields.get(when.field);
+      return isShown(other) && [other.get()].flat().some((value) => when.values.includes(value));
+    });
   }
 
   const isDirty = () => [...fields].some(([name, field]) => !same(field.get(), before[name]) || field.problem?.());
 
   function paint() {
     fields.forEach((field) => { field.entry.hidden = !isShown(field); });
+    form.querySelectorAll('[data-whens]').forEach((section) => { section.hidden = !isShown({ whens: whensOf(section) }); });
+    paintSteps();
     const dirty = isDirty();
     if (find('state')) {
-      find('state').textContent = isSaving ? say('Saving…') : dirty && !isNew ? say('Unsaved changes') : '';
+      find('state').textContent = isSaving ? doing : dirty && !isNew ? say('Unsaved changes') : isKept && !dirty ? say('Draft saved') : '';
       find('state').classList.toggle('is-dirty', dirty && !isNew && !isSaving);
     }
     form.querySelectorAll('[data-dk-submit]').forEach((button) => { button.disabled = isSaving || (!isNew && !dirty); });
@@ -372,6 +381,7 @@ window.Desk.mount = (form, schema, modal = null) => {
     setError(fields.get(name), '');
     writeSlugs(name);
     paint();
+    keepSoon();
   }
 
   form.addEventListener('input', (event) => {
@@ -381,7 +391,7 @@ window.Desk.mount = (form, schema, modal = null) => {
 
   /* A slug follows its source until somebody writes one */
 
-  const slugs = [...form.querySelectorAll('[data-slug]')].filter((box) => !box.closest('[data-cell]')).map((box) => ({ box, name: box.closest('[data-field]').dataset.field, source: box.dataset.slug, isOwn: box.value !== '' && !schema.copied }));
+  const slugs = [...form.querySelectorAll('[data-slug]')].filter((box) => !box.closest('[data-cell]')).map((box) => ({ box, name: box.closest('[data-field]').dataset.field, source: box.dataset.slug, isOwn: box.value !== '' && !schema.copied && !(draft && box.value === slugOf(fields.get(box.dataset.slug)?.get() || '')) }));
   const slugOf = (text) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 
   function writeSlugs(name) {
@@ -394,7 +404,207 @@ window.Desk.mount = (form, schema, modal = null) => {
     });
   }
 
+  /* Steps. A new row takes them one by one, and a row that exists has them all open. */
+
+  const nav = find('steps');
+  const steps = nav ? [...nav.querySelectorAll('[data-dk-step]')].map((tab) => {
+    const panel = form.querySelector(`[data-dk-panel="${tab.dataset.dkStep}"]`);
+    return { key: tab.dataset.dkStep, tab, panel, names: [...fields].filter(([, field]) => panel.contains(field.entry)).map(([name]) => name) };
+  }) : [];
+  const isGuided = isNew && steps.length > 0;
+  const done = new Set();
+  let current = steps[0] || null;
+  let isReturning = false;
+  const shownSteps = () => steps.filter((step) => step.key === 'review' || step.names.some((name) => fields.get(name).entry.dataset.type !== 'hidden' && isShown(fields.get(name))));
+  const isLast = () => !isGuided || current === shownSteps().at(-1);
+  const back = isGuided ? el('button', { type: 'button', class: 'dk-button', 'data-dk-back': '', 'aria-label': say('Back'), onclick: () => { const shown = shownSteps(); go(shown[shown.indexOf(current) - 1]); } }, el('i', { icon: 'arrow-left' }).firstChild, el('span', {}, say('Back'))) : null;
+  const next = isGuided ? el('button', { type: 'button', class: 'dk-button dk-button--main', 'data-dk-next': '', onclick: () => forward() }) : null;
+
+  function paintSteps() {
+    if (!nav) return;
+    const shown = shownSteps();
+    if (!shown.includes(current)) [current] = shown;
+    const place = shown.indexOf(current);
+    steps.forEach((step) => {
+      const at = shown.indexOf(step);
+      step.tab.parentElement.hidden = at < 0;
+      step.panel.hidden = step !== current;
+      step.tab.disabled = isGuided && !shown.slice(0, Math.max(0, at)).every((other) => done.has(other));
+      step.tab.classList.toggle('is-done', isGuided && done.has(step) && step !== current);
+      step.tab.classList.toggle('is-wrong', step.names.some((name) => !fields.get(name).error.hidden));
+      step === current ? step.tab.setAttribute('aria-current', 'step') : step.tab.removeAttribute('aria-current');
+    });
+    const now = say('Step :now of :all', { now: number.format(place + 1), all: number.format(shown.length) });
+    if (find('now').textContent !== now) find('now').textContent = now;
+    if (!isGuided) return;
+    back.hidden = place <= 0;
+    next.hidden = isLast();
+    next.textContent = isReturning ? say('Back to the review') : say('Next');
+    back.disabled = next.disabled = isSaving;
+    form.querySelectorAll('[data-dk-submit]').forEach((button) => { button.hidden = !isLast(); });
+  }
+
+  function go(step, hasFocus = true) {
+    if (!step || isSaving) return;
+    closePop();
+    if (step.key === 'review') isReturning = false;
+    else if (current?.key === 'review') isReturning = true;
+    current = step;
+    isMoved = true;
+    paint();
+    keepSoon();
+    (form.querySelector('.dk-resume') || nav).scrollIntoView({ block: 'start' });
+    step.tab.scrollIntoView({ block: 'nearest', inline: 'center' });
+    if (!hasFocus) return;
+    if (step.key === 'review') {
+      step.panel.tabIndex = -1;
+      step.panel.focus({ preventScroll: true });
+    }
+    else firstField()?.focus();
+  }
+
+  const firstField = () => [...fields.values()].find((field) => !field.mark.disabled && isShown(field) && (!current || current.panel.contains(field.entry)));
+
+  async function forward(target = null) {
+    if (isSaving) return;
+    const shown = shownSteps();
+    const step = current;
+    const wanted = target || (isReturning ? shown.at(-1) : shown[shown.indexOf(step) + 1]);
+    const isReview = wanted.key === 'review';
+    const values = shownFields();
+    const wrong = problemsOf(isReview ? values : values.filter(([name]) => step.names.includes(name)));
+    if (Object.keys(wrong).length) return void showErrors(wrong, say('One field needs your attention.'));
+
+    step.panel.inert = true;
+    const { status, data } = await deliver(`${schema.url}/check`, { name: isReview ? 'review' : step.key, original: schema.original || '', values: valuesOf(values) }, say('Checking…'));
+    step.panel.inert = false;
+    if (signal.aborted) return;
+    if (data.errors) return void showErrors(data.errors, data.message);
+    if (status !== 200) return void toast(data.message, 'danger');
+    (isReview ? shown.slice(0, -1) : [step]).forEach((other) => done.add(other));
+    if (isReview) {
+      wanted.panel.innerHTML = data.html.replaceAll(/ src="(desk:[^"]*)"/g, ' data-token="$1"');
+      wanted.panel.querySelectorAll('img[data-token]').forEach((image) => {
+        image.src = form.querySelector(`.dk-step:not([data-dk-panel="review"]) img[data-token="${CSS.escape(image.dataset.token)}"]`)?.src || waiting(image.dataset.token);
+      });
+    }
+    go(wanted);
+  }
+
+  nav?.addEventListener('click', (event) => {
+    const step = steps.find(({ tab }) => tab === event.target.closest('[data-dk-step]'));
+    if (!step || step === current || isSaving) return;
+    if (isGuided && current.key !== 'review' && steps.indexOf(step) > steps.indexOf(current)) forward(step);
+    else go(step);
+  }, { signal });
+  if (isGuided) {
+    const submit = find('submit');
+    submit.before(back, next);
+    signal.addEventListener('abort', () => { back.remove(); next.remove(); });
+    form.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-dk-to]');
+      if (button) go(steps.find((step) => step.key === button.dataset.dkTo));
+    }, { signal });
+  }
+
+  /* What somebody filled in is kept until the row is created */
+
+  let isMoved = false;
+  let isKept = false;
+  let keeping = null;
+  let timer = 0;
+  const stepKey = () => (current?.key === 'review' ? steps.filter((step) => done.has(step)).at(-1)?.key : current?.key) || '';
+  const sendDraft = (extra) => {
+    const values = read();
+    isMoved = false;
+    return post(`${schema.url}/draft`, { values, step: stepKey() }, extra).catch(() => ({ status: 0, data: {} })).then(({ status, data }) => {
+      if (status === 200) { before = values; isKept = data.kept; }
+      return status === 200;
+    });
+  };
+  const keepSoon = () => {
+    if (!draft) return;
+    clearTimeout(timer);
+    timer = setTimeout(keep, 1200);
+  };
+
+  /** Keep the draft now, and tell if nothing would be lost by leaving. */
+  async function keep() {
+    clearTimeout(timer);
+    if (keeping) await keeping;
+    if (!draft || isSaving || signal.aborted) return false;
+    if (isDirty() || isMoved) {
+      keeping = sendDraft();
+      await keeping;
+      keeping = null;
+      if (!signal.aborted) paint();
+    }
+    return !isDirty();
+  }
+
+  /** Send the draft while the page goes away. A browser takes only so much at that moment. */
+  function keepAtOnce() {
+    if (!draft || isLeaving || isSaving || signal.aborted || !(isDirty() || isMoved)) return;
+    clearTimeout(timer);
+    const values = read();
+    if (new Blob([JSON.stringify(values)]).size > 60000) return;
+    const last = before;
+    before = values;
+    sendDraft({ keepalive: true }).then((isSent) => { if (!isSent) before = last; });
+  }
+
+  async function startOver() {
+    if (!(await ask({ title: say('Start over?'), text: say('What you filled in so far will be removed.'), button: say('Start over'), danger: true }))) return;
+    clearTimeout(timer);
+    if (keeping) await keeping;
+    const { status, data } = await post(`${schema.url}/draft/delete`, {}).catch(() => ({ status: 0, data: { message: say('There is no connection. Nothing was changed.') } }));
+    if (status !== 200) return void toast(data.message, 'danger');
+    isLeaving = true;
+    if (modal) modal.restart();
+    else leave(location.href);
+  }
+
+  if (draft) {
+    signal.addEventListener('abort', () => clearTimeout(timer));
+    window.addEventListener('pagehide', keepAtOnce, { signal });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keepAtOnce(); }, { signal });
+  }
+  if (draft?.saved) {
+    (modal ? form.querySelector('.dk-modal') : form.querySelector('.dk-record__main')).prepend(el('div', { class: 'dk-resume' },
+      el('i', { icon: 'clock' }).firstChild, el('p', {}, el('b', {}, say('You can go on where you stopped.')), ' ', say('Last change: :time', { time: draft.saved })),
+      el('button', { type: 'button', class: 'dk-text-button', onclick: startOver }, say('Start over'))));
+    const shown = shownSteps();
+    const at = shown.findIndex((step) => step.key === draft.step);
+    if (at > 0) {
+      shown.slice(0, at).forEach((step) => done.add(step));
+      current = shown[at];
+    }
+  }
+
   /* Sending */
+
+  const shownFields = () => [...fields].filter(([, field]) => isShown(field));
+  const valuesOf = (some) => Object.fromEntries(some.map(([name, field]) => [name, field.get()]));
+  const problemsOf = (some) => Object.fromEntries(some.map(([name, field]) => [name, field.problem?.() || '']).filter(([, problem]) => problem));
+
+  async function deliver(url, body, what) {
+    const focused = document.activeElement;
+    doing = what;
+    isSaving = true;
+    hold(true);
+    paint();
+    let answer;
+    try {
+      answer = await post(url, body);
+    } catch {
+      answer = { status: 0, data: { message: say('There is no connection. Nothing was saved.') } };
+    }
+    isSaving = false;
+    hold(false);
+    if (modal) focused?.focus();
+    paint();
+    return answer;
+  }
 
   function leave(url, message = '', undo = []) {
     isLeaving = true;
@@ -407,6 +617,10 @@ window.Desk.mount = (form, schema, modal = null) => {
     fields.forEach((field, name) => setError(field, errors[name] || ''));
     const [first] = [...fields.entries()].filter(([name]) => errors[name]);
     toast(message, 'danger');
+    const step = steps.find((item) => first && item.names.includes(first[0]));
+    steps.filter((item) => item.names.some((name) => errors[name])).forEach((item) => done.delete(item));
+    if (step && step !== current) go(step, false);
+    paint();
     first?.[1].focus();
     first?.[1].entry.scrollIntoView({ block: 'center' });
   }
@@ -414,26 +628,14 @@ window.Desk.mount = (form, schema, modal = null) => {
   async function save(again = false, force = false) {
     if (isSaving || (!isNew && !isDirty())) return;
     closePop();
-    const shown = [...fields].filter(([, field]) => isShown(field));
-    const wrong = Object.fromEntries(shown.map(([name, field]) => [name, field.problem?.() || '']).filter(([, problem]) => problem));
+    const shown = shownFields();
+    const wrong = problemsOf(shown);
     if (Object.keys(wrong).length) return void showErrors(wrong, say('One field needs your attention.'));
 
+    clearTimeout(timer);
+    if (keeping) await keeping;
     const sent = read();
-    const focused = document.activeElement;
-    isSaving = true;
-    hold(true);
-    paint();
-    let answer;
-    try {
-      answer = await post(schema.submit, { values: Object.fromEntries(shown.map(([name]) => [name, sent[name]])), versions, force });
-    } catch {
-      answer = { status: 0, data: { message: say('There is no connection. Nothing was saved.') } };
-    }
-    isSaving = false;
-    hold(false);
-    if (modal) focused?.focus();
-    paint();
-    const { status, data } = answer;
+    const { status, data } = await deliver(schema.submit, { values: valuesOf(shown), versions, force }, say('Saving…'));
 
     if (status === 409) {
       if (await ask({ title: say('Changed by somebody else'), text: `${data.message} ${say('Do you want to replace it with what you wrote?')}`, button: say('Replace it') })) save(again, true);
@@ -480,7 +682,7 @@ window.Desk.mount = (form, schema, modal = null) => {
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    save();
+    isLast() ? save() : forward();
   }, { signal });
   form.querySelector('[data-dk-submit="again"]')?.addEventListener('click', () => save(true), { signal });
   find('discard')?.addEventListener('click', discard);
@@ -553,17 +755,22 @@ window.Desk.mount = (form, schema, modal = null) => {
   document.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' && topDialog() === form.closest('dialog')) {
       event.preventDefault();
-      if (find('submit')) save();
+      if (!isLast()) keep().then((isSafe) => { if (isSafe) toast(say('Draft saved')); });
+      else if (find('submit')) save();
     }
   }, { signal });
   ['dragover', 'drop'].forEach((name) => window.addEventListener(name, (event) => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); }, { signal }));
-  window.addEventListener('beforeunload', (event) => { if (!isLeaving && fields.size && isDirty()) event.preventDefault(); }, { signal });
+  window.addEventListener('beforeunload', (event) => {
+    keepAtOnce();
+    if (!isLeaving && fields.size && isDirty()) event.preventDefault();
+  }, { signal });
   window.addEventListener('pageshow', (event) => { if (event.persisted) isLeaving = false; }, { signal });
 
   if (find('list')) find('list').href += memory.get(`desk-list:${schema.url}`) || '';
-  if (isNew) [...fields.values()].find((field) => !field.mark.disabled)?.focus();
   paint();
-  return { isDirty, isSaving: () => isSaving, stop: () => alive.abort() };
+  form.classList.add('is-ready');
+  if (isNew) firstField()?.focus();
+  return { isDirty, keep, isKept: () => isKept, isSaving: () => isSaving, stop: () => alive.abort() };
 };
 
 if (document.querySelector('[data-dk-form]')) window.Desk.form = window.Desk.mount(document.querySelector('[data-dk-form]'), window.Desk.schema);
