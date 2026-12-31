@@ -5,8 +5,9 @@ namespace Doppar\Desk\Widgets;
 use Doppar\Desk\Dashboard;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Support\Access;
-use Doppar\Desk\Support\Period;
 use Doppar\Desk\Support\Languages;
+use Doppar\Desk\Support\Period;
+use Doppar\Desk\Teams\Teams;
 
 final class Board
 {
@@ -153,7 +154,7 @@ final class Board
             return $read();
         }
 
-        $parts = [$this->slug, $this->access->userId(), $widget->getName(), $widget->isDated() ? $period . date('Y-m-d') : '', app(Languages::class)->current()];
+        $parts = [$this->slug, $this->access->userId(), $widget->getName(), $widget->isDated() ? $period . date('Y-m-d') : '', app(Languages::class)->current(), app(Teams::class)->current()?->getKey()];
 
         return (array) cache()->stash('desk-widget-' . md5(serialize($parts)), $widget->getRemember(), $read);
     }

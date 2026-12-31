@@ -11,6 +11,7 @@ use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Pages\SettingStore;
 use Doppar\Desk\Roles\Roles;
 use Doppar\Desk\Support\Access;
+use Doppar\Desk\Teams\Teams;
 use Doppar\Desk\Tests\Support\Article;
 use Doppar\Desk\Tests\Support\ArticleResource;
 use Doppar\Desk\Tests\Support\TestContainer;
@@ -110,6 +111,7 @@ abstract class TestCase extends BaseTestCase
         $this->guard->resolveUserUsing(static fn(): object => (object) ['id' => 7]);
         $this->guard->define('viewDesk', static fn(object $user): bool => true);
 
+        $this->container->instance(Teams::class, new Teams());
         $this->container->instance(Roles::class, new Roles());
         $access = new Access($this->guard, app(Roles::class));
         $this->container->instance(Access::class, $access);
@@ -139,7 +141,7 @@ abstract class TestCase extends BaseTestCase
 
     protected function createTables(): void
     {
-        foreach (['desk_drafts', 'desk_settings', 'desk_role_user', 'desk_roles', 'desk_media', 'desk_changes', 'article_label', 'articles', 'labels', 'authors', 'desk_views'] as $table) {
+        foreach (['desk_team_invitations', 'desk_team_role', 'desk_team_user', 'desk_drafts', 'desk_settings', 'desk_role_user', 'desk_roles', 'desk_media', 'desk_changes', 'article_label', 'articles', 'labels', 'authors', 'desk_views'] as $table) {
             $this->pdo->exec("DROP TABLE IF EXISTS {$table}");
         }
 

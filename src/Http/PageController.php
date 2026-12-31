@@ -19,9 +19,10 @@ use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Roles\RoleResource;
 use Doppar\Desk\Roles\Roles;
+use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\MembersPage;
 use Doppar\Desk\Widgets\Board;
 use Doppar\Desk\Widgets\Widget;
-use Doppar\Desk\Support\Words;
 use Doppar\Ripple\Facade\Ripple;
 use Phaseolies\Application;
 use Phaseolies\Http\Exceptions\HttpException;
@@ -35,9 +36,10 @@ class PageController extends Controller
      * Show the dashboard
      *
      * @param Request $request
+     * @param string $team
      * @return Response
      */
-    public function home(Request $request): Response
+    public function home(Request $request, string $team = ''): Response
     {
         $this->authorize();
         $board = $this->desk->board();
@@ -52,7 +54,7 @@ class PageController extends Controller
             'period' => $period,
             'hasWelcome' => $board->hasWelcome() || $widgets === [],
             'schema' => ['url' => $this->desk->url(Board::SLUG), 'period' => $period],
-            'isNew' => !$this->desk->hasOwnResources() && $this->desk->allPages() === [],
+            'isNew' => !$this->desk->hasOwnResources() && array_filter($this->desk->allPages(), static fn(Page $page): bool => !$page instanceof MembersPage) === [],
             'isShut' => app(Roles::class)->isActive() && $this->desk->visible() === [] && $this->desk->visiblePages() === [],
             'release' => $this->release(),
         ]);
@@ -63,9 +65,10 @@ class PageController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return Response|JsonResponse
      */
-    public function show(Request $request, string $resource): Response|JsonResponse
+    public function show(Request $request, string $resource, string $team = ''): Response|JsonResponse
     {
         $this->authorize();
 
@@ -107,9 +110,10 @@ class PageController extends Controller
      *
      * @param string $resource
      * @param string $name
+     * @param string $team
      * @return JsonResponse
      */
-    public function grid(string $resource, string $name): JsonResponse
+    public function grid(string $resource, string $name, string $team = ''): JsonResponse
     {
         ['grid' => $grid, 'resource' => $source] = $this->desk->grids($this->ownPage($resource))[$name]
             ?? throw HttpException::fromStatusCode(404, Words::of('Page not found.'));
@@ -173,7 +177,7 @@ class PageController extends Controller
      */
     private function settings(Page $page): array
     {
-        $base = ['url' => $this->desk->url($page->slug()), 'widgets' => $this->desk->url("{$page->slug()}/widgets"), 'record' => $page->slug()];
+        $base = ['url' => $this->desk->url($page->slug()), 'widgets' => $this->desk->url("{$page->slug()}/widgets"), 'record' => $page->settings()->key()];
         $empty = ['needsTable' => false, 'form' => new Form(), 'values' => [], 'canSave' => false, 'schema' => $base];
 
         if (!$page->hasForm()) {

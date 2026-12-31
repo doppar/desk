@@ -265,7 +265,7 @@ final class Tracker
                 }
             }
 
-            $place->items(array_values(array_unique($keys)));
+            $place->items($place->trust(array_values(array_unique($keys))));
         }
     }
 }

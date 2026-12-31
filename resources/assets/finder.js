@@ -6,7 +6,7 @@
   const { say, sayMany, listed, el, icons, schema, store, load, closePop, openModal, topDialog } = window.Desk;
   const base = opener.dataset.finder;
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
-  const RECENT = 'desk-recent-rows';
+  const RECENT = ['desk-recent-rows', base.match(/\/team\/([^/]+)$/)?.[1]].filter(Boolean).join(':');
   const LIMIT = 6;
   let dialog = null;
 

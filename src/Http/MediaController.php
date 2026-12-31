@@ -39,9 +39,10 @@ class MediaController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function index(Request $request, string $resource): JsonResponse
+    public function index(Request $request, string $resource, string $team = ''): JsonResponse
     {
         $this->open($resource);
         $sort = $this->text($request, 'sort');
@@ -78,9 +79,10 @@ class MediaController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function store(Request $request, string $resource): JsonResponse
+    public function store(Request $request, string $resource, string $team = ''): JsonResponse
     {
         $this->open($resource);
         $this->permit('create', null, Words::of('You may not add files.'));
@@ -100,9 +102,10 @@ class MediaController extends Controller
      *
      * @param string $resource
      * @param string $id
+     * @param string $team
      * @return JsonResponse
      */
-    public function show(string $resource, string $id): JsonResponse
+    public function show(string $resource, string $id, string $team = ''): JsonResponse
     {
         $media = $this->file($resource, $id);
         $library = $this->desk->media();
@@ -124,9 +127,10 @@ class MediaController extends Controller
      * @param Request $request
      * @param string $resource
      * @param string $id
+     * @param string $team
      * @return JsonResponse
      */
-    public function update(Request $request, string $resource, string $id): JsonResponse
+    public function update(Request $request, string $resource, string $id, string $team = ''): JsonResponse
     {
         $media = $this->file($resource, $id);
         $this->permit('update', $media, Words::of('You may not change this file.'));
@@ -147,9 +151,10 @@ class MediaController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function move(Request $request, string $resource): JsonResponse
+    public function move(Request $request, string $resource, string $team = ''): JsonResponse
     {
         $files = $this->chosen($request, $resource, 'update', Words::of('You may not change these files.'));
         $folder = $this->line($this->body($request)['folder'] ?? '', 100);
@@ -170,9 +175,10 @@ class MediaController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function destroy(Request $request, string $resource): JsonResponse
+    public function destroy(Request $request, string $resource, string $team = ''): JsonResponse
     {
         $files = $this->chosen($request, $resource, 'delete', Words::of('You may not delete these files.'));
         $used = array_map(static fn(Media $media): int => (int) $media->id, $this->usage->used($files));
@@ -198,9 +204,10 @@ class MediaController extends Controller
      * @param Request $request
      * @param string $resource
      * @param string $id
+     * @param string $team
      * @return BinaryFileResponse
      */
-    public function content(Request $request, string $resource, string $id): BinaryFileResponse
+    public function content(Request $request, string $resource, string $id, string $team = ''): BinaryFileResponse
     {
         $path = $this->library->pathOf($this->file($resource, $id), $this->text($request, 'small') !== '')
             ?? throw HttpException::fromStatusCode(404, Words::of('File not found.'));

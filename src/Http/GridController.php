@@ -17,9 +17,10 @@ class GridController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function options(Request $request, string $resource): JsonResponse
+    public function options(Request $request, string $resource, string $team = ''): JsonResponse
     {
         $source = $this->resource($resource);
         $query = new GridQuery($source, $source->getGrid(), $this->text($request, 'filter'));
@@ -34,9 +35,10 @@ class GridController extends Controller
      *
      * @param string $resource
      * @param ViewStore $store
+     * @param string $team
      * @return JsonResponse
      */
-    public function counts(string $resource, ViewStore $store): JsonResponse
+    public function counts(string $resource, ViewStore $store, string $team = ''): JsonResponse
     {
         $source = $this->resource($resource);
         $grid = $source->getGrid();
@@ -47,7 +49,7 @@ class GridController extends Controller
             return $this->json(['counts' => (object) [], 'deleted' => null]);
         }
 
-        $deleted = $this->desk->deleted($source)?->query()->count();
+        $deleted = $this->desk->deleted($source)?->records()->count();
 
         if ($views === [] && !$source instanceof RelatedResource) {
             return $this->json(['counts' => (object) [], 'deleted' => $deleted]);
@@ -68,9 +70,10 @@ class GridController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function count(Request $request, string $resource): JsonResponse
+    public function count(Request $request, string $resource, string $team = ''): JsonResponse
     {
         $source = $this->resource($resource);
         $grid = $source->getGrid();
@@ -84,9 +87,10 @@ class GridController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function tree(Request $request, string $resource): JsonResponse
+    public function tree(Request $request, string $resource, string $team = ''): JsonResponse
     {
         $this->resource($resource);
 
@@ -98,9 +102,10 @@ class GridController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function question(Request $request, string $resource): JsonResponse
+    public function question(Request $request, string $resource, string $team = ''): JsonResponse
     {
         $action = $this->resource($resource)->getGrid()->getActions()[$this->text($request, 'name')] ?? null;
 

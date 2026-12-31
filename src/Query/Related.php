@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Query;
 
 use Closure;
+use Doppar\Desk\Teams\Boundary;
 use Phaseolies\Database\Database;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
@@ -31,7 +32,8 @@ final class Related
         $model = $query->getModel();
 
         if (!self::isPlain($model, $relation)) {
-            $present ? $query->present($relation, $match) : $query->absent($relation, $match);
+            $inside = self::inside($model, $match);
+            $present ? $query->present($relation, $inside) : $query->absent($relation, $inside);
 
             return;
         }
@@ -58,6 +60,23 @@ final class Related
     }
 
     /**
+     * Add the limit of the company that is open to a match
+     *
+     * @param Model $model
+     * @param Closure(Builder): mixed|null $match
+     * @return Closure(Builder): mixed|null
+     */
+    private static function inside(Model $model, ?Closure $match): ?Closure
+    {
+        $limit = app(Boundary::class)->forRelated($model);
+
+        return $limit === null || $match === null ? $match ?? $limit : static function (Builder $related) use ($limit, $match): void {
+            $match($related);
+            $limit($related);
+        };
+    }
+
+    /**
      * Get the keys that the related rows point at
      *
      * @param Model $model
@@ -68,7 +87,7 @@ final class Related
     {
         $related = self::entity($model);
         $foreignKey = $model->getLastForeignKey();
-        $rows = $related->newQuery();
+        $rows = app(Boundary::class)->limitRelated($related->newQuery(), $model);
 
         if ($match !== null) {
             $rows->whereNested($match);
@@ -83,7 +102,7 @@ final class Related
             ->select($foreignKey)
             ->whereNotNull($foreignKey);
 
-        return $match === null && $related->getSoftDeleteColumn() === null
+        return $match === null && $related->getSoftDeleteColumn() === null && $rows->toSql() === $related->newQuery()->toSql()
             ? $links
             : $links->whereIn((string) $model->getLastRelatedKey(), $rows->select($related->getKeyName()));
     }

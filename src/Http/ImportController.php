@@ -9,6 +9,7 @@ use Doppar\Desk\Resource;
 use Doppar\Desk\Sheets\CsvWriter;
 use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Teams;
 use Phaseolies\Http\Exceptions\HttpException;
 use Phaseolies\Http\Request;
 use Phaseolies\Http\Response;
@@ -22,9 +23,10 @@ class ImportController extends Controller
      * Send an empty file with the right titles
      *
      * @param string $resource
+     * @param string $team
      * @return Response
      */
-    public function example(string $resource): Response
+    public function example(string $resource, string $team = ''): Response
     {
         $source = $this->importable($resource);
         $titles = [];
@@ -41,9 +43,10 @@ class ImportController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function store(Request $request, string $resource): JsonResponse
+    public function store(Request $request, string $resource, string $team = ''): JsonResponse
     {
         $source = $this->importable($resource);
         $file = $request->file('file');
@@ -59,7 +62,7 @@ class ImportController extends Controller
         return $this->attempt(function () use ($source, $file): array {
             set_time_limit(0);
             $importer = new Importer($source, $this->access);
-            $kept = ImportFile::receive($file->getPathname(), (string) $this->access->userId(), $source->path());
+            $kept = ImportFile::receive($file->getPathname(), (string) $this->access->userId(), app(Teams::class)->scoped($source->path()));
 
             return [
                 ...$kept->describe(),
@@ -75,9 +78,10 @@ class ImportController extends Controller
      * @param Request $request
      * @param string $resource
      * @param string $token
+     * @param string $team
      * @return JsonResponse
      */
-    public function update(Request $request, string $resource, string $token): JsonResponse
+    public function update(Request $request, string $resource, string $token, string $team = ''): JsonResponse
     {
         $source = $this->importable($resource);
 
@@ -103,12 +107,13 @@ class ImportController extends Controller
      *
      * @param string $resource
      * @param string $token
+     * @param string $team
      * @return Response
      */
-    public function problems(string $resource, string $token): Response
+    public function problems(string $resource, string $token, string $team = ''): Response
     {
         $source = $this->importable($resource);
-        $file = ImportFile::open($token, (string) $this->access->userId(), $source->path())
+        $file = ImportFile::open($token, (string) $this->access->userId(), app(Teams::class)->scoped($source->path()))
             ?? throw HttpException::fromStatusCode(404, Words::of('Page not found.'));
 
         return $this->csv((Text::slug(Words::untranslated($source->label(...))) ?: 'rows') . '-problems', $file->writeProblems(...));
@@ -140,7 +145,7 @@ class ImportController extends Controller
      */
     private function open(Resource $source, string $token): ImportFile
     {
-        return ImportFile::open($token, (string) $this->access->userId(), $source->path())
+        return ImportFile::open($token, (string) $this->access->userId(), app(Teams::class)->scoped($source->path()))
             ?? throw new \InvalidArgumentException(Words::of('The file is gone. Choose it again.'));
     }
 

@@ -20,9 +20,10 @@ class ExportController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return Response
      */
-    public function store(Request $request, string $resource): Response
+    public function store(Request $request, string $resource, string $team = ''): Response
     {
         $source = $this->resource($resource);
         $grid = $source->getGrid();

@@ -34,7 +34,7 @@ class SettingStore
      */
     public function get(Page $page, string $name, mixed $default = null): mixed
     {
-        return $this->stored($page->slug())[$name] ?? $default ?? $page->settings()->defaults()[$name] ?? null;
+        return $this->stored($page->settings()->key())[$name] ?? $default ?? $page->settings()->defaults()[$name] ?? null;
     }
 
     /**
@@ -47,7 +47,7 @@ class SettingStore
     {
         $defaults = $page->settings()->defaults();
 
-        return array_intersect_key($this->stored($page->slug()), $defaults) + $defaults;
+        return array_intersect_key($this->stored($page->settings()->key()), $defaults) + $defaults;
     }
 
     /**
@@ -63,28 +63,28 @@ class SettingStore
     /**
      * Read the settings of a page once per request, and every time in a command that keeps running
      *
-     * @param string $slug
+     * @param string $key
      * @return array<string, mixed>
      */
-    private function stored(string $slug): array
+    private function stored(string $key): array
     {
-        if (!isset($this->values[$slug]) || PHP_SAPI === 'cli') {
-            $this->values[$slug] = $this->read($slug);
+        if (!isset($this->values[$key]) || PHP_SAPI === 'cli') {
+            $this->values[$key] = $this->read($key);
         }
 
-        return $this->values[$slug];
+        return $this->values[$key];
     }
 
     /**
      * Read the settings of a page, or nothing while the migration has not run
      *
-     * @param string $slug
+     * @param string $key
      * @return array<string, mixed>
      */
-    private function read(string $slug): array
+    private function read(string $key): array
     {
         try {
-            $setting = (new Setting())->newQuery()->where('page', $slug)->first();
+            $setting = (new Setting())->newQuery()->where('page', $key)->first();
         } catch (\PDOException $exception) {
             return Table::exists(new Setting()) ? throw $exception : [];
         }

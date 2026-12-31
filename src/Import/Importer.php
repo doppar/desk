@@ -212,7 +212,7 @@ final class Importer
             return null;
         }
 
-        $query = $this->resource->query();
+        $query = $this->resource->records();
         $grid = new GridQuery($this->resource, $this->resource->getGrid());
 
         if ($by === self::KEY) {

@@ -3,14 +3,30 @@
 namespace Doppar\Desk\Form\Fields;
 
 use Doppar\Desk\DeskManager;
+use Doppar\Desk\Pages\Answers;
 use Doppar\Desk\Roles\Role;
 use Doppar\Desk\Roles\Roles;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Teams;
 use Phaseolies\Database\Entity\Model;
 
 class RolesField extends MultiSelectField
 {
+    private bool $isOfTeam = false;
+
+    /**
+     * Give roles that count only in the company that is open
+     *
+     * @return static
+     */
+    public function ofTeam(): static
+    {
+        $this->isOfTeam = true;
+
+        return $this;
+    }
+
     /**
      * Determine if the field is offered, which is so when roles are used
      *
@@ -29,6 +45,10 @@ class RolesField extends MultiSelectField
      */
     public function isLocked(): bool
     {
+        if ($this->isOfTeam) {
+            return parent::isLocked();
+        }
+
         $resource = app(DeskManager::class)->roles();
 
         return parent::isLocked() || $resource === null || !app(Access::class)->allows($resource, 'assign');
@@ -52,7 +72,9 @@ class RolesField extends MultiSelectField
      */
     public function value(Model $record): array
     {
-        return $this->read(array_keys(app(Roles::class)->of($record)));
+        $roles = app(Roles::class);
+
+        return $this->read(array_keys($this->isOfTeam ? $roles->here($record) : $roles->everywhere($record)));
     }
 
     /**
@@ -87,14 +109,19 @@ class RolesField extends MultiSelectField
     }
 
     /**
-     * Leave the row as it is, because roles have a table of their own
+     * Leave the row as it is, because roles have a table of their own, unless a button only asks for them
      *
      * @param Model $record
      * @param string|list<string> $value
      * @param bool $isNew
      * @return void
      */
-    public function fill(Model $record, string|array $value, bool $isNew): void {}
+    public function fill(Model $record, string|array $value, bool $isNew): void
+    {
+        if ($record instanceof Answers) {
+            parent::fill($record, $value, $isNew);
+        }
+    }
 
     /**
      * Save the roles after the user is saved
@@ -105,7 +132,13 @@ class RolesField extends MultiSelectField
      */
     public function store(Model $record, string|array $value): void
     {
-        app(Roles::class)->assign($record, array_map(intval(...), $this->read($value)));
+        $roles = array_map(intval(...), $this->read($value));
+
+        match (true) {
+            $record instanceof Answers => null,
+            $this->isOfTeam => app(Roles::class)->assignIn(app(Teams::class)->opened(), $record, $roles),
+            default => app(Roles::class)->assign($record, $roles),
+        };
     }
 
     /**

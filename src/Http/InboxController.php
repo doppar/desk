@@ -28,9 +28,10 @@ class InboxController extends Controller
      * Get one page of messages
      *
      * @param Request $request
+     * @param string $team
      * @return JsonResponse
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, string $team = ''): JsonResponse
     {
         $this->open();
         $state = $this->inbox->state();
@@ -47,9 +48,10 @@ class InboxController extends Controller
      * Get what is new
      *
      * @param Request $request
+     * @param string $team
      * @return JsonResponse
      */
-    public function state(Request $request): JsonResponse
+    public function state(Request $request, string $team = ''): JsonResponse
     {
         $this->open();
         $since = $this->text($request, 'since');
@@ -60,9 +62,10 @@ class InboxController extends Controller
     /**
      * Mark every message as read
      *
+     * @param string $team
      * @return JsonResponse
      */
-    public function markAll(): JsonResponse
+    public function markAll(string $team = ''): JsonResponse
     {
         $this->open();
         $this->inbox->markAll();
@@ -73,9 +76,10 @@ class InboxController extends Controller
     /**
      * Delete the messages that are read
      *
+     * @param string $team
      * @return JsonResponse
      */
-    public function clear(): JsonResponse
+    public function clear(string $team = ''): JsonResponse
     {
         $this->open();
         $this->inbox->deleteRead();
@@ -88,9 +92,10 @@ class InboxController extends Controller
      *
      * @param Request $request
      * @param string $id
+     * @param string $team
      * @return JsonResponse
      */
-    public function mark(Request $request, string $id): JsonResponse
+    public function mark(Request $request, string $id, string $team = ''): JsonResponse
     {
         $this->open();
         $this->inbox->mark((int) $id, (bool) ($this->input($request)['read'] ?? true));
@@ -102,9 +107,10 @@ class InboxController extends Controller
      * Delete a message
      *
      * @param string $id
+     * @param string $team
      * @return JsonResponse
      */
-    public function destroy(string $id): JsonResponse
+    public function destroy(string $id, string $team = ''): JsonResponse
     {
         $this->open();
         $this->inbox->delete((int) $id);

@@ -11,6 +11,7 @@ use Doppar\Desk\Query\Related;
 use Doppar\Desk\Query\Unordered;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Roles\Roles;
+use Doppar\Desk\Teams\Boundary;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Database\Entity\Query\BaseBuilder;
@@ -68,7 +69,7 @@ final class GridQuery
      */
     public function rows(): Builder
     {
-        return $this->compiler->apply($this->resource->query(), $this->filter);
+        return $this->compiler->apply($this->resource->records(), $this->filter);
     }
 
     /**
@@ -103,7 +104,7 @@ final class GridQuery
     {
         $query = $picked === []
             ? $this->rows()
-            : $this->resource->query()->whereIn($this->keyName(), array_map($this->castKey(...), $picked));
+            : $this->resource->records()->whereIn($this->keyName(), array_map($this->castKey(...), $picked));
         $this->sort($query, $sort);
         $keys = [];
         $query->withoutEagerLoad()->select($this->keyName())->cursor(static function (Model $record) use (&$keys): void {
@@ -128,7 +129,7 @@ final class GridQuery
     {
         $rows = array_fill_keys($keys, null);
 
-        foreach ($this->load($this->resource->query(), $columns)->whereIn($this->keyName(), $keys)->get() as $record) {
+        foreach ($this->load($this->resource->records(), $columns)->whereIn($this->keyName(), $keys)->get() as $record) {
             $rows[$record->getKey()] = $record;
         }
 
@@ -167,7 +168,8 @@ final class GridQuery
 
             $counts = $columns[$name]->counts();
             $places[$name] = 'desk_total_' . count($places);
-            $query->selectRaw($total->expression($counts === null ? $query->quoteIdentifier($name) : $this->countOf($query, $counts)) . " as {$places[$name]}");
+            [$value, $bindings] = $counts === null ? [$query->quoteIdentifier($name), []] : $this->countOf($query, $counts);
+            $query->selectRaw("{$total->expression($value)} as {$places[$name]}", $bindings);
         }
 
         if ($places !== []) {
@@ -192,7 +194,7 @@ final class GridQuery
             return null;
         }
 
-        $record = $this->load($this->resource->query(), $columns)
+        $record = $this->load($this->resource->records(), $columns)
             ->where($this->keyName(), $this->castKey($key))
             ->first();
 
@@ -215,7 +217,7 @@ final class GridQuery
         $others = $this->filter->isValid() ? $this->filter->without($name) : new ParsedFilter(null);
 
         return $this->filters[$name]->choices(
-            $this->compiler->apply($this->resource->query(), $others),
+            $this->compiler->apply($this->resource->records(), $others),
             $search,
             $this->grid->isCounted()
         );
@@ -259,12 +261,14 @@ final class GridQuery
             $counts[] = $column->counts();
         }
 
+        $limit = app(Boundary::class)->forRelated($query->getModel());
+
         foreach (array_unique(array_filter($relations)) as $relation) {
-            $query->embed($relation);
+            $query->embed($relation, $limit);
         }
 
         foreach (array_unique(array_filter($counts)) as $relation) {
-            $query->embedCount($relation);
+            $query->embedCount($relation, $limit);
         }
 
         return $query;
@@ -299,9 +303,11 @@ final class GridQuery
             return;
         }
 
+        [$count, $bindings] = $column?->counts() === null ? ['', []] : $this->countOf($query, $column->counts());
+
         match (true) {
             $column === null => $query->orderBy($name, $direction),
-            $column->counts() !== null => $query->orderByRaw($this->countOf($query, $column->counts()) . " {$direction}"),
+            $count !== '' => $query->orderByRaw("{$count} {$direction}", $bindings),
             $column->relation() !== null => $this->sortByRelation($query, $column, $direction),
             default => $query->orderBy($name, $direction),
         };
@@ -314,9 +320,9 @@ final class GridQuery
      *
      * @param Builder|BaseBuilder $query
      * @param string $relation
-     * @return string
+     * @return array{0: string, 1: array<int, mixed>}
      */
-    private function countOf(Builder|BaseBuilder $query, string $relation): string
+    private function countOf(Builder|BaseBuilder $query, string $relation): array
     {
         $model = $this->resource->newEntity();
         $model->{$relation}();
@@ -336,8 +342,31 @@ final class GridQuery
         $link = ($isPivot ? $rows : $counted) . ".{$foreignKey} = {$quote($model->getTable())}."
             . $quote($isPivot ? $model->getKeyName() : $model->getLastLocalKey());
         $kept = $deletedAt === null ? '' : " AND {$counted}.{$quote($deletedAt)} IS NULL";
+        [$limit, $bindings] = $this->limitOf($model, $related, "{$counted}.{$quote($related->getKeyName())}");
 
-        return "(SELECT COUNT(*) FROM {$from} WHERE {$link}{$kept})";
+        return ["(SELECT COUNT(*) FROM {$from} WHERE {$link}{$kept}{$limit})", $bindings];
+    }
+
+    /**
+     * Write in SQL that a related row has to be one of the company that is open
+     *
+     * @param Model $model
+     * @param Model $related
+     * @param string $key
+     * @return array{0: string, 1: array<int, mixed>}
+     */
+    private function limitOf(Model $model, Model $related, string $key): array
+    {
+        $limit = app(Boundary::class)->forRelated($model);
+
+        if ($limit === null) {
+            return ['', []];
+        }
+
+        ['sql' => $all] = $related->newQuery()->select($related->getKeyName())->debug();
+        ['sql' => $here, 'bindings' => $bindings] = $limit($related->newQuery())->select($related->getKeyName())->debug();
+
+        return $here === $all ? ['', []] : [" AND {$key} IN ({$here})", $bindings];
     }
 
     /**
@@ -365,10 +394,12 @@ final class GridQuery
         $table = $related->getTable();
         $alias = 'desk_sort';
         $quote = $query->quoteIdentifier(...);
+        [$limit, $bindings] = $this->limitOf($model, $related, "{$quote($alias)}.{$quote($related->getKeyName())}");
 
         $query->orderByRaw(
             "(SELECT {$quote($alias)}.{$quote($column->attribute())} FROM {$quote($table)} AS {$quote($alias)}"
-            . " WHERE {$quote($alias)}.{$quote($model->getLastForeignKey())} = {$quote($model->getTable())}.{$quote($model->getLastLocalKey())}) {$direction}"
+            . " WHERE {$quote($alias)}.{$quote($model->getLastForeignKey())} = {$quote($model->getTable())}.{$quote($model->getLastLocalKey())}{$limit}) {$direction}",
+            $bindings
         );
     }
 }

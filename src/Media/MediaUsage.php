@@ -15,6 +15,7 @@ use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Like;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Teams\Boundary;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 
@@ -59,14 +60,14 @@ final class MediaUsage
                     $any->orWhere(fn(Builder $query): Builder => $this->search($query, $field, [$media]));
                 }
             };
-            $count = $resource->newEntity()->newQuery()->withoutSoftDeleteScope()->where($holds)->count();
+            $count = $this->all($resource)->where($holds)->count();
             $total += $count;
 
             if ($count === 0 || count($rows) >= self::SHOWN || !$this->access->allows($resource, 'view')) {
                 continue;
             }
 
-            foreach ($resource->query()->where($holds)->limit(self::SHOWN)->get() as $record) {
+            foreach ($resource->records()->where($holds)->limit(self::SHOWN)->get() as $record) {
                 if ($record instanceof Model && $this->access->allows($resource, 'view', $record)) {
                     $rows[] = [
                         'resource' => $resource->singular(),
@@ -205,7 +206,18 @@ final class MediaUsage
      */
     private function isIn(Resource $resource, Field $field, array $files): bool
     {
-        return $this->search($resource->newEntity()->newQuery()->withoutSoftDeleteScope(), $field, $files)->exists();
+        return $this->search($this->all($resource), $field, $files)->exists();
+    }
+
+    /**
+     * Get every row that can use a file, also the deleted ones and those that a resource does not show
+     *
+     * @param Resource $resource
+     * @return Builder
+     */
+    private function all(Resource $resource): Builder
+    {
+        return app(Boundary::class)->limit($resource->newEntity()->newQuery()->withoutSoftDeleteScope(), $resource);
     }
 
     /**

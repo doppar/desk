@@ -12,7 +12,7 @@ class Media extends Model
     /**
      * @var list<string>
      */
-    protected $creatable = ['disk', 'path', 'thumb', 'name', 'alt', 'folder', 'extension', 'size', 'width', 'height', 'user_id'];
+    protected $creatable = ['disk', 'path', 'thumb', 'name', 'alt', 'folder', 'extension', 'size', 'width', 'height', 'user_id', 'team_id'];
 
     /**
      * Determine if the file is a picture

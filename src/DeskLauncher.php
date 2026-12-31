@@ -27,6 +27,7 @@ use Doppar\Desk\Http\PageController;
 use Doppar\Desk\Http\RecordController;
 use Doppar\Desk\Http\RelatedController;
 use Doppar\Desk\Http\SearchController;
+use Doppar\Desk\Http\TeamController;
 use Doppar\Desk\Http\WidgetController;
 use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Pages\SettingStore;
@@ -34,6 +35,9 @@ use Doppar\Desk\Roles\ForgetRoles;
 use Doppar\Desk\Roles\Roles;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Languages;
+use Doppar\Desk\Teams\ForgetMembers;
+use Doppar\Desk\Teams\Invitations;
+use Doppar\Desk\Teams\Teams;
 use Doppar\Desk\Views\ViewStore;
 use Phaseolies\Database\Entity\Hooks\HookHandler;
 use Phaseolies\Launchers\ServiceLauncher;
@@ -51,6 +55,7 @@ class DeskLauncher extends ServiceLauncher
 
         $this->app->singleton(Languages::class, static fn(): Languages => new Languages());
         $this->app->singleton(Roles::class, static fn(): Roles => new Roles());
+        $this->app->singleton(Teams::class, static fn(): Teams => new Teams());
         $this->app->singleton(ChangeLog::class, static fn(): ChangeLog => new ChangeLog());
         $this->app->singleton(SettingStore::class, static fn(): SettingStore => new SettingStore());
         $this->app->singleton(ViewStore::class, static fn(): ViewStore => new ViewStore());
@@ -106,6 +111,10 @@ class DeskLauncher extends ServiceLauncher
         if (config('desk.roles', true)) {
             HookHandler::register($entity, ['after_deleted' => ForgetRoles::class]);
         }
+
+        foreach (app(Teams::class)->isOn() ? [$entity, (string) app(Teams::class)->entity()] : [] as $followed) {
+            HookHandler::register($followed, ['after_deleted' => ForgetMembers::class]);
+        }
     }
 
     /**
@@ -137,6 +146,11 @@ class DeskLauncher extends ServiceLauncher
             ['post', '/logout', [GuestController::class, 'logout']],
             ['post', '/language', [LanguageController::class, 'update']],
         ];
+
+        if (app(Teams::class)->isOn()) {
+            $guests[] = ['get', '/' . Invitations::PATH . '/{id}/{token}', [TeamController::class, 'invitation']];
+            $guests[] = ['post', '/' . Invitations::PATH . '/{id}/{token}', [TeamController::class, 'join']];
+        }
 
         $open = array_values(array_filter($middleware, static fn(mixed $name): bool => !is_string($name) || !str_starts_with($name, 'auth')));
         $this->addRoutes($path, $guests, $open);
@@ -200,6 +214,15 @@ class DeskLauncher extends ServiceLauncher
             ['get', '/{resource}/record/{key}/history', [HistoryController::class, 'show']],
             ['post', '/{resource}/record/{key}/undo', [HistoryController::class, 'undo']],
         ];
+
+        if (app(Teams::class)->isOn()) {
+            $this->addRoutes($path, [
+                ['get', '/new-team', [TeamController::class, 'create']],
+                ['post', '/new-team', [TeamController::class, 'store']],
+                ['get', '/' . Teams::PATH . '/{team}/switch', [TeamController::class, 'index']],
+            ], $middleware);
+            $this->addRoutes("{$path}/" . Teams::PATH . '/{team}', $routes, $middleware);
+        }
 
         $this->addRoutes($path, $routes, $middleware);
     }

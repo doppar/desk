@@ -21,9 +21,11 @@ use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\ChangesRecords;
-use Doppar\Desk\Views\ViewStore;
 use Doppar\Desk\Support\Languages;
 use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Boundary;
+use Doppar\Desk\Teams\Teams;
+use Doppar\Desk\Views\ViewStore;
 use Doppar\Ripple\Attributes\Invokable;
 use Doppar\Ripple\Attributes\Locked;
 use Doppar\Ripple\Attributes\QueryString;
@@ -36,6 +38,9 @@ class GridComponent extends Component
 
     #[Locked]
     public string $resource = '';
+
+    #[Locked]
+    public string $team = '';
 
     #[Locked]
     public bool $embedded = false;
@@ -79,12 +84,14 @@ class GridComponent extends Component
     private ?\WeakMap $updatable = null;
 
     /**
-     * Open the tab of the address
+     * Remember the company, and open the tab of the address
      *
      * @return void
      */
     public function mount(): void
     {
+        $this->openTeam();
+
         if ($this->view === '' && $this->filter !== '') {
             $this->view = $this->viewWith($this->filter);
         }
@@ -425,6 +432,7 @@ class GridComponent extends Component
         try {
             $isSaved = $this->follow($this->source(), $record, function () use ($record, $name, $column, $value): bool {
                 $record->{$name} = $column->parse($value);
+                app(Boundary::class)->claim($record, $this->source());
                 $this->source()->ownSequence()?->enter($record);
 
                 return $record->save();
@@ -873,7 +881,7 @@ class GridComponent extends Component
         $query = $this->query();
         $rows = $keys === '*'
             ? $query->rows()
-            : $source->query()->whereIn($query->keyName(), array_map($query->castKey(...), array_unique(explode(',', $keys))));
+            : $source->records()->whereIn($query->keyName(), array_map($query->castKey(...), array_unique(explode(',', $keys))));
 
         return array_values($rows->orderBy($query->keyName())->limit($limit + 1)->get()->all());
     }
@@ -1124,9 +1132,38 @@ class GridComponent extends Component
     private function authorize(): void
     {
         app(Languages::class)->current();
+        $this->openTeam();
 
         if (!$this->access()->allows($this->source(), 'view')) {
             abort(403, Words::of('You do not have access to this page.'));
+        }
+    }
+
+    /**
+     * Open the company that the grid belongs to, because its updates have no address of their own
+     *
+     * @return void
+     */
+    private function openTeam(): void
+    {
+        $teams = app(Teams::class);
+
+        if (!$teams->isOn()) {
+            return;
+        }
+
+        if ($this->team === '') {
+            $this->team = $teams->key();
+
+            return;
+        }
+
+        $team = $teams->findByKey($this->team);
+
+        if ($team === null || !$this->access()->mayOpenTeam($team)) {
+            abort(403, Words::of('You do not have access to this page.'));
+        } else {
+            $teams->open($team);
         }
     }
 

@@ -18,6 +18,7 @@ final class Icon
         'phone' => '<path d="M7 2h10v20H7zM11 18h2"/>',
         'key' => '<circle cx="8" cy="15" r="5"/><path d="m11.500 11.500 8.500-8.500M16 7l3 3"/>',
         'tag' => '<path d="M3 3h9l9 9-9 9-9-9zM7.5 7.5h.01"/>',
+        'building' => '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4"/>',
         'box' => '<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/>',
         'cart' => '<path d="M2 3h3l3 13h11l2-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/>',
         'folder' => '<path d="M3 5h6l2 3h10v11H3z"/>',

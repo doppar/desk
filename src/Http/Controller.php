@@ -26,9 +26,12 @@ use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Sheets\XlsxWriter;
 use Doppar\Desk\Support\Access;
-use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Languages;
+use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Boundary;
+use Doppar\Desk\Teams\Switcher;
+use Doppar\Desk\Teams\Teams;
 use Phaseolies\Auth\Authable;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Http\Exceptions\HttpException;
@@ -40,6 +43,8 @@ use Phaseolies\Http\Response\Stream\BinaryFileResponse;
 
 abstract class Controller
 {
+    private const TEAM = 'desk.team';
+
     /**
      * @param DeskManager $desk
      * @param Access $access
@@ -55,6 +60,61 @@ abstract class Controller
      * @return void
      */
     protected function authorize(): void
+    {
+        $this->admit();
+
+        if (app(Teams::class)->isOn()) {
+            $this->enterTeam();
+        }
+    }
+
+    /**
+     * Open the company in the address, or go to the one that was open last
+     *
+     * @return void
+     */
+    private function enterTeam(): void
+    {
+        $request = request();
+        $teams = app(Teams::class);
+        $address = $request->getRouteParam(Teams::PATH);
+        $isPage = $request->getMethod() === 'GET' && !str_contains((string) $request->headers->get('Accept'), 'application/json');
+
+        if (is_string($address)) {
+            $team = $teams->find(rawurldecode($address));
+
+            if ($team === null || !$this->access->mayOpenTeam($team)) {
+                throw HttpException::fromStatusCode(404, Words::of('Page not found.'));
+            }
+
+            $teams->open($team);
+
+            if ($isPage && session()->get(self::TEAM) !== (string) $team->getKey()) {
+                session()->put(self::TEAM, (string) $team->getKey());
+            }
+
+            return;
+        }
+
+        if (!$isPage) {
+            $message = Words::of('Open a :name first.', ['name' => Words::inside(app(Boundary::class)->noun())]);
+
+            throw new HttpResponseException($message, 409, null, $this->json(['message' => $message], 409));
+        }
+
+        $last = session()->get(self::TEAM);
+        $home = app(Switcher::class)->home(is_string($last) ? $last : null);
+        $rest = substr($request->getRequestUri(), strlen($this->desk->url()));
+
+        throw new HttpResponseException('', 302, null, redirect($home === null ? $this->desk->url('new-team') : $this->desk->teamUrl($home) . $rest));
+    }
+
+    /**
+     * Stop when the current user may not open the panel at all
+     *
+     * @return void
+     */
+    protected function admit(): void
     {
         app(Languages::class)->current();
 
@@ -205,7 +265,7 @@ abstract class Controller
     protected function find(Resource $source, string $key): ?Model
     {
         if ($source instanceof SettingsResource) {
-            return $key === $source->slug() ? $source->record() : null;
+            return $key === $source->key() ? $source->record() : null;
         }
 
         $grid = $source->getGrid();
@@ -285,6 +345,7 @@ abstract class Controller
             'current' => $source instanceof RelatedResource ? $source->parent()->slug() : $source?->slug(),
             'account' => $this->account(),
             'bell' => $this->bell(),
+            'team' => app(Teams::class)->isOn() ? app(Switcher::class)->current() : null,
             'version' => AssetController::version(),
             'language' => $this->language(),
             ...$data,
@@ -408,5 +469,21 @@ abstract class Controller
     protected function hasHistory(Resource $source, Model $record): bool
     {
         return $source->permits('history') && (new Timeline($source, $this->desk, $this->access, app(ChangeLog::class)))->isOpen($record);
+    }
+
+    /**
+     * Show a page with one small form
+     *
+     * @param string $title
+     * @param array<string, mixed> $screen
+     * @return Response
+     */
+    protected function screen(string $title, array $screen): Response
+    {
+        return $this->page('desk::guest', [
+            'title' => $title,
+            'schema' => ['url' => $this->desk->url()],
+            'screen' => $screen + ['notice' => '', 'canLogOut' => false],
+        ]);
     }
 }

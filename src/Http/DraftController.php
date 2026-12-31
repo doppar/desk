@@ -19,9 +19,10 @@ class DraftController extends Controller
      * @param Request $request
      * @param string $resource
      * @param DraftStore $store
+     * @param string $team
      * @return JsonResponse
      */
-    public function store(Request $request, string $resource, DraftStore $store): JsonResponse
+    public function store(Request $request, string $resource, DraftStore $store, string $team = ''): JsonResponse
     {
         $source = $this->resource($resource);
         $form = $this->creatableForm($source);
@@ -49,9 +50,10 @@ class DraftController extends Controller
      *
      * @param string $resource
      * @param DraftStore $store
+     * @param string $team
      * @return JsonResponse
      */
-    public function destroy(string $resource, DraftStore $store): JsonResponse
+    public function destroy(string $resource, DraftStore $store, string $team = ''): JsonResponse
     {
         $source = $this->resource($resource);
         $this->creatableForm($source);
@@ -65,9 +67,10 @@ class DraftController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return BinaryFileResponse
      */
-    public function file(Request $request, string $resource): BinaryFileResponse
+    public function file(Request $request, string $resource, string $team = ''): BinaryFileResponse
     {
         $source = $this->resource($resource);
         $token = $this->text($request, 'v');

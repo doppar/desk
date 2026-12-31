@@ -4,6 +4,7 @@ namespace Doppar\Desk\Form;
 
 use DateTimeImmutable;
 use Doppar\Desk\Files\Uploads;
+use Doppar\Desk\Teams\Teams;
 use Phaseolies\Database\Database;
 use Phaseolies\Database\Entity\Query\Builder;
 use Phaseolies\Support\Facades\Schema;
@@ -134,6 +135,8 @@ class DraftStore
      */
     private static function name(string $form): string
     {
+        $form = app(Teams::class)->scoped($form);
+
         return strlen($form) > 180 ? hash('sha256', $form) : $form;
     }
 

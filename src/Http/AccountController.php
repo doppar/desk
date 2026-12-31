@@ -21,9 +21,10 @@ class AccountController extends Controller
     /**
      * Show the settings of the current user
      *
+     * @param string $team
      * @return Response
      */
-    public function show(): Response
+    public function show(string $team = ''): Response
     {
         $user = $this->user();
         $twoFactor = new TwoFactor($user);
@@ -50,9 +51,10 @@ class AccountController extends Controller
      * Save the name and the email address
      *
      * @param Request $request
+     * @param string $team
      * @return JsonResponse
      */
-    public function update(Request $request): JsonResponse
+    public function update(Request $request, string $team = ''): JsonResponse
     {
         $user = $this->user();
 
@@ -67,9 +69,10 @@ class AccountController extends Controller
      * Save a new password
      *
      * @param Request $request
+     * @param string $team
      * @return JsonResponse
      */
-    public function password(Request $request): JsonResponse
+    public function password(Request $request, string $team = ''): JsonResponse
     {
         $user = $this->user();
 
@@ -84,9 +87,10 @@ class AccountController extends Controller
      * Log out every device except this one
      *
      * @param Request $request
+     * @param string $team
      * @return JsonResponse
      */
-    public function devices(Request $request): JsonResponse
+    public function devices(Request $request, string $team = ''): JsonResponse
     {
         $user = $this->user();
 
@@ -102,9 +106,10 @@ class AccountController extends Controller
      *
      * @param Request $request
      * @param string $step
+     * @param string $team
      * @return JsonResponse
      */
-    public function twoFactor(Request $request, string $step): JsonResponse
+    public function twoFactor(Request $request, string $step, string $team = ''): JsonResponse
     {
         $twoFactor = new TwoFactor($this->user());
         $input = $this->input($request);

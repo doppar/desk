@@ -42,9 +42,10 @@ class RecordController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return Response|JsonResponse
      */
-    public function create(Request $request, string $resource): Response|JsonResponse
+    public function create(Request $request, string $resource, string $team = ''): Response|JsonResponse
     {
         $source = $this->resource($resource);
         $form = $this->creatableForm($source);
@@ -57,9 +58,10 @@ class RecordController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function store(Request $request, string $resource): JsonResponse
+    public function store(Request $request, string $resource, string $team = ''): JsonResponse
     {
         $source = $this->resource($resource);
 
@@ -71,9 +73,10 @@ class RecordController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function check(Request $request, string $resource): JsonResponse
+    public function check(Request $request, string $resource, string $team = ''): JsonResponse
     {
         ['values' => $values, 'name' => $name, 'original' => $key] = $this->body($request);
 
@@ -104,9 +107,10 @@ class RecordController extends Controller
      * @param Request $request
      * @param string $resource
      * @param string $key
+     * @param string $team
      * @return Response|JsonResponse
      */
-    public function duplicate(Request $request, string $resource, string $key): Response|JsonResponse
+    public function duplicate(Request $request, string $resource, string $key, string $team = ''): Response|JsonResponse
     {
         [$source, $form, $original] = $this->duplicable($resource, $key);
 
@@ -119,9 +123,10 @@ class RecordController extends Controller
      * @param Request $request
      * @param string $resource
      * @param string $key
+     * @param string $team
      * @return JsonResponse
      */
-    public function storeCopy(Request $request, string $resource, string $key): JsonResponse
+    public function storeCopy(Request $request, string $resource, string $key, string $team = ''): JsonResponse
     {
         [$source, $form, $original] = $this->duplicable($resource, $key);
 
@@ -134,9 +139,10 @@ class RecordController extends Controller
      * @param Request $request
      * @param string $resource
      * @param string $key
+     * @param string $team
      * @return Response
      */
-    public function show(Request $request, string $resource, string $key): Response
+    public function show(Request $request, string $resource, string $key, string $team = ''): Response
     {
         $source = $this->resource($resource);
 
@@ -173,9 +179,10 @@ class RecordController extends Controller
      * @param Request $request
      * @param string $resource
      * @param string $key
+     * @param string $team
      * @return Response|JsonResponse
      */
-    public function edit(Request $request, string $resource, string $key): Response|JsonResponse
+    public function edit(Request $request, string $resource, string $key, string $team = ''): Response|JsonResponse
     {
         $source = $this->resource($resource);
 
@@ -220,9 +227,10 @@ class RecordController extends Controller
      * @param Request $request
      * @param string $resource
      * @param string $key
+     * @param string $team
      * @return JsonResponse
      */
-    public function update(Request $request, string $resource, string $key): JsonResponse
+    public function update(Request $request, string $resource, string $key, string $team = ''): JsonResponse
     {
         $source = $this->resource($resource);
         $record = $this->findOrAbort($source, $key);
@@ -261,9 +269,10 @@ class RecordController extends Controller
      * @param Request $request
      * @param string $resource
      * @param string $key
+     * @param string $team
      * @return JsonResponse
      */
-    public function run(Request $request, string $resource, string $key): JsonResponse
+    public function run(Request $request, string $resource, string $key, string $team = ''): JsonResponse
     {
         $source = $this->resource($resource);
         $record = $this->findOrAbort($source, $key);
@@ -290,9 +299,10 @@ class RecordController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function choices(Request $request, string $resource): JsonResponse
+    public function choices(Request $request, string $resource, string $team = ''): JsonResponse
     {
         $field = $this->field($request, $resource);
 
@@ -306,9 +316,10 @@ class RecordController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function upload(Request $request, string $resource): JsonResponse
+    public function upload(Request $request, string $resource, string $team = ''): JsonResponse
     {
         $field = $this->field($request, $resource);
         $file = $request->file('file');
@@ -332,9 +343,10 @@ class RecordController extends Controller
      * @param Request $request
      * @param string $resource
      * @param string $key
+     * @param string $team
      * @return BinaryFileResponse
      */
-    public function file(Request $request, string $resource, string $key): BinaryFileResponse
+    public function file(Request $request, string $resource, string $key, string $team = ''): BinaryFileResponse
     {
         $source = $this->resource($resource);
         $record = $this->findOrAbort($source, $key);

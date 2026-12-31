@@ -9,6 +9,7 @@ use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Like;
 use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Boundary;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 
@@ -35,6 +36,11 @@ class RelationField extends Field
      * @var array<int|string, string>
      */
     private array $names = [];
+
+    /**
+     * @var array<string, true>
+     */
+    private array $trusted = [];
 
     /**
      * @var array{related: Model, key: string, column: string|null}|null
@@ -144,16 +150,29 @@ class RelationField extends Field
         ['key' => $key, 'column' => $column] = $this->link();
 
         if ($column !== null) {
-            return $this->read([Text::plain($record->{$column})]);
+            return $this->trust($this->read([Text::plain($record->{$column})]));
         }
 
         $keys = [];
 
-        foreach ($record->{$this->name}()->get() as $related) {
+        foreach (app(Boundary::class)->limitRelated($record->{$this->name}(), $record)->get() as $related) {
             $keys[] = Text::plain($related->{$key});
         }
 
-        return $this->read($keys);
+        return $this->trust($this->read($keys));
+    }
+
+    /**
+     * Name the related rows with these keys, because they come from a row and not from the browser
+     *
+     * @param list<string> $keys
+     * @return list<string>
+     */
+    public function trust(array $keys): array
+    {
+        $this->trusted += array_fill_keys($keys, true);
+
+        return $keys;
     }
 
     /**
@@ -185,7 +204,14 @@ class RelationField extends Field
             return [];
         }
 
-        $found = array_column($this->options($this->link()['related']->newQuery()->whereIn($this->link()['key'], $keys)), null, 'value');
+        $known = array_values(array_filter($keys, fn(string $key): bool => isset($this->trusted[$key])));
+        $given = array_values(array_diff($keys, $known));
+        $boundary = app(Boundary::class);
+        $query = fn(): Builder => $this->link()['related']->newQuery();
+        $found = array_column([
+            ...($known === [] ? [] : $this->options($boundary->limitRelated($query(), $this->owner ?? $this->link()['related'])->whereIn($this->link()['key'], $known))),
+            ...($given === [] ? [] : $this->options($boundary->limit($query())->whereIn($this->link()['key'], $given))),
+        ], null, 'value');
 
         return array_map(static fn(string $key): array => $found[$key] ?? ['value' => $key, 'label' => $key, 'note' => Words::of('missing')], $keys);
     }
@@ -273,8 +299,25 @@ class RelationField extends Field
     public function store(Model $record, string|array $value): void
     {
         if ($this->isMany()) {
-            $record->{$this->name}()->relate($this->read($value));
+            $record->{$this->name}()->relate([...$this->read($value), ...$this->hidden($record)]);
         }
+    }
+
+    /**
+     * Get the keys of related rows that belong to other companies, which nobody here may take away
+     *
+     * @param Model $record
+     * @return list<string>
+     */
+    private function hidden(Model $record): array
+    {
+        if (app(Boundary::class)->forRelated($record) === null) {
+            return [];
+        }
+
+        $keys = array_map(fn(Model $row): string => Text::plain($row->{$this->link()['key']}), array_values($record->{$this->name}()->get()->all()));
+
+        return array_values(array_diff($keys, $this->value($record)));
     }
 
     /**
@@ -319,7 +362,7 @@ class RelationField extends Field
      */
     protected function candidates(): Builder
     {
-        return $this->link()['related']->newQuery();
+        return app(Boundary::class)->limit($this->link()['related']->newQuery());
     }
 
     /**
@@ -500,7 +543,7 @@ class RelationField extends Field
         }
 
         ['related' => $related, 'key' => $key] = $this->link();
-        $rows = $related->newQuery()->whereIn($key, array_slice($keys, 0, self::SHOWN))->orderBy($this->title)->get()->all();
+        $rows = app(Boundary::class)->limitRelated($related->newQuery(), $record)->whereIn($key, array_slice($keys, 0, self::SHOWN))->orderBy($this->title)->get()->all();
         $names = array_map(function (Model $row) use ($key, $presenter): string {
             $label = Text::plain($row->{$this->title});
 

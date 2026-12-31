@@ -30,7 +30,9 @@
                 #foreach ($screen['fields'] as $index => $field)
                     #include('desk::field', ['desk' => $desk, 'field' => $field + ['isFirst' => $index === 0]])
                 #endforeach
-                <button type="submit" class="dk-button dk-button--main">[[ $screen['button'] ]]</button>
+                #if ($screen['button'] !== '')
+                    <button type="submit" class="dk-button dk-button--main">[[ $screen['button'] ]]</button>
+                #endif
             </form>
             #if ($screen['canLogOut'])
                 <p class="dk-gate__links"><button type="button" data-logout="[[ $desk->url('logout') ]]">[[ \Doppar\Desk\Support\Words::of('Log out') ]]</button></p>

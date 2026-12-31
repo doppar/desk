@@ -29,6 +29,8 @@ abstract class Page
 
     protected bool $menu = true;
 
+    protected bool $shared = false;
+
     protected string $period = 'last-30-days';
 
     /**
@@ -218,6 +220,16 @@ abstract class Page
     public function isInMenu(): bool
     {
         return $this->menu;
+    }
+
+    /**
+     * Determine if every company has the same settings on this page
+     *
+     * @return bool
+     */
+    public function isShared(): bool
+    {
+        return $this->shared;
     }
 
     /**

@@ -319,20 +319,4 @@ class GuestController extends Controller
             abort(404, Words::of('This page does not exist.'));
         }
     }
-
-    /**
-     * Show a page with one small form
-     *
-     * @param string $title
-     * @param array<string, mixed> $screen
-     * @return Response
-     */
-    private function screen(string $title, array $screen): Response
-    {
-        return $this->page('desk::guest', [
-            'title' => $title,
-            'schema' => ['url' => $this->desk->url()],
-            'screen' => $screen + ['notice' => '', 'canLogOut' => false],
-        ]);
-    }
 }

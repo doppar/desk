@@ -7,6 +7,8 @@ use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Json;
 use Doppar\Desk\Support\Table;
 use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Boundary;
+use Doppar\Desk\Teams\Teams;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 
@@ -61,6 +63,7 @@ class ChangeLog
             'user_id' => $access->userId(),
             'user_name' => $this->shorten($access->userName()),
             'created_at' => date('Y-m-d H:i:s'),
+            ...$this->owner($resource, $record),
         ]);
 
         if (random_int(1, self::CHANCE) === 1) {
@@ -159,9 +162,8 @@ class ChangeLog
             return 0;
         }
 
-        $old = (new Change())->newQuery()
+        $old = $this->ofResource($resource)
             ->select('id')
-            ->where('resource', $resource->slug())
             ->where('created_at', '<', date('Y-m-d H:i:s', (int) strtotime("-{$days} days")))
             ->orderBy('created_at')
             ->limit(self::PRUNED)
@@ -185,7 +187,37 @@ class ChangeLog
      */
     private function about(Resource $resource, Model $record): Builder
     {
-        return (new Change())->newQuery()->where('resource', $resource->slug())->where('record_key', (string) $record->getKey());
+        return $this->ofResource($resource, $record)->where('record_key', (string) $record->getKey());
+    }
+
+    /**
+     * Get the changes of a resource, in the company that is open when each has rows of its own
+     *
+     * @param Resource $resource
+     * @param Model|null $record
+     * @return Builder
+     */
+    private function ofResource(Resource $resource, ?Model $record = null): Builder
+    {
+        $query = (new Change())->newQuery()->where('resource', $resource->slug());
+
+        foreach ($this->owner($resource, $record) as $column => $team) {
+            $team === null ? $query->whereNull($column) : $query->where($column, $team);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Get the company that the changes of a resource belong to, when the panel has several
+     *
+     * @param Resource $resource
+     * @param Model|null $record
+     * @return array<string, string|null>
+     */
+    private function owner(Resource $resource, ?Model $record = null): array
+    {
+        return app(Teams::class)->isOn() ? ['team_id' => app(Boundary::class)->mark($resource, $record)] : [];
     }
 
     /**

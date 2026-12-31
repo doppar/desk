@@ -14,6 +14,7 @@ use Doppar\Desk\Overview\Overview;
 use Doppar\Desk\Related\RelatedGrid;
 use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Boundary;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 
@@ -43,6 +44,10 @@ abstract class Resource
     protected bool $menu = true;
 
     protected bool $duplicable = true;
+
+    protected ?string $team = null;
+
+    protected bool $shared = false;
 
     /**
      * Describe the grid of the resource
@@ -103,6 +108,36 @@ abstract class Resource
     public function query(): Builder
     {
         return $this->newEntity()->newQuery();
+    }
+
+    /**
+     * Get the query of the resource with only the rows that the company that is open may see
+     *
+     * @return Builder
+     */
+    final public function records(): Builder
+    {
+        return app(Boundary::class)->limit($this->query(), $this);
+    }
+
+    /**
+     * Determine if every company sees the same rows
+     *
+     * @return bool
+     */
+    public function isShared(): bool
+    {
+        return $this->shared;
+    }
+
+    /**
+     * Get the relations from a row to its company, such as "company" or "post.company"
+     *
+     * @return string|null
+     */
+    public function teamPath(): ?string
+    {
+        return $this->team;
     }
 
     /**
@@ -368,7 +403,9 @@ abstract class Resource
     {
         $order = $grid->getOrder();
 
-        return $order === null ? null : new Sequence($this->newEntity(), $order['column'], $order['within']);
+        return $order === null
+            ? null
+            : new Sequence($this->newEntity(), $order['column'], app(Boundary::class)->orderWithin($this->newEntity(), $this, $order['within']));
     }
 
     /**
@@ -435,6 +472,8 @@ abstract class Resource
     final public function getForm(): Form
     {
         $form = $this->form(new Form());
+        $boundary = app(Boundary::class);
+        $form->without(array_filter([$boundary->columnOf($this->newEntity(), $this), $boundary->relationOf($this->newEntity(), $this)]));
 
         foreach ($form->getFields() as $field) {
             if ($field instanceof RelationField) {

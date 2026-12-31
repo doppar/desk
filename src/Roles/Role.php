@@ -3,6 +3,8 @@
 namespace Doppar\Desk\Roles;
 
 use Doppar\Desk\Support\Json;
+use Doppar\Desk\Support\Table;
+use Doppar\Desk\Teams\TeamAssignment;
 use Phaseolies\Database\Entity\Attributes\Hook;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Database\Entity\Relations\LinkMany;
@@ -55,6 +57,11 @@ class Role extends Model
     public function release(): void
     {
         Assignment::query()->where('role_id', $this->getKey())->delete();
+
+        if (Table::exists(new TeamAssignment())) {
+            TeamAssignment::query()->where('role_id', $this->getKey())->delete();
+        }
+
         app(Roles::class)->flush();
     }
 
