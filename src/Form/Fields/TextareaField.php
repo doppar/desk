@@ -66,4 +66,25 @@ class TextareaField extends Field
             'maxlength' => $this->max,
         ]) . "{$attributes}>\n" . Text::escape($this->line($value)) . '</textarea>';
     }
+
+    /**
+     * Get the HTML that shows a value to somebody who reads
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    protected function display(string|array $value): string
+    {
+        return '<div class="dk-lines">' . Text::escape($this->line($value)) . '</div>';
+    }
+
+    /**
+     * Determine if the value needs the whole width of its block
+     *
+     * @return bool
+     */
+    public function isWide(): bool
+    {
+        return true;
+    }
 }

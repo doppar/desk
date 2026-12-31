@@ -4,11 +4,13 @@ namespace Doppar\Desk\Form\Fields;
 
 use Closure;
 use Doppar\Desk\Grid\Concerns\HasLabel;
+use Doppar\Desk\Overview\Entry;
+use Doppar\Desk\Overview\Presenter;
 use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
-abstract class Field
+abstract class Field implements Entry
 {
     use HasLabel;
 
@@ -23,6 +25,8 @@ abstract class Field
     protected bool $locked = false;
 
     protected bool $saved = true;
+
+    protected bool $shown = true;
 
     protected bool $onCreate = true;
 
@@ -178,6 +182,18 @@ abstract class Field
     public function notSaved(): static
     {
         $this->saved = false;
+
+        return $this;
+    }
+
+    /**
+     * Leave the field out of the page that shows a row
+     *
+     * @return static
+     */
+    public function notShown(): static
+    {
+        $this->shown = false;
 
         return $this;
     }
@@ -577,5 +593,50 @@ abstract class Field
     public function revive(string|array $value, Model $record): string|array|null
     {
         return $value;
+    }
+
+    /**
+     * Get the HTML that shows the value of a row, or nothing when there is no value
+     *
+     * @param Model $record
+     * @param Presenter $presenter
+     * @return string
+     */
+    public function show(Model $record, Presenter $presenter): string
+    {
+        $value = $this->value($record);
+
+        return $value === '' || $value === [] ? '' : $this->display($value);
+    }
+
+    /**
+     * Get the HTML that shows a value to somebody who reads
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    protected function display(string|array $value): string
+    {
+        return Text::escape($this->describe($value));
+    }
+
+    /**
+     * Determine if the value needs the whole width of its block
+     *
+     * @return bool
+     */
+    public function isWide(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Determine if the page of a row shows the field
+     *
+     * @return bool
+     */
+    public function isShown(): bool
+    {
+        return $this->shown && $this->saved;
     }
 }

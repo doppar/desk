@@ -10,6 +10,7 @@ use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\History\Recorder;
+use Doppar\Desk\Overview\Overview;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Words;
@@ -280,6 +281,17 @@ final class RelatedResource extends Resource
         }
 
         return $this->definition->adjustForm($form);
+    }
+
+    /**
+     * Describe the page that shows a row
+     *
+     * @param Overview $overview
+     * @return Overview
+     */
+    public function overview(Overview $overview): Overview
+    {
+        return $this->child->overview($overview);
     }
 
     /**

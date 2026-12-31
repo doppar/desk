@@ -484,15 +484,16 @@ window.Desk.mount = (form, schema, modal = null) => {
   }, { signal });
   form.querySelector('[data-dk-submit="again"]')?.addEventListener('click', () => save(true), { signal });
   find('discard')?.addEventListener('click', discard);
+  const listed = () => Object.entries(schema.actions).filter(([name]) => !form.querySelector(`[data-dk-do="${CSS.escape(name)}"]`));
   find('actions')?.addEventListener('click', (event) => {
     const button = event.currentTarget;
     if (button.classList.contains('is-open')) return void closePop();
-    const pop = openPop(button, [el('div', { class: 'dk-pop__list' }, Object.entries(schema.actions).map(([name, action]) => el('button', {
+    const pop = openPop(button, [el('div', { class: 'dk-pop__list' }, listed().map(([name, action]) => el('button', {
       type: 'button', class: `dk-option${action.danger ? ' is-danger' : ''}`, onclick: () => { closePop(); runAction(name); },
     }, el('i', { icon: action.icon || 'right' }).firstChild, el('span', {}, action.label))))], { label: say('Actions') });
     pop.node.querySelector('button')?.focus();
   });
-  if (find('actions')) find('actions').hidden = Object.keys(schema.actions).length === 0;
+  if (find('actions')) find('actions').hidden = listed().length === 0;
 
   find('history')?.addEventListener('click', () => window.Desk.openHistory({
     url: schema.submit,
@@ -501,6 +502,38 @@ window.Desk.mount = (form, schema, modal = null) => {
   }));
 
   form.querySelectorAll('[data-dk-do]').forEach((button) => button.addEventListener('click', () => runAction(button.dataset.dkDo)));
+
+  find('print')?.addEventListener('click', () => window.print());
+
+  const faces = [...form.querySelectorAll('[data-dk-face]')];
+  const openFace = (chosen) => {
+    faces.forEach((tab) => {
+      const isOn = tab === chosen;
+      tab.setAttribute('aria-selected', String(isOn));
+      tab.tabIndex = isOn ? 0 : -1;
+      isOn ? tab.setAttribute('aria-current', 'true') : tab.removeAttribute('aria-current');
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = !isOn;
+    });
+    const address = new URL(location.href);
+    address.searchParams.set('tab', chosen.dataset.dkFace);
+    history.replaceState(history.state, '', address);
+  };
+  faces.forEach((tab, place) => {
+    tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
+    tab.addEventListener('click', (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      openFace(tab);
+    });
+    tab.addEventListener('keydown', (event) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key] * (window.Desk.isMirrored ? -1 : 1);
+      if (!step) return;
+      event.preventDefault();
+      const next = faces[(place + step + faces.length) % faces.length];
+      openFace(next);
+      next.focus();
+    });
+  });
 
   form.addEventListener('click', (event) => {
     const button = event.target.closest('[data-reveal]');

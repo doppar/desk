@@ -825,6 +825,7 @@ return [
     'Previous page' => 'الصفحة السابقة',
     'Previous row' => 'الصف السابق',
     'Previous year' => 'العام السابق',
+    'Print' => 'طباعة',
     'Problem' => 'المشكلة',
     'Profile' => 'الملف الشخصي',
     'put earlier values back' => 'استعاد قيمًا سابقة',

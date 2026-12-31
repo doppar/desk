@@ -16,11 +16,8 @@
                 #if ($schema['history'])
                     <button type="button" class="dk-button dk-button--icon" data-dk-history aria-label="[[ \Doppar\Desk\Support\Words::of('History') ]]" title="[[ \Doppar\Desk\Support\Words::of('History') ]]" aria-haspopup="dialog">[[! \Doppar\Desk\Support\Icon::svg('clock') !]]</button>
                 #endif
-                #if ($source instanceof \Doppar\Desk\Deleted\DeletedResource)
-                    #foreach (array_reverse((array) $schema['actions']) as $name => $action)
-                        <button type="button" class="dk-button [[ $action['danger'] ? 'dk-button--danger' : 'dk-button--main' ]]" data-dk-do="[[ $name ]]">[[! \Doppar\Desk\Support\Icon::svg($action['icon']) !]]<span>[[ $action['label'] ]]</span></button>
-                    #endforeach
-                #elseif ($record !== null)
+                #if ($record !== null)
+                    <a class="dk-button dk-button--icon" href="[[ $desk->recordUrl($source, $record) ]]" aria-label="[[ \Doppar\Desk\Support\Words::of('View') ]]" title="[[ \Doppar\Desk\Support\Words::of('View') ]]">[[! \Doppar\Desk\Support\Icon::svg('eye') !]]</a>
                     <button type="button" class="dk-button dk-button--icon" data-dk-actions aria-label="[[ \Doppar\Desk\Support\Words::of('Actions') ]]" title="[[ \Doppar\Desk\Support\Words::of('Actions') ]]" aria-haspopup="dialog">[[! \Doppar\Desk\Support\Icon::svg('more') !]]</button>
                 #endif
                 #if ($fields !== [] && $record !== null)
@@ -32,9 +29,6 @@
                 #endif
             </div>
         </header>
-        #if ($source instanceof \Doppar\Desk\Deleted\DeletedResource)
-            <p class="dk-record__gone">[[! \Doppar\Desk\Support\Icon::svg('trash') !]]<span>[[ \Doppar\Desk\Support\Words::of('This :name is deleted. Restore it to use it again.', ['name' => \Doppar\Desk\Support\Words::inside($source->singular())]) ]]</span></p>
-        #endif
         <div class="dk-record__body">
             #foreach ([false, true] as $aside)
                 <div class="[[ $aside ? 'dk-record__aside' : 'dk-record__main' ]]">

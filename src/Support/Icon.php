@@ -69,6 +69,8 @@ final class Icon
         'arrow-right' => '<path d="M4 12h16M13 5l7 7-7 7"/>',
         'code' => '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>',
         'open' => '<path d="M4 4h16v16H4zM14 4v16"/>',
+        'expand' => '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>',
+        'print' => '<path d="M7 9V3h10v6M7 17H3V9h18v8h-4M7 14h10v7H7z"/>',
         'external' => '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
         'bookmark' => '<path d="M6 3h12v18l-6-5-6 5z"/>',
         'keyboard' => '<path d="M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>',

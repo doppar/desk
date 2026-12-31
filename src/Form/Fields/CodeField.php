@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Form\Fields;
 
+use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
@@ -76,5 +77,16 @@ class CodeField extends TextareaField
     {
         return '<div class="dk-code"><div class="dk-code__lines" aria-hidden="true"></div>'
             . parent::control($value, "{$attributes} wrap=\"off\" spellcheck=\"false\" autocapitalize=\"off\" autocomplete=\"off\"") . '</div>';
+    }
+
+    /**
+     * Get the HTML that shows a value to somebody who reads
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    protected function display(string|array $value): string
+    {
+        return '<pre class="dk-source" dir="ltr">' . Text::escape($this->line($value)) . '</pre>';
     }
 }

@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Form\Fields;
 
+use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
@@ -129,5 +130,25 @@ class NumberField extends TextField
         $number = trim(str_replace(array_filter([$this->prefix, $this->suffix, '$', '€', '£', '%', ' ', "\u{A0}"]), '', $text));
 
         return preg_match('/^-?\d{1,3}(,\d{3})+(\.\d+)?$/', $number) === 1 ? str_replace(',', '', $number) : $number;
+    }
+
+    /**
+     * Get the HTML that shows a value to somebody who reads
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    protected function display(string|array $value): string
+    {
+        $text = $this->line($value);
+
+        if (!is_numeric($text)) {
+            return Text::escape($text);
+        }
+
+        $decimals = max($this->decimals, strlen(rtrim(substr((string) strrchr($text, '.'), 1), '0')));
+        $sign = $text < 0 ? '−' : '';
+
+        return Text::escape($sign . $this->prefix . Words::number(abs($text + 0), $decimals) . $this->suffix);
     }
 }

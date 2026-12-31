@@ -2276,6 +2276,7 @@
     paintSelection();
     paintCounts();
     paintWidths();
+    if (!part('panel').hidden) focusedKey = part('panel').querySelector('[data-key]')?.dataset.key ?? focusedKey;
     rows().find((row) => row.dataset.key === savedKey)?.animate([{ backgroundColor: getComputedStyle(root).getPropertyValue('--brand-row') }, {}], { duration: 1600, easing: 'ease-in' });
     if (schema === page) memory.set(`desk-list:${schema.url}`, location.search);
     const views = grid().querySelectorAll('[data-view]').length;
@@ -2317,7 +2318,10 @@
       readWidths();
       document.querySelectorAll('[data-dk-related]').forEach((other) => (other === tab ? other.setAttribute('aria-current', 'true') : other.removeAttribute('aria-current')));
       document.querySelector('[data-dk-whole]').href = tab.dataset.dkFull || tab.dataset.dkRelated;
-      history.replaceState({}, '', tab.href);
+      const address = new URL(tab.href);
+      const face = new URL(location.href).searchParams.get('tab');
+      if (face) address.searchParams.set('tab', face);
+      history.replaceState({}, '', address);
       observer.disconnect();
       stage.innerHTML = html;
       window.dispatchEvent(new CustomEvent('ripple:navigated', { detail: { url: location.href } }));

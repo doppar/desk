@@ -9,6 +9,7 @@ use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\History\ChangeLog;
 use Doppar\Desk\History\History;
+use Doppar\Desk\Overview\Overview;
 use Doppar\Desk\Related\RelatedGrid;
 use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
@@ -57,6 +58,17 @@ abstract class Resource
     public function form(Form $form): Form
     {
         return $form;
+    }
+
+    /**
+     * Describe the page that shows a row, which follows the form and the grid otherwise
+     *
+     * @param Overview $overview
+     * @return Overview
+     */
+    public function overview(Overview $overview): Overview
+    {
+        return $overview;
     }
 
     /**
@@ -359,6 +371,24 @@ abstract class Resource
     final public function getHistory(): History
     {
         return $this->history(new History());
+    }
+
+    /**
+     * Get the finished overview
+     *
+     * @return Overview
+     */
+    final public function getOverview(): Overview
+    {
+        $overview = $this->overview(new Overview());
+
+        foreach ($overview->getEntries() as $entry) {
+            if ($entry instanceof RelationField) {
+                $entry->of($this->newEntity());
+            }
+        }
+
+        return $overview;
     }
 
     /**

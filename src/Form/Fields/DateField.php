@@ -112,4 +112,20 @@ class DateField extends Field
 
         return $time === false ? $text : date('Y-m-d H:i', $time);
     }
+
+    /**
+     * Get the HTML that shows a value to somebody who reads
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    protected function display(string|array $value): string
+    {
+        $text = $this->line($value);
+        $date = date_create_immutable($text);
+
+        return $date === false
+            ? Text::escape($text)
+            : '<time class="dk-date" datetime="' . $date->format('c') . '">' . Text::escape(Words::date($date, $this->time ? 'j M Y, H:i' : 'j M Y')) . '</time>';
+    }
 }

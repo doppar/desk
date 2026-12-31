@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Form\Fields;
 
+use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
 
@@ -92,5 +93,18 @@ class ToggleField extends Field
     public function describe(string|array $value): string
     {
         return $value === '1' ? Words::of('On') : Words::of('Off');
+    }
+
+    /**
+     * Get the HTML that shows a value to somebody who reads
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    protected function display(string|array $value): string
+    {
+        $isOn = $value === '1';
+
+        return '<span class="dk-badge dk-badge--' . ($isOn ? 'success' : 'neutral') . '">' . Icon::svg($isOn ? 'success' : 'draft') . Text::escape($this->describe($value)) . '</span>';
     }
 }

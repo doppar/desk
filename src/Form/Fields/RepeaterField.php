@@ -5,6 +5,7 @@ namespace Doppar\Desk\Form\Fields;
 use Doppar\Desk\Form\Form;
 use Doppar\Desk\Form\FormWriter;
 use Doppar\Desk\Support\Json;
+use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
@@ -292,5 +293,42 @@ class RepeaterField extends Field
     public function revive(string|array $value, Model $record): array
     {
         return Json::decode($value);
+    }
+
+    /**
+     * Get the HTML that shows a value to somebody who reads
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    protected function display(string|array $value): string
+    {
+        $fields = array_filter($this->fields, static fn(Field $field): bool => $field->isShown());
+        $rows = '';
+
+        foreach (Json::decode($this->line($value)) as $item) {
+            $rows .= '<tr>';
+
+            foreach ($fields as $name => $field) {
+                $part = $field->read($item[$name] ?? '');
+                $rows .= '<td>' . ($part === '' || $part === [] ? '<span class="dk-empty">—</span>' : $field->display($part)) . '</td>';
+            }
+
+            $rows .= '</tr>';
+        }
+
+        $heads = implode('', array_map(static fn(Field $field): string => '<th>' . Text::escape($field->getLabel()) . '</th>', $fields));
+
+        return $rows === '' || $heads === '' ? '' : "<div class=\"dk-list\"><table><thead><tr>{$heads}</tr></thead><tbody>{$rows}</tbody></table></div>";
+    }
+
+    /**
+     * Determine if the value needs the whole width of its block
+     *
+     * @return bool
+     */
+    public function isWide(): bool
+    {
+        return true;
     }
 }

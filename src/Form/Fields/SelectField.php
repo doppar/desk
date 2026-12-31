@@ -121,4 +121,19 @@ class SelectField extends Field
     {
         return $this->labelOf($this->line($value));
     }
+
+    /**
+     * Get the HTML that shows a value to somebody who reads
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    protected function display(string|array $value): string
+    {
+        $value = $this->line($value);
+
+        return $this->colors === [] && $this->icons === []
+            ? Text::escape($this->labelOf($value))
+            : '<span class="dk-badge dk-badge--' . Text::escape($this->colorOf($value)) . '">' . Icon::svg($this->iconOf($value)) . Text::escape($this->labelOf($value)) . '</span>';
+    }
 }

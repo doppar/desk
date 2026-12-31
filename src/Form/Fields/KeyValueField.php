@@ -205,4 +205,31 @@ class KeyValueField extends Field
     {
         return Json::decode($value);
     }
+
+    /**
+     * Get the HTML that shows a value to somebody who reads
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    protected function display(string|array $value): string
+    {
+        $rows = array_map(
+            static fn(array $pair): string => '<tr><td>' . Text::escape($pair[0]) . '</td><td>' . Text::escape($pair[1]) . '</td></tr>',
+            Json::decode($this->line($value))
+        );
+
+        return $rows === [] ? '' : '<div class="dk-list"><table><thead><tr><th>' . Text::escape(Words::of($this->keyLabel)) . '</th><th>' . Text::escape(Words::of($this->valueLabel)) . '</th></tr></thead><tbody>'
+            . implode('', $rows) . '</tbody></table></div>';
+    }
+
+    /**
+     * Determine if the value needs the whole width of its block
+     *
+     * @return bool
+     */
+    public function isWide(): bool
+    {
+        return true;
+    }
 }

@@ -318,4 +318,25 @@ class RichTextField extends Field implements TakesFiles
 
         return trim((string) preg_replace('/\n{2,}/', "\n", html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
     }
+
+    /**
+     * Get the HTML that shows a value to somebody who reads
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    protected function display(string|array $value): string
+    {
+        return '<div class="dk-prose dk-prose--read">' . $this->line($value) . '</div>';
+    }
+
+    /**
+     * Determine if the value needs the whole width of its block
+     *
+     * @return bool
+     */
+    public function isWide(): bool
+    {
+        return true;
+    }
 }

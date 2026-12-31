@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Form;
 
 use Doppar\Desk\Form\Fields\Field;
+use Doppar\Desk\Overview\Block;
 use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
 
@@ -137,5 +138,17 @@ class Section
         $header = $this->title === '' ? '' : '<header><h2>' . Text::escape($this->getTitle()) . "</h2>{$description}</header>";
 
         return "<section class=\"dk-section\">{$header}<div class=\"dk-section__fields\">{$fields}</div></section>";
+    }
+
+    /**
+     * Get an empty block with the same heading and place, for the page that shows a row
+     *
+     * @return Block
+     */
+    public function toBlock(): Block
+    {
+        $block = Block::make($this->title)->aside($this->aside);
+
+        return $this->description === null ? $block : $block->description($this->description);
     }
 }

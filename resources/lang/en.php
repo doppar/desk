@@ -688,6 +688,7 @@ return [
     'Previous page' => 'Previous page',
     'Previous row' => 'Previous row',
     'Previous year' => 'Previous year',
+    'Print' => 'Print',
     'Problem' => 'Problem',
     'Profile' => 'Profile',
     'put earlier values back' => 'put earlier values back',

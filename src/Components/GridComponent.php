@@ -15,6 +15,7 @@ use Doppar\Desk\Grid\View;
 use Doppar\Desk\History\ChangeLog;
 use Doppar\Desk\History\Timeline;
 use Doppar\Desk\Import\Importer;
+use Doppar\Desk\Overview\Presenter;
 use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
@@ -314,6 +315,55 @@ class GridComponent extends Component
     }
 
     /**
+     * Go to the next or the previous row in the side panel, on another page when this one ends
+     *
+     * @param int $way
+     * @return void
+     */
+    #[Invokable]
+    public function step(int $way): void
+    {
+        $query = $this->query();
+
+        if (!$query->filter()->isValid()) {
+            return;
+        }
+
+        $perPage = $this->pageSize();
+        $this->page = max(1, $this->page);
+        $keys = $this->keysOf($this->page, $perPage);
+        $place = array_search($this->record, $keys, true);
+
+        if ($place === false) {
+            return;
+        }
+
+        $target = $place + ($way < 0 ? -1 : 1);
+
+        if ($target < 0 && $this->page > 1) {
+            $this->page--;
+            $keys = $this->keysOf($this->page, $perPage);
+            $target = $perPage - 1;
+        } elseif ($target === $perPage && isset($keys[$target])) {
+            $this->page++;
+        }
+
+        $this->record = $keys[$target] ?? $this->record;
+    }
+
+    /**
+     * Get the keys of the rows of a page, and one more when there is a next page
+     *
+     * @param int $page
+     * @param int $perPage
+     * @return list<string>
+     */
+    private function keysOf(int $page, int $perPage): array
+    {
+        return array_map(static fn(Model $row): string => (string) $row->getKey(), $this->query()->page([], $this->sortColumn(), $page, $perPage));
+    }
+
+    /**
      * Close the side panel
      *
      * @return void
@@ -491,6 +541,8 @@ class GridComponent extends Component
         $hasMore = count($rows) > $perPage;
         $rows = array_slice($rows, 0, $perPage);
 
+        $opened = $this->opened();
+        $place = $opened === null ? null : array_find_key($rows, static fn(Model $row): bool => (string) $row->getKey() === (string) $opened->getKey());
         $selectable = array_filter($grid->getActions(), static fn(Action $action): bool => $action->isOnSelection());
         $deleted = $this->desk()->deleted($this->source());
         $timeline = new Timeline($this->source(), $this->desk(), $this->access(), app(ChangeLog::class));
@@ -518,7 +570,7 @@ class GridComponent extends Component
             'canSelect' => $selectable !== [] || $canExport,
             'actionsOf' => fn(Model $record): array => array_values($this->actionsFor($this->access(), $this->source(), $grid->getActions(), $record)),
             'createUrl' => $hasForm && $this->access()->allows($this->source(), 'create') ? $this->desk()->recordUrl($this->source()) : null,
-            'editUrl' => fn(Model $record): ?string => $hasForm && $this->canUpdate($record) ? $this->desk()->recordUrl($this->source(), $record) : null,
+            'editUrl' => fn(Model $record): ?string => $hasForm && $this->canUpdate($record) ? $this->desk()->editUrl($this->source(), $record) : null,
             'parentUrl' => $this->parentUrl(),
             'parentTitle' => $this->parentTitle(),
             'deletedUrl' => $deleted === null ? null : $this->desk()->resourceUrl($deleted),
@@ -527,7 +579,11 @@ class GridComponent extends Component
             'canImport' => Importer::isOffered($this->source(), $this->access()),
             'canEdit' => fn(Column $column, Model $record): bool => $column->isEditable() && $this->canUpdate($record),
             'hasHistory' => $timeline->isOpen() ? $timeline->isOpen(...) : static fn(Model $record): bool => false,
-            'opened' => $this->opened(),
+            'opened' => $opened,
+            'openedUrl' => $opened === null ? null : $this->desk()->recordUrl($this->source(), $opened),
+            'faces' => $opened === null ? [] : $this->facesOf($opened),
+            'isFirst' => $place === null || ($place === 0 && $this->page === 1),
+            'isLast' => $place === null || ($place === count($rows) - 1 && !$hasMore),
             'example' => $this->example(),
         ]);
     }
@@ -687,6 +743,19 @@ class GridComponent extends Component
         $record = $this->query()->find($this->record, array_values($this->grid()->getDetails()));
 
         return $record !== null && $this->access()->allows($this->source(), 'view', $record) ? $record : null;
+    }
+
+    /**
+     * Get what the side panel shows of a row, first what is always there and then every tab
+     *
+     * @param Model $record
+     * @return list<array{label: string, blocks: list<array<string, mixed>>}>
+     */
+    private function facesOf(Model $record): array
+    {
+        $overview = (new Presenter($this->source(), $this->desk(), $this->access()))->present($record);
+
+        return [['label' => '', 'blocks' => $overview['blocks']], ...array_values($overview['tabs'])];
     }
 
     /**

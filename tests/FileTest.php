@@ -246,7 +246,7 @@ final class FileTest extends TestCase
         $this->assertStringContainsString('src="/storage/articles/a%20%22b%22.png"', ImageColumn::make('title')->html($article));
     }
 
-    public function test_only_those_who_may_change_a_row_can_send_and_open_its_files(): void
+    public function test_only_those_who_may_change_a_row_can_send_its_files(): void
     {
         $desk = $this->container->get(DeskManager::class)->resources([PictureResource::class]);
         $controller = new RecordController($desk, $this->container->get(Access::class));
@@ -263,7 +263,7 @@ final class FileTest extends TestCase
         $this->guard->define('pictures.update', static fn(object $user, ?Article $article = null): bool => $article?->id === 2);
 
         $this->assertSame([403, 403, 422], [$send(['name' => 'title']), $send(['name' => 'title', 'key' => '1']), $send(['name' => 'title', 'key' => '2'])]);
-        $this->assertSame([403, 200], [$open('1'), $open('2')]);
+        $this->assertSame([200, 200], [$open('1'), $open('2')]);
     }
 
     private function statusOf(\Closure $call): int
