@@ -292,7 +292,7 @@ final class RelatedResource extends Resource
     public function form(Form $form): Form
     {
         $form = $this->child->form($form);
-        $conditions = array_column(array_filter(array_map(static fn(Field $field): ?array => $field->getCondition(), $form->getFields())), 'field');
+        $conditions = $form->getDecidingFields();
 
         foreach ($form->getSections() as $section) {
             $fields = [];

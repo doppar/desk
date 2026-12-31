@@ -144,6 +144,17 @@ class RepeaterField extends Field
     }
 
     /**
+     * Bring back the rows of an unfinished form
+     *
+     * @param mixed $value
+     * @return string
+     */
+    public function resume(mixed $value): string
+    {
+        return $this->read(Json::decode($value));
+    }
+
+    /**
      * Get what the browser needs to show a value
      *
      * @param string|list<string> $value

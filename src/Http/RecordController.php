@@ -4,6 +4,7 @@ namespace Doppar\Desk\Http;
 
 use Doppar\Desk\Deleted\DeletedResource;
 use Doppar\Desk\Form\ChangedMeanwhile;
+use Doppar\Desk\Form\DraftStore;
 use Doppar\Desk\Form\Duplicator;
 use Doppar\Desk\Form\Fields\Field;
 use Doppar\Desk\Form\Fields\FileField;
@@ -13,7 +14,7 @@ use Doppar\Desk\Form\Fields\TakesFiles;
 use Doppar\Desk\Form\Form;
 use Doppar\Desk\Form\FormWriter;
 use Doppar\Desk\Form\InvalidForm;
-use Doppar\Desk\Form\Section;
+use Doppar\Desk\Form\Review;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\GridQuery;
@@ -63,6 +64,38 @@ class RecordController extends Controller
         $source = $this->resource($resource);
 
         return $this->insert($request, $source, $this->creatableForm($source));
+    }
+
+    /**
+     * Check one step of a form, or all of them to show everything once more
+     *
+     * @param Request $request
+     * @param string $resource
+     * @return JsonResponse
+     */
+    public function check(Request $request, string $resource): JsonResponse
+    {
+        ['values' => $values, 'name' => $name, 'original' => $key] = $this->body($request);
+
+        if ($key === '') {
+            $source = $this->resource($resource);
+            $form = $this->creatableForm($source);
+        } else {
+            [$source, $form, $original] = $this->duplicable($resource, $key);
+            new Duplicator($source, $original, $form, $this->desk, $this->access);
+        }
+
+        $step = ctype_digit($name) ? $form->getSteps()[(int) $name] ?? null : null;
+
+        if ($step === null && $name !== 'review') {
+            throw HttpException::fromStatusCode(404, Words::of('Page not found.'));
+        }
+
+        return $this->answer(static function () use ($source, $form, $step, $values): array {
+            $given = (new FormWriter($form, resource: $source))->verify($source->newRecord(), $values, $step?->getNames());
+
+            return ['html' => $step === null ? (new Review($form))->html($given) : ''];
+        });
     }
 
     /**
@@ -371,6 +404,8 @@ class RecordController extends Controller
         }
 
         $fields = $form->getFieldsFor(true);
+        $draft = $original === null ? $this->draft($source, $form) : null;
+        $values = $this->newValues($source, $form, $original);
 
         return $this->page('desk::record', [
             'title' => $this->newTitle($source, $original),
@@ -378,9 +413,9 @@ class RecordController extends Controller
             'record' => null,
             'form' => $form,
             'fields' => $fields,
-            'values' => $this->newValues($source, $form, $original),
+            'values' => $draft?->fill($form, $values) ?? $values,
             'details' => [],
-            'schema' => $this->schema($source, null, $original),
+            'schema' => $this->schema($source, null, $original) + ['draft' => $draft?->describe()],
             ...$this->relatedGrids($request, [], array_values($fields)),
         ]);
     }
@@ -415,6 +450,10 @@ class RecordController extends Controller
                 $duplicator?->undo();
 
                 throw $exception;
+            }
+
+            if ($duplicator === null && $form->isDrafted() && $this->access->userId() !== null) {
+                app(DraftStore::class)->delete($this->access->userId(), $source->path());
             }
 
             $canOpen = $this->find($source, (string) $record->getKey()) !== null && $this->access->allows($source, 'view', $record);
@@ -503,15 +542,14 @@ class RecordController extends Controller
     {
         $isNew = $record === null;
         $values = $isNew ? $this->newValues($source, $form, $original) : array_map(static fn(Field $field): string|array => $field->value($record), $form->getFieldsFor(false));
-        $sections = $form->getSections();
-        usort($sections, static fn(Section $one, Section $other): int => $one->isAside() <=> $other->isAside());
+        $draft = $isNew && $original === null ? $this->draft($source, $form) : null;
 
         return $this->json([
             'title' => $isNew ? $this->newTitle($source, $original) : $source->titleOf($record),
             'submit' => $isNew ? Words::of('Create :name', ['name' => Words::inside($source->singular())]) : Words::of('Save changes'),
             'size' => $form->getModal() ?? 'lg',
-            'html' => implode('', array_map(static fn(Section $section): string => $section->html($values, $isNew), $sections)),
-            'schema' => $this->schema($source, $record, $original) + ['versions' => $isNew ? (object) [] : (new FormWriter($form))->versions($record)],
+            'html' => $form->html($draft?->fill($form, $values) ?? $values, $isNew),
+            'schema' => $this->schema($source, $record, $original) + ['draft' => $draft?->describe(), 'versions' => $isNew ? (object) [] : (new FormWriter($form))->versions($record)],
         ]);
     }
 
@@ -532,27 +570,6 @@ class RecordController extends Controller
         } catch (\RuntimeException $exception) {
             return $this->json(['message' => $this->refusal($exception)], 422);
         }
-    }
-
-    /**
-     * Get the form of a new row, when the current user may create one
-     *
-     * @param Resource $source
-     * @return Form
-     */
-    private function creatableForm(Resource $source): Form
-    {
-        $form = $source->getForm();
-
-        if ($form->isEmpty()) {
-            abort(404, Words::of('Page not found.'));
-        }
-
-        if (!$this->access->allows($source, 'create')) {
-            abort(403, Words::of('You do not have access to this page.'));
-        }
-
-        return $form;
     }
 
     /**
@@ -613,6 +630,7 @@ class RecordController extends Controller
             'url' => $this->desk->resourceUrl($source),
             'submit' => $original === null ? $this->desk->recordUrl($source, $record) : $this->desk->duplicateUrl($source, $original),
             'copied' => $original === null ? '' : $this->desk->recordUrl($source, $original),
+            'original' => $original === null ? '' : (string) $original->getKey(),
             'duplicate' => $record !== null && !$source->getForm()->isEmpty() && $this->access->mayDuplicate($source, $record) ? $this->desk->duplicateUrl($source, $record) : '',
             'actions' => $record === null ? (object) [] : $this->questions($source, $record),
             'history' => $record !== null && $this->hasHistory($source, $record),
@@ -640,7 +658,7 @@ class RecordController extends Controller
      * Read what the browser sent
      *
      * @param Request $request
-     * @return array{values: array<string, mixed>, versions: array<string, mixed>, force: bool, name: string}
+     * @return array{values: array<string, mixed>, versions: array<string, mixed>, force: bool, name: string, original: string}
      */
     private function body(Request $request): array
     {
@@ -652,6 +670,7 @@ class RecordController extends Controller
             'versions' => is_array($body['versions'] ?? null) ? $body['versions'] : [],
             'force' => ($body['force'] ?? false) === true,
             'name' => is_string($body['name'] ?? null) ? $body['name'] : '',
+            'original' => is_scalar($body['original'] ?? null) ? (string) $body['original'] : '',
         ];
     }
 }

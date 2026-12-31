@@ -441,9 +441,10 @@
     return true;
   }
 
-  async function post(path, body) {
+  async function post(path, body, extra = {}) {
     const token = document.querySelector('meta[name="csrf-token"]');
     const attempt = () => fetch(path, {
+      ...extra,
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': token?.content || '' },
@@ -1518,7 +1519,7 @@
       const fill = ({ html, schema: described }) => {
         form?.stop();
         body.innerHTML = html;
-        form = window.Desk.mount(body.closest('form'), described, { saved });
+        form = window.Desk.mount(body.closest('form'), described, { saved, restart });
       };
       const saved = async (answer, isAgain) => {
         toast(answer.message);
@@ -1527,15 +1528,22 @@
         call('refresh');
         loadCounts();
         if (!isAgain) return void dialog.close('yes');
+        await restart();
+      };
+
+      const restart = async () => {
         form.stop();
         try { fill(await loadForm()); } catch { location.assign(url); }
       };
 
       const dialog = openModal({
         title: data.title, size: data.size, body, submit,
-        guard: async () => !form.isSaving() && (!form.isDirty() || Boolean(await ask({ title: say('Leave without saving?'), text: say('What you wrote in this form will be lost.'), button: say('Leave'), danger: true }))),
+        guard: async () => !form.isSaving() && (!form.isDirty() || await form.keep() || Boolean(await ask({ title: say('Leave without saving?'), text: say('What you wrote in this form will be lost.'), button: say('Leave'), danger: true }))),
         onsubmit: () => false,
-        onclose: () => form.stop(),
+        onclose: (answer) => {
+          if (answer !== 'yes' && form.isKept()) toast(say('Draft saved. Open the form again to go on.'));
+          form.stop();
+        },
       });
       fill(data);
     } catch {
@@ -2484,7 +2492,7 @@
   });
   const watch = () => observer.observe(stage, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ripple-state', 'data-total'] });
 
-  new MutationObserver(() => {
+  if (stage) new MutationObserver(() => {
     if (ordering?.isSent && !grid()?.closest('[data-ripple]').hasAttribute('data-ripple-pending')) endOrder();
   }).observe(stage, { subtree: true, attributes: true, attributeFilter: ['data-ripple-pending'] });
 

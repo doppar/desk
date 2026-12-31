@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Form\Fields;
 
 use Closure;
+use Doppar\Desk\Form\Section;
 use Doppar\Desk\Grid\Concerns\HasLabel;
 use Doppar\Desk\Overview\Entry;
 use Doppar\Desk\Overview\Presenter;
@@ -245,7 +246,7 @@ abstract class Field implements Entry
      */
     public function when(string $field, mixed $values): static
     {
-        $this->condition = ['field' => $field, 'values' => array_values(array_map(Text::plain(...), is_array($values) ? $values : [$values]))];
+        $this->condition = Section::condition($field, $values);
 
         return $this;
     }
@@ -632,6 +633,38 @@ abstract class Field implements Entry
     protected function display(string|array $value): string
     {
         return Text::escape($this->describe($value));
+    }
+
+    /**
+     * Get the HTML that shows a value before it is saved, or nothing when there is no value
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    public function preview(string|array $value): string
+    {
+        return $value === '' || $value === [] ? '' : $this->display($value);
+    }
+
+    /**
+     * Determine if an unfinished form keeps the value
+     *
+     * @return bool
+     */
+    public function isDrafted(): bool
+    {
+        return !$this->locked;
+    }
+
+    /**
+     * Bring back the value of an unfinished form, or an empty one when it does not work any more
+     *
+     * @param mixed $value
+     * @return string|list<string>
+     */
+    public function resume(mixed $value): string|array
+    {
+        return $this->read($value);
     }
 
     /**

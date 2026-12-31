@@ -8,6 +8,9 @@ use Doppar\Desk\Deleted\DeletedResource;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Files\FileType;
 use Doppar\Desk\Files\Uploads;
+use Doppar\Desk\Form\Draft;
+use Doppar\Desk\Form\DraftStore;
+use Doppar\Desk\Form\Form;
 use Doppar\Desk\Form\InvalidForm;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Columns\Column;
@@ -226,6 +229,41 @@ abstract class Controller
         }
 
         return $record;
+    }
+
+    /**
+     * Get the form of a new row, when the current user may create one
+     *
+     * @param Resource $source
+     * @return Form
+     */
+    protected function creatableForm(Resource $source): Form
+    {
+        $form = $source->getForm();
+
+        if ($form->isEmpty()) {
+            abort(404, Words::of('Page not found.'));
+        }
+
+        if (!$this->access->allows($source, 'create')) {
+            abort(403, Words::of('You do not have access to this page.'));
+        }
+
+        return $form;
+    }
+
+    /**
+     * Get what the current user started before in the form of a new row, or null when that is not kept
+     *
+     * @param Resource $source
+     * @param Form $form
+     * @return Draft|null
+     */
+    protected function draft(Resource $source, Form $form): ?Draft
+    {
+        $userId = $this->access->userId();
+
+        return $userId === null || !$form->isDrafted() ? null : app(DraftStore::class)->find($userId, $source->path());
     }
 
     /**

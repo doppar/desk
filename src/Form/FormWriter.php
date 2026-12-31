@@ -24,6 +24,11 @@ final class FormWriter
     private ?array $order = null;
 
     /**
+     * @var array<string, list<array{field: string, values: list<string>}>>|null
+     */
+    private ?array $conditions = null;
+
+    /**
      * @param Form $form
      * @param bool $onlySaved
      * @param Resource|null $resource
@@ -93,16 +98,19 @@ final class FormWriter
     }
 
     /**
-     * Check what somebody filled in without saving it
+     * Check what somebody filled in without saving it, and get the values of the fields that show
      *
      * @param Model $record
      * @param array<string, mixed> $input
-     * @return void
+     * @param list<string>|null $only
+     * @return array<string, string|list<string>>
      * @throws InvalidForm
      */
-    public function verify(Model $record, array $input): void
+    public function verify(Model $record, array $input, ?array $only = null): array
     {
-        $this->read($record, $input, []);
+        [$offered, $given] = $this->read($record, $input, [], $only);
+
+        return array_intersect_key($given, array_filter($offered, fn(Field $field): bool => $this->isShown($field, $offered, $given)));
     }
 
     /**
@@ -111,10 +119,11 @@ final class FormWriter
      * @param Model $record
      * @param array<string, mixed> $input
      * @param array<string, mixed> $versions
+     * @param list<string>|null $only
      * @return array{0: array<string, Field>, 1: array<string, string|list<string>>, 2: array<string, Field>, 3: array<string, string>}
      * @throws InvalidForm
      */
-    private function read(Model $record, array $input, array $versions): array
+    private function read(Model $record, array $input, array $versions, ?array $only = null): array
     {
         $isNew = $record->getKey() === null;
         $offered = $this->form->getFieldsFor($isNew);
@@ -142,6 +151,7 @@ final class FormWriter
         }
 
         $shown = array_filter($offered, fn(Field $field): bool => !$field->isLocked() && ($field->isSaved() || !$this->onlySaved) && $this->isShown($field, $offered, $given));
+        $shown = $only === null ? $shown : array_intersect_key($shown, array_flip($only));
         $changed = array_filter($shown, static fn(Field $field, string $name): bool => $isNew || $given[$name] !== $current[$name], ARRAY_FILTER_USE_BOTH);
         $errors = $this->problems($record, $shown, $changed, $given);
 
@@ -304,7 +314,7 @@ final class FormWriter
     public function shownFor(Model $record): array
     {
         $fields = $this->form->getFieldsFor(false);
-        $deciding = array_column(array_filter(array_map(static fn(Field $field): ?array => $field->getCondition(), $fields)), 'field');
+        $deciding = $this->form->getDecidingFields();
 
         if ($deciding === []) {
             return $fields;
@@ -326,20 +336,21 @@ final class FormWriter
      */
     private function isShown(Field $field, array $fields, array $values, array $path = []): bool
     {
-        $condition = $field->getCondition();
+        $this->conditions ??= $this->form->getConditions();
 
-        if ($condition === null) {
-            return true;
+        foreach ($this->conditions[$field->getName()] ?? [] as $condition) {
+            $name = $condition['field'];
+
+            if (!isset($fields[$name]) || $name === $field->getName() || in_array($name, $path, true)) {
+                throw new \LogicException("The field \"{$field->getName()}\" depends on \"{$name}\", which is not in the same form.");
+            }
+
+            if (array_intersect((array) $values[$name], $condition['values']) === [] || !$this->isShown($fields[$name], $fields, $values, [...$path, $field->getName()])) {
+                return false;
+            }
         }
 
-        $name = $condition['field'];
-
-        if (!isset($fields[$name]) || in_array($name, $path, true)) {
-            throw new \LogicException("The field \"{$field->getName()}\" depends on \"{$name}\", which is not in the same form.");
-        }
-
-        return array_intersect((array) $values[$name], $condition['values']) !== []
-            && $this->isShown($fields[$name], $fields, $values, [...$path, $field->getName()]);
+        return true;
     }
 
     /**

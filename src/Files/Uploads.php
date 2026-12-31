@@ -64,6 +64,37 @@ final class Uploads
     }
 
     /**
+     * Get the waiting files that a text names
+     *
+     * @param string $text
+     * @return list<string>
+     */
+    public static function tokens(string $text): array
+    {
+        preg_match_all('/desk:[0-9a-f]{32}-[a-z0-9-]{1,80}\.[a-z0-9]{1,8}(?![a-z0-9])/', $text, $matches);
+
+        return array_values(array_unique($matches[0]));
+    }
+
+    /**
+     * Keep the waiting files that a text names for some time, or let them go
+     *
+     * @param string $text
+     * @param int $seconds
+     * @return void
+     */
+    public static function hold(string $text, int $seconds): void
+    {
+        foreach (self::tokens($text) as $token) {
+            $path = self::find($token);
+
+            if ($path !== null) {
+                @touch($path, time() + $seconds);
+            }
+        }
+    }
+
+    /**
      * Copy a waiting file to the place where it stays
      *
      * @param string $token

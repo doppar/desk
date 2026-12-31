@@ -14,6 +14,7 @@ use Doppar\Desk\History\ChangeLog;
 use Doppar\Desk\Http\AccountController;
 use Doppar\Desk\Http\AssetController;
 use Doppar\Desk\Http\ButtonController;
+use Doppar\Desk\Http\DraftController;
 use Doppar\Desk\Http\ExportController;
 use Doppar\Desk\Http\GridController;
 use Doppar\Desk\Http\GuestController;
@@ -185,6 +186,10 @@ class DeskLauncher extends ServiceLauncher
             ['post', '/{resource}/upload', [RecordController::class, 'upload']],
             ['get', '/{resource}/create', [RecordController::class, 'create']],
             ['post', '/{resource}/create', [RecordController::class, 'store']],
+            ['post', '/{resource}/check', [RecordController::class, 'check']],
+            ['post', '/{resource}/draft', [DraftController::class, 'store']],
+            ['post', '/{resource}/draft/delete', [DraftController::class, 'destroy']],
+            ['get', '/{resource}/draft/file', [DraftController::class, 'file']],
             ['get', '/{resource}/record/{key}', [RecordController::class, 'show']],
             ['post', '/{resource}/record/{key}', [RecordController::class, 'update']],
             ['get', '/{resource}/record/{key}/edit', [RecordController::class, 'edit']],
