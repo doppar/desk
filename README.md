@@ -23,7 +23,7 @@ The panel is private by default: [Guard](https://github.com/doppar/guard) abilit
 
 ## Documentation
 
-Read the documentation from doppar official site [Doppar Desk](https://doppar.com/versions/4.x/doppar-desk)
+Read the documentation from the official site [Doppar Desk](https://desk.doppar.com)
 
 ---
 
