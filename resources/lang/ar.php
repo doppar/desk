@@ -230,6 +230,7 @@ return [
     ':file is not a type of file that fits here.' => 'نوع الملف :file غير مناسب هنا.',
     ':file is too large.' => 'الملف :file كبير جدًا.',
     ':item :number, :field: :problem' => ':item :number، :field: :problem',
+    ':name created.' => 'تم إنشاء :name.',
     ':name invited you to work together in :team.' => 'دعاك :name للعمل معًا في :team.',
     ':name invited you.' => 'دعاك :name.',
     ':name settings' => 'إعدادات :name',

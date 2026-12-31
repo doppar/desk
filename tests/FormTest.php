@@ -14,6 +14,7 @@ use Doppar\Desk\Form\Section;
 use Doppar\Desk\Http\GridController;
 use Doppar\Desk\Http\RecordController;
 use Doppar\Desk\Support\Access;
+use Doppar\Desk\Support\Languages;
 use Doppar\Desk\Tests\Support\Article;
 use Doppar\Desk\Tests\Support\ArticleResource;
 use Phaseolies\Http\Exceptions\HttpException;
@@ -90,6 +91,14 @@ final class FormTest extends TestCase
         $this->assertSame('New steps', $this->row(1)['title']);
         $this->assertSame([3], $this->labels(1));
         $this->assertSame(10, (int) $this->row(1)['views']);
+    }
+
+    public function test_the_answers_follow_the_language(): void
+    {
+        app(Languages::class)->use('ar');
+
+        $this->assertSame('تم حفظ Article.', $this->update(1, ['title' => 'New steps'])['message']);
+        $this->assertSame('تم إنشاء Article.', $this->store(['title' => 'A new one', 'status' => '1', 'author' => ['2']])['message']);
     }
 
     public function test_a_row_may_keep_its_own_unique_value(): void

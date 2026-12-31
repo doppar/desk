@@ -267,6 +267,16 @@ final class RelatedGridTest extends TestCase
         $this->assertStringEndsWith('/desk/journal:1:labels/create', $this->desk->recordUrl($source));
     }
 
+    public function test_a_saved_row_only_answers_with_the_details_on_its_page(): void
+    {
+        $save = fn(): array => $this->decode($this->records()->update($this->request(['values' => ['title' => 'Saved']]), 'journal', '1'));
+        $this->assertArrayNotHasKey('labels', $save()['details']);
+
+        JournalResource::$related = [];
+        $this->restart();
+        $this->assertArrayHasKey('labels', $save()['details']);
+    }
+
     /**
      * @param list<class-string>|null $resources
      */

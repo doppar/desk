@@ -124,6 +124,7 @@ return [
     ':file is not a type of file that fits here.' => ':file এখানে উপযুক্ত ধরনের ফাইল নয়।',
     ':file is too large.' => ':file খুব বড়।',
     ':item :number, :field: :problem' => ':item :number, :field: :problem',
+    ':name created.' => ':name তৈরি হয়েছে।',
     ':name invited you to work together in :team.' => ':name আপনাকে :team-এ একসঙ্গে কাজ করার আমন্ত্রণ জানিয়েছেন।',
     ':name invited you.' => ':name আপনাকে আমন্ত্রণ জানিয়েছেন।',
     ':name settings' => ':name সেটিংস',
