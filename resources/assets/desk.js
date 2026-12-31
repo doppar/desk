@@ -711,12 +711,68 @@
     settle();
   }
 
+  /** Loose words without quotes, brackets or conditions can be a question. */
+  const isPlain = (text) => {
+    const terms = readFilter(text);
+    return schema.askable && terms.length > 1 && !/["()]/.test(text) && terms.every((term) => ['word', 'or', 'and'].includes(term.kind) && !term.not);
+  };
+
+  /** A sentence is a question, and one or two words are something to search for. */
+  const isQuestion = (text) => isPlain(text) && (readFilter(text).length > 2 || /[?؟]\s*$/.test(text));
+
+  let asking = null;
+
+  function stopAsking() {
+    asking?.abort();
+    asking = null;
+    if (grid()) settle();
+  }
+
+  async function askFor(typed) {
+    const { url } = schema;
+    const before = { filter: input().value, sort: grid().dataset.sort };
+    const turn = new AbortController();
+    closeSuggest();
+    asking?.abort();
+    asking = turn;
+    draft = typed;
+    settle();
+    const { status, data } = await post(`${url}/ask`, { question: typed }, { signal: turn.signal })
+      .catch(() => ({ status: 0, data: { message: say('There is no connection.') } }));
+    if (asking !== turn) return;
+    asking = null;
+    if (!grid() || schema.url !== url) return;
+    if (status !== 200) {
+      settle();
+      return toast(data.errors?.question || data.message, 'danger');
+    }
+    draft = null;
+    isWriting = false;
+    clearSelection();
+    search().blur();
+    if (store.get('desk-rules') === 'hidden') store.set('desk-rules', 'shown');
+    call('showAnswer', data.filter, data.sort);
+    const undo = () => call('showAnswer', before.filter, before.sort);
+    if (data.missing) toast(say('Left out: :text', { text: data.missing }), 'danger', [], undo);
+    else if (before.filter) toast(say('These rows answer your question.'), 'success', [], undo);
+  }
+
+  function submitSearch() {
+    const typed = search().value.trim();
+    closeSuggest();
+    if (isQuestion(typed)) return askFor(typed);
+    applySearch(typed);
+    remember();
+  }
+
   /** Turn finished conditions in the quick search into chips, and keep what is still being typed. */
   function settle() {
     const shown = wordsOf(input().value);
     if (draft !== null && draft.trim() === shown) draft = null;
     if (search().value !== (draft ?? shown)) search().value = draft ?? shown;
-    search().closest('.dk-search').classList.toggle('is-typed', draft !== null);
+    search().closest('.dk-search').classList.toggle('is-typed', draft !== null && asking === null);
+    search().closest('.dk-search').classList.toggle('is-asking', asking !== null);
+    search().setAttribute('aria-busy', String(asking !== null));
     rest = withoutWords(input().value);
   }
 
@@ -1354,8 +1410,14 @@
     if (document.activeElement !== field || field.selectionStart !== field.selectionEnd) return;
     const term = termAtCaret();
     let items = [];
+    const typedText = field.value.trim();
+    const question = field === search() && isPlain(typedText) ? {
+      group: say('Ask in your own words'), icon: 'spark', label: typedText, hint: isQuestion(typedText) ? 'Enter' : '', pick: () => askFor(typedText),
+    } : null;
 
-    if (term?.kind === 'condition') {
+    if (question && isQuestion(typedText)) {
+      items = [question, { group: say('Or'), icon: 'search', label: say('Search for these words'), pick: () => { closeSuggest(); applySearch(typedText); remember(); } }];
+    } else if (term?.kind === 'condition') {
       const filter = filters.get(term.field);
       if (!filter) return closeSuggest();
       const last = term.values.at(-1);
@@ -1382,6 +1444,7 @@
       }
     }
 
+    if (question && !items.includes(question)) items.unshift(question);
     if (!items.length) return closeSuggest();
     showSuggest(items);
   }
@@ -1453,7 +1516,7 @@
       el('span', {}, item.badge?.color ? el('i', { class: `dk-badge dk-badge--${item.badge.color}`, icon: item.badge.icon }, item.label) : item.label),
       item.hint ? el('small', {}, item.hint) : null, item.count == null ? null : el('small', {}, number.format(item.count))),
     ]).filter(Boolean));
-    const keys = el('div', { class: 'dk-pop__keys' }, el('span', {}, el('kbd', {}, '↑'), el('kbd', {}, '↓'), say('move')), el('span', {}, el('kbd', {}, 'Enter'), say('search')), el('span', {}, el('kbd', {}, 'Esc'), say('close')));
+    const keys = el('div', { class: 'dk-pop__keys' }, el('span', {}, el('kbd', {}, '↑'), el('kbd', {}, '↓'), say('move')), items[0].hint === 'Enter' ? null : el('span', {}, el('kbd', {}, 'Enter'), say('search')), el('span', {}, el('kbd', {}, 'Esc'), say('close')));
     const box = editor().closest('[data-dk-box]');
     openPop(box, [list, keys], { label: say('Suggestions'), kind: 'suggest', back: editor(), width: Math.min(innerWidth - 16, Math.max(340, Math.min(440, box.offsetWidth))) });
     pop.items = items;
@@ -1462,6 +1525,8 @@
   }
 
   function closeSuggest() {
+    clearTimeout(suggestTimer);
+    suggestTurn += 1;
     if (pop?.kind === 'suggest') closePop();
     [input(), search()].forEach((field) => {
       field.setAttribute('aria-expanded', 'false');
@@ -2315,6 +2380,7 @@
       const back = closePop();
       if (!wasSuggest && back?.isConnected) back.focus();
     } else if (!grid()) return;
+    else if (asking) stopAsking();
     else if ([input(), search()].includes(document.activeElement)) document.activeElement.blur();
     else if (!part('panel').hidden) runTrigger('close');
     else if (selected.size || everything) { clearSelection(); paintSelection(); }
@@ -2335,7 +2401,7 @@
       else if (isOpen && (event.key === 'Tab' || event.key === 'Enter') && pop.active >= 0) pop.items[pop.active].pick();
       else if (event.key === 'Enter') {
         closeSuggest();
-        if (event.target === search()) { applySearch(search().value); remember(); } else applyText();
+        if (event.target === search()) submitSearch(); else applyText();
       } else if (event.key === 'Backspace' && event.target === search() && search().value === '' && rest !== '') {
         const last = piecesOf(input().value).filter((piece) => piece.kind !== 'word').at(-1);
         splice(last, '');
@@ -2413,7 +2479,7 @@
     } else if ((target = hit('[data-dk-attach]'))) openRecord(target.dataset.dkAttach);
     else if (hit('[data-dk-clear]')) { commit(''); input().focus(); }
     else if (hit('[data-dk-search-clear]')) { applySearch(''); search().focus(); }
-    else if (hit('[data-dk-search-go]')) { closeSuggest(); applySearch(search().value); remember(); }
+    else if (hit('[data-dk-search-go]')) submitSearch();
     else if (hit('[data-dk-reset]')) { isText = false; draft = null; commit(''); }
     else if (hit('[data-dk-text]')) setText(!isText);
     else if ((target = hit('[data-dk-filters]'))) {
@@ -2479,6 +2545,7 @@
     if (!grid()) return;
     if (event.target === search()) {
       draft = search().value;
+      if (asking) stopAsking();
       if (draft.trim() === '') applySearch('');
       else settle();
       suggestSoon();

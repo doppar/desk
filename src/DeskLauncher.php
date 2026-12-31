@@ -5,6 +5,7 @@ namespace Doppar\Desk;
 use Doppar\Authorizer\Authorizer;
 use Doppar\Desk\Account\ForgetLanguage;
 use Doppar\Desk\Account\Users;
+use Doppar\Desk\Ask\Assistant;
 use Doppar\Desk\Console\MakeAdministratorCommand;
 use Doppar\Desk\Console\MakeDashboardCommand;
 use Doppar\Desk\Console\MakeLanguageCommand;
@@ -53,6 +54,7 @@ class DeskLauncher extends ServiceLauncher
     {
         $this->mergeConfig(__DIR__ . '/../config/desk.php', 'desk');
 
+        $this->app->singleton(Assistant::class, static fn(): Assistant => new Assistant());
         $this->app->singleton(Languages::class, static fn(): Languages => new Languages());
         $this->app->singleton(Roles::class, static fn(): Roles => new Roles());
         $this->app->singleton(Teams::class, static fn(): Teams => new Teams());
@@ -180,6 +182,7 @@ class DeskLauncher extends ServiceLauncher
             ['get', '/{resource}/counts', [GridController::class, 'counts']],
             ['get', '/{resource}/count', [GridController::class, 'count']],
             ['get', '/{resource}/tree', [GridController::class, 'tree']],
+            ['post', '/{resource}/ask', [GridController::class, 'ask']],
             ['get', '/{resource}/question', [GridController::class, 'question']],
             ['post', '/{resource}/export', [ExportController::class, 'store']],
             ['get', '/{resource}/import', [ImportController::class, 'example']],

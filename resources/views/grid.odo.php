@@ -41,7 +41,7 @@
             <div class="dk-bar__tools">
                 <label class="dk-search" data-dk-box>
                     [[! \Doppar\Desk\Support\Icon::svg('search') !]]
-                    <input type="text" data-dk-search placeholder="[[ \Doppar\Desk\Support\Words::of('Search') ]]" aria-label="[[ \Doppar\Desk\Support\Words::of('Search :names', ['names' => \Doppar\Desk\Support\Words::inside($source->label())]) ]]" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="500">
+                    <input type="text" data-dk-search placeholder="[[ $searchHint ]]" aria-label="[[ \Doppar\Desk\Support\Words::of('Search :names', ['names' => \Doppar\Desk\Support\Words::inside($source->label())]) ]]" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="500">
                     <button type="button" class="dk-go" data-dk-search-go aria-label="[[ \Doppar\Desk\Support\Words::of('Search') ]]" title="[[ \Doppar\Desk\Support\Words::of('Search') ]]"><kbd>↵</kbd></button>
                     <button type="button" class="dk-query__clear" data-dk-search-clear aria-label="[[ \Doppar\Desk\Support\Words::of('Clear the search') ]]">[[! \Doppar\Desk\Support\Icon::svg('close') !]]</button>
                     <kbd>/</kbd>

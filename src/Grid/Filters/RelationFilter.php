@@ -98,4 +98,25 @@ class RelationFilter extends Filter
             'icon' => null,
         ], $facet->choices($search, self::LIMIT, $counted));
     }
+
+    /**
+     * Get the names of related rows that fit a name somebody asked for, or null when there is nothing to look up
+     *
+     * @param Builder $rows
+     * @param string $name
+     * @return list<string>|null
+     */
+    public function names(Builder $rows, string $name): ?array
+    {
+        $facet = $this->relation === null || $this->using !== null ? null : Facet::ofRelation($rows, $this->relation, $this->column);
+
+        if ($facet === null) {
+            return null;
+        }
+
+        $names = array_column($facet->choices($name, self::LIMIT, false), 'label');
+        $same = array_values(array_filter($names, static fn(string $found): bool => mb_strtolower($found) === mb_strtolower($name)));
+
+        return $same === [] ? $names : $same;
+    }
 }
