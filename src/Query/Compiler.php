@@ -10,6 +10,7 @@ use Doppar\Desk\Query\Nodes\Node;
 use Doppar\Desk\Query\Nodes\Not;
 use Doppar\Desk\Query\Nodes\Phrase;
 use Doppar\Desk\Support\Like;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Builder;
 
 final readonly class Compiler
@@ -135,7 +136,7 @@ final readonly class Compiler
             $node instanceof Not => $this->problemsOf($node->child),
             $node instanceof AllOf, $node instanceof AnyOf => array_merge(...array_map($this->problemsOf(...), $node->children)),
             $node instanceof Condition => array_filter([$this->problemOf($node)]),
-            $node instanceof Phrase && $this->searchable === [] => ['This list cannot be searched. Use a filter.'],
+            $node instanceof Phrase && $this->searchable === [] => [Words::of('This list cannot be searched. Use a filter.')],
             default => [],
         };
     }
@@ -150,15 +151,15 @@ final readonly class Compiler
     {
         if (isset($this->filters[$condition->field])) {
             return $condition->operator->isComparison() && $condition->operator !== Operator::Between && count($condition->values) > 1
-                ? "\"{$condition->field}\" can be compared with one value only."
+                ? Words::of('":filter" can be compared with one value only.', ['filter' => $condition->field])
                 : $this->filters[$condition->field]->problem($condition);
         }
 
         $closest = $this->closest($condition->field);
 
-        return "There is no filter \"{$condition->field}\"." . ($closest === null
-            ? ' Put the text in quotes to search for it.'
-            : " Did you mean \"{$closest}\"?");
+        return $closest === null
+            ? Words::of('There is no filter ":filter". Put the text in quotes to search for it.', ['filter' => $condition->field])
+            : Words::of('There is no filter ":filter". Did you mean ":other"?', ['filter' => $condition->field, 'other' => $closest]);
     }
 
     /**

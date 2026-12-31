@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Form\Fields;
 
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class TextareaField extends Field
@@ -46,7 +47,7 @@ class TextareaField extends Field
      */
     public function problem(string|array $value, Model $record): ?string
     {
-        return $this->max !== null && mb_strlen($this->line($value)) > $this->max ? "Use at most {$this->max} characters." : null;
+        return $this->max !== null && mb_strlen($this->line($value)) > $this->max ? Words::count($this->max, 'Use at most :count character.', 'Use at most :count characters.') : null;
     }
 
     /**
@@ -61,7 +62,7 @@ class TextareaField extends Field
         return '<textarea class="dk-area" data-control' . $this->attributes([
             'rows' => $this->rows,
             'style' => "--rows:{$this->rows}",
-            'placeholder' => $this->placeholder,
+            'placeholder' => $this->getPlaceholder(),
             'maxlength' => $this->max,
         ]) . "{$attributes}>\n" . Text::escape($this->line($value)) . '</textarea>';
     }

@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Account;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Auth\Authable;
 use Phaseolies\Cache\RateLimiter;
 use Phaseolies\Support\Facades\Crypt;
@@ -48,7 +49,7 @@ final class TwoFactor
         PasswordCheck::confirm($this->user, $password);
 
         if ($this->isOn()) {
-            throw new InvalidInput(['password' => 'Two-factor authentication is already on.']);
+            throw new InvalidInput(['password' => Words::of('Two-factor authentication is already on.')]);
         }
 
         $secret = Totp::secret();
@@ -76,14 +77,14 @@ final class TwoFactor
         $setup = session()->get(self::SETUP);
 
         if ($this->isOn() || !is_array($setup) || (int) ($setup['expires'] ?? 0) < time()) {
-            throw new InvalidInput(['code' => 'The setup took too long. Close this and start again.']);
+            throw new InvalidInput(['code' => Words::of('The setup took too long. Close this and start again.')]);
         }
 
         $secret = (string) Crypt::decrypt((string) $setup['secret']);
         $step = Totp::step($secret, $code);
 
         if ($step === null) {
-            $throttle->fail('That code is not correct. Check the app and try again.');
+            $throttle->fail(Words::of('That code is not correct. Check the app and try again.'));
         }
 
         $throttle->clear();
@@ -111,7 +112,7 @@ final class TwoFactor
         PasswordCheck::confirm($this->user, $password);
 
         if (!$this->isOn()) {
-            throw new InvalidInput(['password' => 'Two-factor authentication is off.']);
+            throw new InvalidInput(['password' => Words::of('Two-factor authentication is off.')]);
         }
 
         if (method_exists($this->user, 'replaceRecoveryCodes')) {

@@ -5,6 +5,7 @@ namespace Doppar\Desk\Form\Fields;
 use Closure;
 use Doppar\Desk\Grid\Concerns\HasLabel;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 abstract class Field
@@ -117,6 +118,17 @@ abstract class Field
         $this->placeholder = $placeholder;
 
         return $this;
+    }
+
+    /**
+     * Get the text to show while the field is empty
+     *
+     * @param string $usual
+     * @return string
+     */
+    protected function getPlaceholder(string $usual = ''): string
+    {
+        return Words::of($this->placeholder === '' ? $usual : $this->placeholder);
     }
 
     /**
@@ -415,7 +427,7 @@ abstract class Field
     {
         $id = 'field-' . $this->name;
         $condition = $this->condition === null ? '' : ' data-when="' . $this->json($this->condition) . '"';
-        $mark = $this->isRequired($isNew) && !$this->locked ? '<i class="dk-entry__mark" title="Required">*</i>' : '';
+        $mark = $this->isRequired($isNew) && !$this->locked ? '<i class="dk-entry__mark" title="' . Text::escape(Words::of('Required')) . '">*</i>' : '';
         $text = $this->hint($isNew);
         $help = $text === null ? '' : "<p class=\"dk-entry__help\" id=\"{$id}-help\">" . Text::escape($text) . '</p>';
         $describedBy = "{$id}-error" . ($help === '' ? '' : " {$id}-help");
@@ -439,7 +451,7 @@ abstract class Field
      */
     protected function hint(bool $isNew): ?string
     {
-        return $this->help;
+        return $this->help === null ? null : Words::of($this->help);
     }
 
     /**
@@ -541,7 +553,7 @@ abstract class Field
      */
     public function describe(string|array $value): string
     {
-        return $this->isList() ? implode(', ', $this->items((array) $value)) : $this->line($value);
+        return $this->isList() ? Words::list($this->items((array) $value)) : $this->line($value);
     }
 
     /**

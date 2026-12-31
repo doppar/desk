@@ -5,6 +5,7 @@ namespace Doppar\Desk\Form\Fields;
 use Doppar\Desk\Grid\Concerns\HasOptions;
 use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class SelectField extends Field
@@ -45,7 +46,7 @@ class SelectField extends Field
      */
     public function problem(string|array $value, Model $record): ?string
     {
-        return $value === '' || array_key_exists($this->line($value), $this->options) ? null : 'Pick one of the options.';
+        return $value === '' || array_key_exists($this->line($value), $this->options) ? null : Words::of('Pick one of the options.');
     }
 
     /**
@@ -65,7 +66,7 @@ class SelectField extends Field
 
         $options = [];
 
-        foreach ($this->options as $key => $label) {
+        foreach ($this->getOptions() as $key => $label) {
             $options[] = [
                 'value' => (string) $key,
                 'label' => $label,
@@ -74,10 +75,10 @@ class SelectField extends Field
             ];
         }
 
-        $label = $value === '' ? ($this->placeholder === '' ? 'Pick one' : $this->placeholder) : ($this->options[$value] ?? $value);
+        $label = $value === '' ? $this->getPlaceholder('Pick one') : $this->labelOf($value);
 
         return '<button type="button" class="dk-select" aria-haspopup="dialog" data-control data-value="' . Text::escape($value) . '" data-options="' . $this->json($options) . '"'
-            . $this->attributes(['data-placeholder' => $this->placeholder]) . "{$attributes}><span" . ($value === '' ? ' class="is-blank"' : '') . '>' . Text::escape($label) . '</span>' . Icon::svg('down') . '</button>';
+            . $this->attributes(['data-placeholder' => $this->getPlaceholder()]) . "{$attributes}><span" . ($value === '' ? ' class="is-blank"' : '') . '>' . Text::escape($label) . '</span>' . Icon::svg('down') . '</button>';
     }
 
     /**
@@ -90,7 +91,7 @@ class SelectField extends Field
     {
         $html = '';
 
-        foreach ($this->options as $key => $label) {
+        foreach ($this->getOptions() as $key => $label) {
             $icon = isset($this->colors[$key]) || isset($this->icons[$key]) ? '<i class="dk-choice__icon dk-choice__icon--' . $this->colorOf($key) . '">' . Icon::svg($this->iconOf($key)) . '</i>' : '';
             $html .= '<label class="dk-choice"><input type="radio" name="' . Text::escape($this->name) . '" value="' . Text::escape($key) . '"'
                 . ((string) $key === $value ? ' checked' : '') . ($this->locked ? ' disabled' : '') . "><span>{$icon}" . Text::escape($label) . '</span></label>';
@@ -118,6 +119,6 @@ class SelectField extends Field
      */
     public function describe(string|array $value): string
     {
-        return $this->options[$this->line($value)] ?? $this->line($value);
+        return $this->labelOf($this->line($value));
     }
 }

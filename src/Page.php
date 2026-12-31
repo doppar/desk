@@ -11,6 +11,7 @@ use Doppar\Desk\Pages\SettingsResource;
 use Doppar\Desk\Pages\SettingStore;
 use Doppar\Desk\Support\Text;
 use Doppar\Desk\Widgets\Widget;
+use Doppar\Desk\Support\Words;
 
 abstract class Page
 {
@@ -156,7 +157,7 @@ abstract class Page
      */
     public function slug(): string
     {
-        return $this->slug ?? Text::slug($this->label());
+        return $this->slug ?? Text::slug(Words::untranslated($this->label(...)));
     }
 
     /**
@@ -166,7 +167,7 @@ abstract class Page
      */
     public function label(): string
     {
-        return $this->label ?? Text::headline((string) preg_replace('/(?<=.)Page$/', '', class_basename(static::class)));
+        return Words::of($this->label ?? Text::headline((string) preg_replace('/(?<=.)Page$/', '', class_basename(static::class))));
     }
 
     /**
@@ -176,7 +177,7 @@ abstract class Page
      */
     public function description(): ?string
     {
-        return $this->description;
+        return $this->description === null ? null : Words::of($this->description);
     }
 
     /**
@@ -226,18 +227,18 @@ abstract class Page
      */
     final public function abilities(): array
     {
-        $abilities = ['view' => 'View'];
+        $abilities = ['view' => Words::of('View')];
 
         if ($this->hasForm()) {
             $history = $this->history(new History());
             $isFollowed = $history->isEnabled() && app(ChangeLog::class)->isOn();
-            $abilities += ['update' => 'Edit']
-                + ($isFollowed ? ['history' => 'See history'] : [])
-                + ($isFollowed && $history->isUndoable() ? ['undo' => 'Undo changes'] : []);
+            $abilities += ['update' => Words::of('Edit')]
+                + ($isFollowed ? ['history' => Words::of('See history')] : [])
+                + ($isFollowed && $history->isUndoable() ? ['undo' => Words::of('Undo changes')] : []);
         }
 
         foreach ($this->getButtons() as $button) {
-            $abilities[$button->getAbility()] ??= $button->getAbility() === $button->getName() ? $button->getLabel() : Text::headline($button->getAbility());
+            $abilities[$button->getAbility()] ??= $button->getAbility() === $button->getName() ? $button->getLabel() : Words::of(Text::headline($button->getAbility()));
         }
 
         return $abilities;

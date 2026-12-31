@@ -2,6 +2,8 @@
 
 namespace Doppar\Desk\Grid\Concerns;
 
+use Doppar\Desk\Support\Words;
+
 trait HasNumberFormat
 {
     protected int $decimals = 0;
@@ -70,6 +72,6 @@ trait HasNumberFormat
      */
     protected function written(int|float $value, ?int $decimals = null): string
     {
-        return ($value < 0 ? '−' : '') . $this->prefix . number_format(abs($value), $decimals ?? $this->decimals) . $this->suffix;
+        return ($value < 0 ? '−' : '') . $this->prefix . Words::number(abs($value), $decimals ?? $this->decimals) . $this->suffix;
     }
 }

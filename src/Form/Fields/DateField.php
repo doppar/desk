@@ -3,6 +3,8 @@
 namespace Doppar\Desk\Form\Fields;
 
 use Doppar\Desk\Support\Icon;
+use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class DateField extends Field
@@ -64,7 +66,7 @@ class DateField extends Field
 
         return $text === '' || ($date !== false && $date->format($format) === $text)
             ? null
-            : ($this->time ? 'Write a date and time such as 2026-12-31 18:00.' : 'Write a date such as 2026-12-31.');
+            : ($this->time ? Words::of('Write a date and time such as 2026-12-31 18:00.') : Words::of('Write a date such as 2026-12-31.'));
     }
 
     /**
@@ -90,11 +92,11 @@ class DateField extends Field
         return '<div class="dk-input"><input data-control' . $this->attributes([
             'type' => 'text',
             'value' => $this->line($value),
-            'placeholder' => $this->placeholder !== '' ? $this->placeholder : ($this->time ? 'YYYY-MM-DD HH:MM' : 'YYYY-MM-DD'),
+            'placeholder' => $this->placeholder !== '' ? $this->getPlaceholder() : ($this->time ? 'YYYY-MM-DD HH:MM' : 'YYYY-MM-DD'),
             'maxlength' => $this->time ? 16 : 10,
             'data-time' => $this->time,
             'autocomplete' => 'off',
-        ]) . "{$attributes}><button type=\"button\" class=\"dk-input__button\" data-calendar aria-label=\"Open the calendar\" aria-haspopup=\"dialog\"" . ($this->locked ? ' disabled' : '') . '>' . Icon::svg('calendar') . '</button></div>';
+        ]) . "{$attributes}><button type=\"button\" class=\"dk-input__button\" data-calendar aria-label=\"" . Text::escape(Words::of('Open the calendar')) . "\" aria-haspopup=\"dialog\"" . ($this->locked ? ' disabled' : '') . '>' . Icon::svg('calendar') . '</button></div>';
     }
 
     /**

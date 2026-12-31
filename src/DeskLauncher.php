@@ -3,9 +3,11 @@
 namespace Doppar\Desk;
 
 use Doppar\Authorizer\Authorizer;
+use Doppar\Desk\Account\ForgetLanguage;
 use Doppar\Desk\Account\Users;
 use Doppar\Desk\Console\MakeAdministratorCommand;
 use Doppar\Desk\Console\MakeDashboardCommand;
+use Doppar\Desk\Console\MakeLanguageCommand;
 use Doppar\Desk\Console\MakePageCommand;
 use Doppar\Desk\Console\MakeResourceCommand;
 use Doppar\Desk\History\ChangeLog;
@@ -18,6 +20,7 @@ use Doppar\Desk\Http\GuestController;
 use Doppar\Desk\Http\HistoryController;
 use Doppar\Desk\Http\ImportController;
 use Doppar\Desk\Http\InboxController;
+use Doppar\Desk\Http\LanguageController;
 use Doppar\Desk\Http\MediaController;
 use Doppar\Desk\Http\PageController;
 use Doppar\Desk\Http\RecordController;
@@ -29,6 +32,7 @@ use Doppar\Desk\Pages\SettingStore;
 use Doppar\Desk\Roles\ForgetRoles;
 use Doppar\Desk\Roles\Roles;
 use Doppar\Desk\Support\Access;
+use Doppar\Desk\Support\Languages;
 use Doppar\Desk\Views\ViewStore;
 use Phaseolies\Database\Entity\Hooks\HookHandler;
 use Phaseolies\Launchers\ServiceLauncher;
@@ -44,6 +48,7 @@ class DeskLauncher extends ServiceLauncher
     {
         $this->mergeConfig(__DIR__ . '/../config/desk.php', 'desk');
 
+        $this->app->singleton(Languages::class, static fn(): Languages => new Languages());
         $this->app->singleton(Roles::class, static fn(): Roles => new Roles());
         $this->app->singleton(ChangeLog::class, static fn(): ChangeLog => new ChangeLog());
         $this->app->singleton(SettingStore::class, static fn(): SettingStore => new SettingStore());
@@ -76,22 +81,28 @@ class DeskLauncher extends ServiceLauncher
             __DIR__ . '/../config/desk.php' => config_path('desk.php'),
         ], 'config');
 
-        $this->commands([MakeResourceCommand::class, MakeDashboardCommand::class, MakePageCommand::class, MakeAdministratorCommand::class]);
+        $this->commands([MakeResourceCommand::class, MakeDashboardCommand::class, MakePageCommand::class, MakeLanguageCommand::class, MakeAdministratorCommand::class]);
 
         $this->followUsers();
         $this->registerRoutes();
     }
 
     /**
-     * Take the roles away from users who are deleted anywhere in the application
+     * Forget the roles and the language of users who are deleted anywhere in the application
      *
      * @return void
      */
     private function followUsers(): void
     {
-        $entity = config('desk.roles', true) ? Users::entity() : null;
+        $entity = Users::entity();
 
-        if ($entity !== null) {
+        if ($entity === null) {
+            return;
+        }
+
+        HookHandler::register($entity, ['after_deleted' => ForgetLanguage::class]);
+
+        if (config('desk.roles', true)) {
             HookHandler::register($entity, ['after_deleted' => ForgetRoles::class]);
         }
     }
@@ -123,6 +134,7 @@ class DeskLauncher extends ServiceLauncher
             ['post', '/verify-email', [GuestController::class, 'resend']],
             ['get', '/verify-email/{id}/{expires}/{signature}', [GuestController::class, 'verify']],
             ['post', '/logout', [GuestController::class, 'logout']],
+            ['post', '/language', [LanguageController::class, 'update']],
         ];
 
         $open = array_values(array_filter($middleware, static fn(mixed $name): bool => !is_string($name) || !str_starts_with($name, 'auth')));

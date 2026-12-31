@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Roles;
 
 use Doppar\Desk\Account\Users;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Support\Facades\Schema;
 
@@ -286,7 +287,7 @@ final class Roles
         if ($keys === [] || !$users->newQuery()->whereIn($users->getKeyName(), $keys)->exists()) {
             $this->flush();
 
-            throw new \RuntimeException('This is the last administrator. Make somebody else an administrator first.');
+            throw new \RuntimeException(Words::of('This is the last administrator. Make somebody else an administrator first.'));
         }
     }
 

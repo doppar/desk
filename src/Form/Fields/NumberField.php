@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Form\Fields;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class NumberField extends TextField
@@ -88,10 +89,10 @@ class NumberField extends TextField
 
         return match (true) {
             $number === '' => null,
-            preg_match('/^-?\d+(\.\d+)?$/', $number) !== 1 => 'Write a number.',
-            strlen(rtrim(explode('.', $number)[1] ?? '', '0')) > $this->decimals => $this->decimals === 0 ? 'Write a whole number.' : "Use at most {$this->decimals} decimals.",
-            $this->least !== null && $number < $this->least => "Write {$this->least} or more.",
-            $this->most !== null && $number > $this->most => "Write {$this->most} or less.",
+            preg_match('/^-?\d+(\.\d+)?$/', $number) !== 1 => Words::of('Write a number.'),
+            strlen(rtrim(explode('.', $number)[1] ?? '', '0')) > $this->decimals => $this->decimals === 0 ? Words::of('Write a whole number.') : Words::count($this->decimals, 'Use at most :count decimal.', 'Use at most :count decimals.'),
+            $this->least !== null && $number < $this->least => Words::of('Write :number or more.', ['number' => (string) $this->least]),
+            $this->most !== null && $number > $this->most => Words::of('Write :number or less.', ['number' => (string) $this->most]),
             default => null,
         };
     }
@@ -108,7 +109,7 @@ class NumberField extends TextField
         return $this->box($this->attributes([
             'type' => 'number',
             'value' => $this->line($value),
-            'placeholder' => $this->placeholder,
+            'placeholder' => $this->getPlaceholder(),
             'step' => 'any',
             'min' => $this->least,
             'max' => $this->most,

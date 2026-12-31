@@ -30,6 +30,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Languages
+    |--------------------------------------------------------------------------
+    |
+    | The languages people can pick from, each by its own name. The panel starts
+    | in the locale of your application. Add one with "php pool
+    | make:desk-language fr", and leave one language here to hide the choice.
+    |
+    */
+
+    'languages' => [
+        'en' => 'English',
+        'ar' => 'العربية',
+        'bn' => 'বাংলা',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Ability
     |--------------------------------------------------------------------------
     |

@@ -13,7 +13,7 @@
         <div class="dk-input">
             <input id="field-[[ ($prefix ?? '') . $field['name'] ]]" name="[[ $field['name'] ]]" value="[[ $field['value'] ?? '' ]]" type="[[ $field['type'] === 'code' ? 'text' : $field['type'] ]]" autocomplete="[[ $field['complete'] ]]" aria-describedby="error-[[ ($prefix ?? '') . $field['name'] ]]" [[! $field['type'] === 'code' ? 'inputmode="numeric" maxlength="7" class="dk-code-input"' : 'maxlength="255"' !]] [[! ($field['isFirst'] ?? false) ? 'autofocus' : '' !]]>
             #if ($field['type'] === 'password')
-                <button type="button" class="dk-input__button" data-reveal aria-label="Show the password" aria-pressed="false">[[! \Doppar\Desk\Support\Icon::svg('eye') !]][[! \Doppar\Desk\Support\Icon::svg('eye-off') !]]</button>
+                <button type="button" class="dk-input__button" data-reveal aria-label="[[ \Doppar\Desk\Support\Words::of('Show the password') ]]" aria-pressed="false">[[! \Doppar\Desk\Support\Icon::svg('eye') !]][[! \Doppar\Desk\Support\Icon::svg('eye-off') !]]</button>
             #endif
         </div>
         #if (($field['help'] ?? '') !== '')

@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Form\Fields;
 
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 
 class ToggleField extends Field
 {
@@ -63,7 +64,7 @@ class ToggleField extends Field
     protected function control(string|array $value, string $attributes): string
     {
         return '<span class="dk-switch"><input type="checkbox" role="switch" data-control' . ($value === '1' ? ' checked' : '') . "{$attributes}><i></i>"
-            . ($this->text === '' ? '' : "<label for=\"field-{$this->name}\">" . Text::escape($this->text) . '</label>') . '</span>';
+            . ($this->text === '' ? '' : "<label for=\"field-{$this->name}\">" . Text::escape(Words::of($this->text)) . '</label>') . '</span>';
     }
 
     /**
@@ -76,9 +77,9 @@ class ToggleField extends Field
     public function import(string $text): string
     {
         return match (mb_strtolower($text)) {
-            '1', 'yes', 'true', 'on', 'y' => '1',
-            '0', 'no', 'false', 'off', 'n' => '0',
-            default => throw new \InvalidArgumentException('Write yes or no.'),
+            '1', 'yes', 'true', 'on', 'y', mb_strtolower(Words::of('Yes')), mb_strtolower(Words::of('On')) => '1',
+            '0', 'no', 'false', 'off', 'n', mb_strtolower(Words::of('No')), mb_strtolower(Words::of('Off')) => '0',
+            default => throw new \InvalidArgumentException(Words::of('Write yes or no.')),
         };
     }
 
@@ -90,6 +91,6 @@ class ToggleField extends Field
      */
     public function describe(string|array $value): string
     {
-        return $value === '1' ? 'On' : 'Off';
+        return $value === '1' ? Words::of('On') : Words::of('Off');
     }
 }

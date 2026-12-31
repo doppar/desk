@@ -1,13 +1,12 @@
 (() => {
   'use strict';
 
-  const { store, el, toast, ask, post, sendFile, openModal, openPop, closePop, topDialog } = window.Desk;
-  const number = new Intl.NumberFormat();
+  const { say, sayMany, inside, number, isMirrored, store, el, toast, ask, post, sendFile, openModal, openPop, closePop, topDialog } = window.Desk;
   const typeOf = (name) => (name.includes('.') ? name.split('.').pop().toLowerCase() : '');
-  const KINDS = { '': 'All', image: 'Pictures', file: 'Documents' };
-  const SORTS = { newest: 'Newest first', oldest: 'Oldest first', name: 'Name, A to Z', reverse: 'Name, Z to A', largest: 'Largest first', smallest: 'Smallest first' };
-  const LAYOUTS = { grid: 'Grid', table: 'Table' };
-  const COLUMNS = { name: ['Name', 'name', 'reverse'], type: ['Type'], pixels: ['Dimensions'], size: ['Size', 'largest', 'smallest'], folder: ['Folder'], added: ['Added', 'newest', 'oldest'] };
+  const KINDS = { '': say('All'), image: say('Pictures'), file: say('Documents') };
+  const SORTS = { newest: say('Newest first'), oldest: say('Oldest first'), name: say('Name, A to Z'), reverse: say('Name, Z to A'), largest: say('Largest first'), smallest: say('Smallest first') };
+  const LAYOUTS = { grid: say('Grid'), table: say('Table') };
+  const COLUMNS = { name: [say('Name'), 'name', 'reverse'], type: [say('Type')], pixels: [say('Dimensions')], size: [say('Size'), 'largest', 'smallest'], folder: [say('Folder')], added: [say('Added'), 'newest', 'oldest'] };
   const PICTURES = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'];
   const SENDERS = 3;
   const LIMIT = 100;
@@ -15,9 +14,9 @@
   async function read(url, signal = undefined) {
     const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal });
     const isJson = (response.headers.get('content-type') || '').includes('json');
-    if (response.redirected || response.status === 401 || (response.ok && !isJson)) throw new Error('You are logged out. Log in again, then come back.');
-    if (response.status === 404) throw new Error('This does not exist any more.');
-    if (!response.ok) throw new Error('The files could not be loaded. Try it again.');
+    if (response.redirected || response.status === 401 || (response.ok && !isJson)) throw new Error(say('You are logged out. Log in again, then come back.'));
+    if (response.status === 404) throw new Error(say('This does not exist any more.'));
+    if (!response.ok) throw new Error(say('The files could not be loaded. Try it again.'));
     return response.json();
   }
 
@@ -29,7 +28,7 @@
   function openFolders(anchor, folders, { now = null, first = null, pick, canCreate = false }) {
     if (anchor.classList.contains('is-open')) return void closePop();
     const list = el('div', { class: 'dk-pop__list' });
-    const typed = el('input', { type: 'text', autocomplete: 'off', maxlength: '100', placeholder: canCreate ? 'Find or create a folder' : 'Find a folder', 'aria-label': 'Folder' });
+    const typed = el('input', { type: 'text', autocomplete: 'off', maxlength: '100', placeholder: canCreate ? say('Find or create a folder') : say('Find a folder'), 'aria-label': say('Folder') });
     const choose = (name) => { closePop(); pick(name); };
     const option = (icon, label, count, name) => el('button', { type: 'button', class: `dk-option${name === now ? ' is-on' : ''}`, onclick: () => choose(name) },
       el('i', { icon }).firstChild, el('span', {}, label), count == null ? null : el('small', {}, number.format(count)));
@@ -41,8 +40,8 @@
       list.replaceChildren(...[
         words === '' ? first?.map(([icon, label, count, name]) => option(icon, label, count, name)) : null,
         found.map((folder) => option('folder', folder.name, folder.files, folder.name)),
-        isNew ? option('plus', `Create "${words}"`, null, words) : null,
-        !found.length && !isNew && words !== '' ? el('p', { class: 'dk-pop__note' }, 'No folder has this name.') : null,
+        isNew ? option('plus', say('Create ":name"', { name: words }), null, words) : null,
+        !found.length && !isNew && words !== '' ? el('p', { class: 'dk-pop__note' }, say('No folder has this name.')) : null,
       ].flat().filter(Boolean));
     };
     typed.addEventListener('input', paint);
@@ -53,7 +52,7 @@
       if (typed.value.trim()) list.querySelector('.dk-option')?.click();
     });
     paint();
-    openPop(anchor, [el('div', { class: 'dk-pop__form' }, el('label', { class: 'dk-input', icon: 'search' }, typed)), list], { label: 'Folder', width: 260 });
+    openPop(anchor, [el('div', { class: 'dk-pop__form' }, el('label', { class: 'dk-input', icon: 'search' }, typed)), list], { label: say('Folder'), width: 260 });
     typed.focus();
   }
 
@@ -88,20 +87,20 @@
     /* The frame */
 
     const chooser = el('input', { type: 'file', multiple: mode !== 'one', hidden: true, accept: accepted.map((type) => `.${type}`).join(','), onchange: () => { const chosen = [...chooser.files]; chooser.value = ''; send(chosen); } });
-    const search = el('input', { type: 'text', placeholder: 'Search', 'aria-label': 'Search the library', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search', maxlength: '200', value: state.search });
-    const tabs = el('nav', { class: 'dk-tabs', 'aria-label': 'Kinds of files' }, kinds.length > 2 ? kinds.map((kind) => el('button', { type: 'button', class: 'dk-tab', 'data-kind': kind, onclick: () => { state.kind = kind; reload(); } }, el('span', {}, KINDS[kind]), el('b'))) : null);
+    const search = el('input', { type: 'text', placeholder: say('Search'), 'aria-label': say('Search the library'), autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search', maxlength: '200', value: state.search });
+    const tabs = el('nav', { class: 'dk-tabs', 'aria-label': say('Kinds of files') }, kinds.length > 2 ? kinds.map((kind) => el('button', { type: 'button', class: 'dk-tab', 'data-kind': kind, onclick: () => { state.kind = kind; reload(); } }, el('span', {}, KINDS[kind]), el('b'))) : null);
     const folderTool = el('button', { type: 'button', class: 'dk-tool', 'aria-haspopup': 'dialog', icon: 'folder', onclick: () => openFolders(folderTool, folders, {
       now: state.folder,
-      first: [['image', 'All files', folders.reduce((sum, folder) => sum + folder.files, 0), null], ['open', 'Without a folder', folders.find((folder) => folder.name === '')?.files || 0, '']],
+      first: [['image', say('All files'), folders.reduce((sum, folder) => sum + folder.files, 0), null], ['open', say('Without a folder'), folders.find((folder) => folder.name === '')?.files || 0, '']],
       pick: (name) => { state.folder = name; reload(); },
     }) }, el('span'));
     const sortTool = el('button', { type: 'button', class: 'dk-tool', 'aria-haspopup': 'dialog', icon: 'order', onclick: () => {
       if (sortTool.classList.contains('is-open')) return void closePop();
       openPop(sortTool, el('div', { class: 'dk-pop__list' }, Object.entries(SORTS).map(([name, label]) => el('button', { type: 'button', class: 'dk-option', 'aria-checked': String(state.sort === name), role: 'menuitemradio', onclick: () => { closePop(); state.sort = name; reload(); } },
-        el('span', {}, label), el('i', { class: 'dk-option__tick', icon: 'check' })))), { label: 'Sort' });
-    } }, el('span', {}, 'Sort'));
-    const layouts = el('div', { class: 'dk-segments dk-layouts', role: 'group', 'aria-label': 'View' }, Object.entries(LAYOUTS).map(([name, label]) => el('button', { type: 'button', 'data-layout': name, icon: name, title: label, 'aria-label': label, onclick: () => { layout = name; store.set('desk-media-layout', name); paintLayout(); } })));
-    const all = isManaged && isSelectable ? el('input', { type: 'checkbox', class: 'dk-tile__check', 'aria-label': 'Select every file that is shown', onclick: () => {
+        el('span', {}, label), el('i', { class: 'dk-option__tick', icon: 'check' })))), { label: say('Sort') });
+    } }, el('span', {}, say('Sort')));
+    const layouts = el('div', { class: 'dk-segments dk-layouts', role: 'group', 'aria-label': say('View') }, Object.entries(LAYOUTS).map(([name, label]) => el('button', { type: 'button', 'data-layout': name, icon: name, title: label, 'aria-label': label, onclick: () => { layout = name; store.set('desk-media-layout', name); paintLayout(); } })));
+    const all = isManaged && isSelectable ? el('input', { type: 'checkbox', class: 'dk-tile__check', 'aria-label': say('Select every file that is shown'), onclick: () => {
       if (selected.size) selected.clear();
       else [...files.keys()].slice(0, LIMIT).forEach((id) => toggle(id, true));
       paint();
@@ -109,24 +108,24 @@
     const head = el('div', { class: 'dk-tiles__head' }, all, el('span'), Object.entries(COLUMNS).map(([name, [label, first, second]]) => el('span', { class: `dk-tile__cell is-${name}` }, first
       ? el('button', { type: 'button', 'data-sorts': `${first} ${second}`, onclick: () => { state.sort = state.sort === first ? second : first; reload(); } }, label, el('i', { icon: 'down' }).firstChild)
       : label)));
-    const upload = !isManaged && can('create') ? el('button', { type: 'button', class: 'dk-tool dk-tool--main', icon: 'upload', onclick: () => chooser.click() }, el('span', {}, 'Upload')) : null;
-    const tiles = el('div', { class: 'dk-tiles', role: 'group', 'aria-label': 'Files' });
+    const upload = !isManaged && can('create') ? el('button', { type: 'button', class: 'dk-tool dk-tool--main', icon: 'upload', onclick: () => chooser.click() }, el('span', {}, say('Upload'))) : null;
+    const tiles = el('div', { class: 'dk-tiles', role: 'group', 'aria-label': say('Files') });
     const more = el('div', { class: 'dk-media__more' });
     const blank = el('div', { class: 'dk-blank', hidden: true });
     const body = el('div', { class: 'dk-media__body' }, head, tiles, blank, more);
     const foot = el('div', { class: 'dk-footer' }, el('span', { class: 'dk-range', role: 'status' }));
-    const clear = el('button', { type: 'button', class: 'dk-query__clear', icon: 'close', 'aria-label': 'Clear the search', onclick: () => { search.value = ''; typed(); search.focus(); } });
-    const go = el('button', { type: 'button', class: 'dk-go', 'aria-label': 'Search', title: 'Search' }, el('kbd', {}, '↵'));
+    const clear = el('button', { type: 'button', class: 'dk-query__clear', icon: 'close', 'aria-label': say('Clear the search'), onclick: () => { search.value = ''; typed(); search.focus(); } });
+    const go = el('button', { type: 'button', class: 'dk-go', 'aria-label': say('Search'), title: say('Search') }, el('kbd', {}, '↵'));
     const searchBox = el('label', { class: 'dk-search', icon: 'search' }, search, go, clear, isManaged ? el('kbd', {}, '/') : null);
     box.replaceChildren(
       el('div', { class: 'dk-bar' }, tabs, el('div', { class: 'dk-bar__tools' }, searchBox, folderTool, sortTool, layouts, upload)),
-      body, foot, chooser, el('div', { class: 'dk-media__drop', 'aria-hidden': 'true' }, el('i', { icon: 'upload' }), el('strong', {}, 'Drop to upload')));
+      body, foot, chooser, el('div', { class: 'dk-media__drop', 'aria-hidden': 'true' }, el('i', { icon: 'upload' }), el('strong', {}, say('Drop to upload'))));
 
     const count = el('span');
     const bar = isManaged && isSelectable ? el('div', { class: 'dk-selection', hidden: true }, count, el('div', { class: 'dk-selection__actions' },
-      can('update') ? el('button', { type: 'button', class: 'dk-button', icon: 'folder', onclick: (event) => moveSelected(event.currentTarget) }, el('span', {}, 'Move')) : null,
+      can('update') ? el('button', { type: 'button', class: 'dk-button', icon: 'folder', onclick: (event) => moveSelected(event.currentTarget) }, el('span', {}, say('Move'))) : null,
       can('delete') ? el('button', { type: 'button', class: 'dk-button dk-button--danger', icon: 'trash', onclick: () => remove([...selected.keys()]) }, el('span', {}, 'Delete')) : null),
-    el('button', { type: 'button', class: 'dk-button dk-button--icon dk-button--plain', 'data-dk-unselect': '', icon: 'close', 'aria-label': 'Clear the selection', onclick: () => { selected.clear(); paint(); } })) : null;
+    el('button', { type: 'button', class: 'dk-button dk-button--icon dk-button--plain', 'data-dk-unselect': '', icon: 'close', 'aria-label': say('Clear the selection'), onclick: () => { selected.clear(); paint(); } })) : null;
     if (bar) box.parentElement.append(bar);
 
     /* Loading */
@@ -155,8 +154,8 @@
         if (loading !== mine || signal.aborted) return;
         loading = null;
         box.classList.remove('is-loading');
-        more.replaceChildren(el('button', { type: 'button', class: 'dk-button', onclick: () => { more.replaceChildren(); fetchPage(isFirst); } }, 'Try again'));
-        toast(error instanceof TypeError ? 'There is no connection.' : error.message, 'danger');
+        more.replaceChildren(el('button', { type: 'button', class: 'dk-button', onclick: () => { more.replaceChildren(); fetchPage(isFirst); } }, say('Try again')));
+        toast(error instanceof TypeError ? say('There is no connection.') : error.message, 'danger');
       }
     }
 
@@ -204,14 +203,14 @@
       return el('div', { class: `dk-tile${file.image ? '' : ' dk-tile--file'}`, 'data-id': String(file.id) },
         el('button', { type: 'button', class: 'dk-tile__open', 'aria-label': label, 'aria-pressed': isManaged ? null : 'false' }, el('span', { class: 'dk-tile__face' }, face(file)), el('span', { class: 'dk-tile__text' }, el('strong', { title: file.name }, file.name), el('small', {}, [file.width ? `${file.width} × ${file.height}` : file.type.toUpperCase(), file.size].filter(Boolean).join(' · '))),
           cell('type', file.type.toUpperCase()), cell('pixels', file.width ? `${file.width} × ${file.height}` : ''), cell('size', file.size), cell('folder', file.folder), cell('added', file.added)),
-        isSelectable ? el('input', { type: 'checkbox', class: 'dk-tile__check', 'aria-label': `Select ${file.name}`, tabindex: isManaged ? null : '-1' }) : null);
+        isSelectable ? el('input', { type: 'checkbox', class: 'dk-tile__check', 'aria-label': say('Select :title', { title: file.name }), tabindex: isManaged ? null : '-1' }) : null);
     }
 
     const tileFor = (id) => tiles.querySelector(`[data-id="${id}"]`);
 
     function toggle(id, on = !selected.has(id)) {
       if (mode === 'one' && on) selected.clear();
-      if (on && selected.size >= LIMIT) return void toast(`Choose at most ${LIMIT} files at once.`, 'danger');
+      if (on && selected.size >= LIMIT) return void toast(sayMany(LIMIT, 'Choose at most :count file at once.', 'Choose at most :count files at once.'), 'danger');
       if (on) selected.set(id, files.get(id));
       else selected.delete(id);
     }
@@ -245,7 +244,7 @@
       if (!now) return;
       const all = [...tiles.querySelectorAll('.dk-tile__open')];
       const columns = layout === 'table' ? 1 : getComputedStyle(tiles).gridTemplateColumns.split(' ').length;
-      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[event.key];
+      const step = { ArrowLeft: isMirrored ? 1 : -1, ArrowRight: isMirrored ? -1 : 1, ArrowUp: -columns, ArrowDown: columns }[event.key];
       if (step) {
         event.preventDefault();
         all[all.indexOf(now) + step]?.focus();
@@ -272,7 +271,7 @@
         else tab.removeAttribute('aria-current');
         tab.querySelector('b').textContent = number.format(counts[tab.dataset.kind]);
       });
-      folderTool.querySelector('span').textContent = state.folder === null ? 'Folder' : state.folder || 'Without a folder';
+      folderTool.querySelector('span').textContent = state.folder === null ? say('Folder') : state.folder || say('Without a folder');
       folderTool.classList.toggle('is-on', state.folder !== null);
       sortTool.classList.toggle('is-on', state.sort !== 'newest');
       tiles.querySelectorAll('[data-id]').forEach((tile) => {
@@ -287,7 +286,7 @@
         const place = button.dataset.sorts.split(' ').indexOf(state.sort);
         button.classList.toggle('is-on', place >= 0);
         button.classList.toggle('is-up', ['name', 'smallest', 'oldest'].includes(state.sort));
-        button.setAttribute('aria-label', `${button.textContent}${place >= 0 ? `, ${SORTS[state.sort].toLowerCase()}` : ''}`);
+        button.setAttribute('aria-label', `${button.textContent}${place >= 0 ? `, ${inside(SORTS[state.sort])}` : ''}`);
       });
       if (all) {
         all.checked = files.size > 0 && selected.size >= Math.min(files.size, LIMIT);
@@ -295,16 +294,16 @@
       }
       if (bar) {
         bar.hidden = selected.size === 0;
-        count.textContent = `${number.format(selected.size)} selected`;
+        count.textContent = say(':count selected', { count: number.format(selected.size) });
       }
       const isEmpty = !files.size && !queue.length && !loading;
       const isFiltered = state.search || state.kind || state.folder !== null;
       blank.hidden = !isEmpty;
       head.hidden = isEmpty;
       if (isEmpty) blank.replaceChildren(el('i', { icon: 'image' }).firstChild, ...(isFiltered
-        ? [el('h2', {}, 'No files match'), el('p', {}, 'Try another word, or show every file.'), el('button', { type: 'button', class: 'dk-button', onclick: () => { Object.assign(state, { search: '', kind: '', folder: null }); search.value = ''; reload(); } }, 'Show every file')]
-        : [el('h2', {}, 'No files yet'), el('p', {}, can('create') ? 'Drop files here, paste a picture or choose them.' : 'Files that are added show here.'), can('create') ? el('button', { type: 'button', class: 'dk-button', icon: 'upload', onclick: () => chooser.click() }, 'Choose files') : null].filter(Boolean)));
-      foot.firstChild.replaceChildren(el('b', {}, number.format(files.size)), ` of ${number.format(Math.max(files.size, counts[state.kind]))}`);
+        ? [el('h2', {}, say('No files match')), el('p', {}, say('Try another word, or show every file.')), el('button', { type: 'button', class: 'dk-button', onclick: () => { Object.assign(state, { search: '', kind: '', folder: null }); search.value = ''; reload(); } }, say('Show every file'))]
+        : [el('h2', {}, say('No files yet')), el('p', {}, can('create') ? say('Drop files here, paste a picture or choose them.') : say('Files that are added show here.')), can('create') ? el('button', { type: 'button', class: 'dk-button', icon: 'upload', onclick: () => chooser.click() }, say('Choose files')) : null].filter(Boolean)));
+      foot.firstChild.replaceChildren(el('b', {}, number.format(files.size)), ' ', say('of :count', { count: number.format(Math.max(files.size, counts[state.kind])) }));
       onselect([...selected.values()]);
     }
 
@@ -315,21 +314,21 @@
       const some = mode === 'one' ? chosen.slice(0, 1) : chosen;
       const wrong = [];
       some.forEach((file) => {
-        if (!accepted.includes(typeOf(file.name))) return void wrong.push(`${file.name} is not a type of file that fits here.`);
-        if (file.size > library.limit) return void wrong.push(`${file.name} is too large. ${library.tooLarge}`);
+        if (!accepted.includes(typeOf(file.name))) return void wrong.push(say(':file is not a type of file that fits here.', { file: file.name }));
+        if (file.size > library.limit) return void wrong.push(`${say(':file is too large.', { file: file.name })} ${library.tooLarge}`);
         const abort = new AbortController();
         const progress = el('i');
         progress.style.width = '0';
         const tile = el('div', { class: 'dk-tile is-sending' }, el('div', { class: 'dk-tile__open' },
-          el('span', { class: 'dk-tile__face' }, el('span', { class: 'dk-file__bar', role: 'progressbar', 'aria-label': `Sending ${file.name}` }, progress)),
-          el('span', { class: 'dk-tile__text' }, el('strong', {}, file.name), el('small', {}, 'Waiting…'))),
-        el('button', { type: 'button', class: 'dk-round dk-tile__stop', icon: 'close', 'aria-label': `Stop ${file.name}`, onclick: () => { abort.abort(); drop(item); paint(); } }));
+          el('span', { class: 'dk-tile__face' }, el('span', { class: 'dk-file__bar', role: 'progressbar', 'aria-label': say('Sending :file', { file: file.name }) }, progress)),
+          el('span', { class: 'dk-tile__text' }, el('strong', {}, file.name), el('small', {}, say('Waiting…')))),
+        el('button', { type: 'button', class: 'dk-round dk-tile__stop', icon: 'close', 'aria-label': say('Stop :file', { file: file.name }), onclick: () => { abort.abort(); drop(item); paint(); } }));
         const item = { file, tile, progress, abort, folder: state.folder || '', isStarted: false };
         queue.push(item);
       });
       tiles.prepend(...queue.filter((item) => !item.tile.isConnected).map((item) => item.tile));
       wrong.slice(0, 3).forEach((message) => toast(message, 'danger'));
-      if (wrong.length > 3) toast(`${wrong.length - 3} more files do not fit here.`, 'danger');
+      if (wrong.length > 3) toast(sayMany(wrong.length - 3, ':count more file does not fit here.', ':count more files do not fit here.'), 'danger');
       body.scrollTop = 0;
       paint();
       work();
@@ -348,7 +347,7 @@
           stops: [item.abort.signal],
           onprogress: (part) => {
             item.progress.style.width = `${Math.round(part * 100)}%`;
-            item.tile.querySelector('small').textContent = part < 1 ? `${Math.round(part * 100)}%` : 'Checking…';
+            item.tile.querySelector('small').textContent = part < 1 ? `${Math.round(part * 100)}%` : say('Checking…');
           },
         });
         files.set(file.id, file);
@@ -366,7 +365,7 @@
       paint();
       if (queue.length) return void work();
       if (sending) return;
-      if (done.length && isManaged) toast(done.length === 1 ? 'File added.' : `${done.length} files added.`);
+      if (done.length && isManaged) toast(sayMany(done.length, 'File added.', ':count files added.'));
       if (done.length) refreshFolders();
       done = [];
     }
@@ -394,15 +393,15 @@
     const forget = (ids) => ids.forEach((id) => { files.delete(id); selected.delete(id); tileFor(id)?.remove(); });
 
     async function change(path, body) {
-      const { status, data } = await post(`${library.url}${path}`, body).catch(() => ({ status: 0, data: { message: 'There is no connection. Nothing was changed.' } }));
+      const { status, data } = await post(`${library.url}${path}`, body).catch(() => ({ status: 0, data: { message: say('There is no connection. Nothing was changed.') } }));
       const isDone = status >= 200 && status < 300;
       if (!data.errors) toast(data.message, isDone ? 'success' : 'danger');
       return isDone ? data : null;
     }
 
     async function remove(ids) {
-      const text = ids.length === 1 ? 'This file is removed for good. A file that is in use stays.' : `${ids.length} files are removed for good. Files that are in use stay.`;
-      if (!(await ask({ title: ids.length === 1 ? 'Delete this file?' : 'Delete these files?', text, button: 'Delete', danger: true }))) return false;
+      const text = sayMany(ids.length, 'This file is removed for good. A file that is in use stays.', ':count files are removed for good. Files that are in use stay.');
+      if (!(await ask({ title: ids.length === 1 ? say('Delete this file?') : say('Delete these files?'), text, button: 'Delete', danger: true }))) return false;
       const data = await change('/delete', { ids });
       if (!data) return false;
       forget(data.deleted);
@@ -415,60 +414,60 @@
     function moveSelected(anchor) {
       openFolders(anchor, folders, {
         canCreate: true,
-        first: [['open', 'Without a folder', null, '']],
+        first: [['open', say('Without a folder'), null, '']],
         pick: async (folder) => { if (await change('/move', { ids: [...selected.keys()], folder })) reload(); },
       });
     }
 
     async function openFile(id) {
       let data;
-      try { data = await read(`${library.url}/${id}`, signal); } catch (error) { return void toast(error instanceof TypeError ? 'There is no connection.' : error.message, 'danger'); }
+      try { data = await read(`${library.url}/${id}`, signal); } catch (error) { return void toast(error instanceof TypeError ? say('There is no connection.') : error.message, 'danger'); }
       if (topDialog()) return;
       const { file, uses, can: may } = data;
       let folder = file.folder;
       const name = el('input', { type: 'text', maxlength: '200', autocomplete: 'off', value: file.name, disabled: !may.update });
-      const alt = el('input', { type: 'text', maxlength: '255', autocomplete: 'off', value: file.alt, placeholder: may.update ? 'What the picture shows' : '', disabled: !may.update });
+      const alt = el('input', { type: 'text', maxlength: '255', autocomplete: 'off', value: file.alt, placeholder: may.update ? say('What the picture shows') : '', disabled: !may.update });
       const error = el('p', { class: 'dk-field__error', hidden: true });
-      const folderName = el('span', { class: folder ? '' : 'is-blank' }, folder || 'Without a folder');
+      const folderName = el('span', { class: folder ? '' : 'is-blank' }, folder || say('Without a folder'));
       const folderButton = el('button', { type: 'button', class: 'dk-select', 'aria-haspopup': 'dialog', disabled: !may.update, onclick: () => openFolders(folderButton, folders, {
-        now: folder, canCreate: true, first: [['open', 'Without a folder', null, '']],
-        pick: (picked) => { folder = picked; folderName.textContent = picked || 'Without a folder'; folderName.classList.toggle('is-blank', !picked); folderButton.focus(); paintSave(); },
+        now: folder, canCreate: true, first: [['open', say('Without a folder'), null, '']],
+        pick: (picked) => { folder = picked; folderName.textContent = picked || say('Without a folder'); folderName.classList.toggle('is-blank', !picked); folderButton.focus(); paintSave(); },
       }) }, folderName, el('i', { icon: 'down' }).firstChild);
       const isDirty = () => name.value.trim() !== file.name || alt.value.trim() !== file.alt || folder !== file.folder;
-      const save = may.update ? el('button', { type: 'submit', class: 'dk-button dk-button--main', disabled: true }, 'Save changes') : null;
+      const save = may.update ? el('button', { type: 'submit', class: 'dk-button dk-button--main', disabled: true }, say('Save changes')) : null;
       const paintSave = () => { if (save) save.disabled = !isDirty(); };
       const address = new URL(file.url, location.href).href;
       const copy = el('button', { type: 'button', class: 'dk-button', icon: 'copy', onclick: async () => {
-        try { await navigator.clipboard.writeText(address); toast('Address copied.'); } catch { toast('The browser did not allow copying.', 'danger'); }
-      } }, 'Copy address');
+        try { await navigator.clipboard.writeText(address); toast(say('Address copied.')); } catch { toast(say('The browser did not allow copying.'), 'danger'); }
+      } }, say('Copy address'));
       const fact = (label, value) => (value ? [el('dt', {}, label), el('dd', {}, value)] : []);
       const others = uses.total - uses.rows.length;
-      const used = uses.total === 0 ? 'Nowhere yet' : [
+      const used = uses.total === 0 ? say('Nowhere yet') : [
         ...uses.rows.map((row) => el('a', { href: row.url, target: '_blank', rel: 'noopener' }, el('small', {}, row.resource), ` ${row.title}`)),
-        others > 0 ? el('span', {}, uses.rows.length ? `and ${number.format(others)} more` : `${number.format(others)} ${others === 1 ? 'row' : 'rows'}`) : null,
+        others > 0 ? el('span', {}, uses.rows.length ? say('and :count more', { count: number.format(others) }) : sayMany(others, ':count row', ':count rows')) : null,
       ];
       const content = el('div', { class: 'dk-sheet-file' },
         el('div', { class: 'dk-sheet-file__view' },
-          el('a', { class: `dk-sheet-file__face${file.image ? '' : ' dk-tile--file'}`, href: file.url, target: '_blank', rel: 'noopener', 'aria-label': `Open ${file.name}` }, file.image ? el('img', { src: file.url, alt: file.alt }) : face(file)),
-          el('div', { class: 'dk-sheet-file__tools' }, file.public ? copy : null, el('a', { class: 'dk-button', href: file.url, target: '_blank', rel: 'noopener', icon: 'external' }, 'Open'),
-            may.history ? el('button', { type: 'button', class: 'dk-button', icon: 'clock', onclick: () => window.Desk.openHistory({ url: `${library.url.replace(/\/files$/, '')}/record/${file.id}` }) }, 'History') : null)),
+          el('a', { class: `dk-sheet-file__face${file.image ? '' : ' dk-tile--file'}`, href: file.url, target: '_blank', rel: 'noopener', 'aria-label': say('Open :name', { name: file.name }) }, file.image ? el('img', { src: file.url, alt: file.alt }) : face(file)),
+          el('div', { class: 'dk-sheet-file__tools' }, file.public ? copy : null, el('a', { class: 'dk-button', href: file.url, target: '_blank', rel: 'noopener', icon: 'external' }, say('Open')),
+            may.history ? el('button', { type: 'button', class: 'dk-button', icon: 'clock', onclick: () => window.Desk.openHistory({ url: `${library.url.replace(/\/files$/, '')}/record/${file.id}` }) }, say('History')) : null)),
         el('div', { class: 'dk-sheet-file__form' },
-          el('div', { class: 'dk-field' }, el('label', {}, el('span', {}, 'Name'), name), error),
-          file.image ? el('div', { class: 'dk-field' }, el('label', {}, el('span', {}, 'Description'), alt)) : null,
-          el('div', { class: 'dk-field' }, el('span', { class: 'dk-field__name' }, 'Folder'), folderButton),
-          el('dl', { class: 'dk-about' }, fact('Type', file.type.toUpperCase()), fact('Size', [file.size, file.width ? `${file.width} × ${file.height}` : ''].filter(Boolean).join(', ')), fact('Added', file.added), fact('Used in', used))));
+          el('div', { class: 'dk-field' }, el('label', {}, el('span', {}, say('Name')), name), error),
+          file.image ? el('div', { class: 'dk-field' }, el('label', {}, el('span', {}, say('Description')), alt)) : null,
+          el('div', { class: 'dk-field' }, el('span', { class: 'dk-field__name' }, say('Folder')), folderButton),
+          el('dl', { class: 'dk-about' }, fact(say('Type'), file.type.toUpperCase()), fact(say('Size'), [file.size, file.width ? `${file.width} × ${file.height}` : ''].filter(Boolean).join(', ')), fact(say('Added'), file.added), fact(say('Used in'), used))));
       [name, alt].forEach((input) => input.addEventListener('input', () => { error.hidden = true; name.removeAttribute('aria-invalid'); paintSave(); }));
       let isSaving = false;
       const dialog = openModal({
-        title: file.name, size: 'wide', body: content, dismiss: save ? 'Cancel' : 'Close',
+        title: file.name, size: 'wide', body: content, dismiss: save ? say('Cancel') : say('Close'),
         submit: save || may.delete ? el('div', { class: 'dk-dialog__end' },
           may.delete ? el('button', { type: 'button', class: 'dk-button dk-button--quiet dk-button--danger', icon: 'trash', onclick: async () => { if (await remove([file.id])) dialog.close(''); } }, 'Delete') : null, save) : null,
-        guard: async () => !isSaving && (!isDirty() || Boolean(await ask({ title: 'Leave without saving?', text: 'What you changed will be lost.', button: 'Leave', danger: true }))),
+        guard: async () => !isSaving && (!isDirty() || Boolean(await ask({ title: say('Leave without saving?'), text: say('What you changed will be lost.'), button: say('Leave'), danger: true }))),
         onsubmit: () => {
           if (!save || save.disabled || isSaving) return false;
           isSaving = true;
           save.disabled = true;
-          post(`${library.url}/${file.id}`, { name: name.value, alt: alt.value, folder }).catch(() => ({ status: 0, data: { message: 'There is no connection. Nothing was saved.' } })).then(({ status, data: answer }) => {
+          post(`${library.url}/${file.id}`, { name: name.value, alt: alt.value, folder }).catch(() => ({ status: 0, data: { message: say('There is no connection. Nothing was saved.') } })).then(({ status, data: answer }) => {
             isSaving = false;
             paintSave();
             if (answer.errors) {
@@ -510,8 +509,10 @@
   window.Desk.pickMedia = (library, { types, title, many = false }) => new Promise((resolve) => {
     let picked = [];
     const box = el('div', { class: 'dk-media' });
-    const label = types.every((type) => PICTURES.includes(type)) ? 'picture' : 'file';
-    const submit = el('button', { type: 'submit', class: 'dk-button dk-button--main', disabled: true }, `Use ${label}`);
+    const isPicture = types.every((type) => PICTURES.includes(type));
+    const use = () => (isPicture ? say('Use picture') : say('Use file'));
+    const useMany = (count) => (isPicture ? sayMany(count, 'Use :count picture', 'Use :count pictures') : sayMany(count, 'Use :count file', 'Use :count files'));
+    const submit = el('button', { type: 'submit', class: 'dk-button dk-button--main', disabled: true }, use());
     const dialog = openModal({
       title, size: 'full', body: box, submit,
       onsubmit: () => (picked.length ? 'yes' : false),
@@ -522,7 +523,7 @@
       onselect: (files) => {
         picked = files;
         submit.disabled = !files.length;
-        submit.textContent = many && files.length > 1 ? `Use ${files.length} ${label}s` : `Use ${label}`;
+        submit.textContent = many && files.length > 1 ? useMany(files.length) : use();
       },
       onpick: (files) => { picked = files; dialog.close('yes'); },
     });

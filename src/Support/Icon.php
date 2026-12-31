@@ -4,6 +4,8 @@ namespace Doppar\Desk\Support;
 
 final class Icon
 {
+    private const POINTING = ['left', 'right', 'arrow-left', 'arrow-right', 'sidebar', 'undo', 'redo', 'logout'];
+
     private const PATHS = [
         'grid' => '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
         'bell' => '<path d="M18 9a6 6 0 0 0-12 0c0 6-3 7-3 8h18c0-1-3-2-3-8M10 21h4"/>',
@@ -98,7 +100,9 @@ final class Icon
     {
         $path = self::PATHS[$name] ?? self::PATHS['table'];
 
-        return '<svg class="dk-icon" viewBox="0 0 24 24" aria-hidden="true">' . $path . '</svg>';
+        $class = in_array($name, self::POINTING, true) ? 'dk-icon dk-icon--way' : 'dk-icon';
+
+        return '<svg class="' . $class . '" viewBox="0 0 24 24" aria-hidden="true">' . $path . '</svg>';
     }
 
     /**

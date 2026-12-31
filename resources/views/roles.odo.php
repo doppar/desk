@@ -10,8 +10,8 @@
     <div class="dk-card">
         <div class="dk-blank">
             [[! \Doppar\Desk\Support\Icon::svg('shield') !]]
-            <h2>Roles are not used yet</h2>
-            <p>These commands create the tables and the first administrator. From then on people without a role see an empty panel.</p>
+            <h2>[[ \Doppar\Desk\Support\Words::of('Roles are not used yet') ]]</h2>
+            <p>[[ \Doppar\Desk\Support\Words::of('These commands create the tables and the first administrator. From then on people without a role see an empty panel.') ]]</p>
             <div class="dk-blank__code">
                 <code>php pool migrate</code>
                 <code>php pool desk:admin you@example.com</code>

@@ -7,6 +7,7 @@ use Doppar\Desk\Form\Fields\Field;
 use Doppar\Desk\Form\Form;
 use Doppar\Desk\Grid\Concerns\HasLabel;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 
 class Button
 {
@@ -228,7 +229,7 @@ class Button
      */
     public function getQuestion(): ?string
     {
-        return $this->confirm;
+        return $this->confirm === null ? null : Words::of($this->confirm);
     }
 
     /**
@@ -286,6 +287,6 @@ class Button
 
         $answer = ($this->using)($values);
 
-        return is_string($answer) && $answer !== '' ? $answer : ($this->success ?? "{$this->getLabel()}: done.");
+        return is_string($answer) && $answer !== '' ? $answer : Words::of($this->success ?? ':button: done.', $this->success === null ? ['button' => $this->getLabel()] : []);
     }
 }

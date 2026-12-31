@@ -10,6 +10,7 @@ use Doppar\Desk\Media\MediaResource;
 use Doppar\Desk\Media\MediaUsage;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Http\Exceptions\HttpException;
 use Phaseolies\Http\Request;
 use Phaseolies\Http\Response\JsonResponse;
@@ -82,13 +83,13 @@ class MediaController extends Controller
     public function store(Request $request, string $resource): JsonResponse
     {
         $this->open($resource);
-        $this->permit('create', null, 'You may not add files.');
+        $this->permit('create', null, Words::of('You may not add files.'));
         $file = $request->file('file');
 
         try {
             return $file instanceof File
                 ? $this->json(['file' => $this->describe($this->library->add($file, $this->line($this->text($request, 'folder'), 100)))])
-                : $this->json(['message' => 'The file did not arrive. It may be too large for this server.'], 422);
+                : $this->json(['message' => Words::of('The file did not arrive. It may be too large for this server.')], 422);
         } catch (\InvalidArgumentException $exception) {
             return $this->json(['message' => $exception->getMessage()], 422);
         }
@@ -128,17 +129,17 @@ class MediaController extends Controller
     public function update(Request $request, string $resource, string $id): JsonResponse
     {
         $media = $this->file($resource, $id);
-        $this->permit('update', $media, 'You may not change this file.');
+        $this->permit('update', $media, Words::of('You may not change this file.'));
         $body = $this->body($request);
         $name = $this->line($body['name'] ?? '', 200);
 
         if ($name === '') {
-            return $this->json(['message' => 'Give the file a name.', 'errors' => ['name' => 'Give the file a name.']], 422);
+            return $this->json(['message' => Words::of('Give the file a name.'), 'errors' => ['name' => Words::of('Give the file a name.')]], 422);
         }
 
         $this->library->change($media, ['name' => $name, 'alt' => $this->line($body['alt'] ?? '', 255), 'folder' => $this->line($body['folder'] ?? '', 100)]);
 
-        return $this->json(['message' => 'File saved.', 'file' => $this->describe($media)]);
+        return $this->json(['message' => Words::of('File saved.'), 'file' => $this->describe($media)]);
     }
 
     /**
@@ -150,7 +151,7 @@ class MediaController extends Controller
      */
     public function move(Request $request, string $resource): JsonResponse
     {
-        $files = $this->chosen($request, $resource, 'update', 'You may not change these files.');
+        $files = $this->chosen($request, $resource, 'update', Words::of('You may not change these files.'));
         $folder = $this->line($this->body($request)['folder'] ?? '', 100);
 
         foreach ($files as $media) {
@@ -159,7 +160,9 @@ class MediaController extends Controller
 
         $count = count($files);
 
-        return $this->json(['message' => ($count === 1 ? 'File' : "{$count} files") . ($folder === '' ? ' taken out of the folder.' : " moved to \"{$folder}\".")]);
+        return $this->json(['message' => $folder === ''
+            ? Words::count($count, 'File taken out of the folder.', ':count files taken out of the folder.')
+            : Words::count($count, 'File moved to ":folder".', ':count files moved to ":folder".', ['folder' => $folder])]);
     }
 
     /**
@@ -171,7 +174,7 @@ class MediaController extends Controller
      */
     public function destroy(Request $request, string $resource): JsonResponse
     {
-        $files = $this->chosen($request, $resource, 'delete', 'You may not delete these files.');
+        $files = $this->chosen($request, $resource, 'delete', Words::of('You may not delete these files.'));
         $used = array_map(static fn(Media $media): int => (int) $media->id, $this->usage->used($files));
         $free = array_values(array_filter($files, static fn(Media $media): bool => !in_array((int) $media->id, $used, true)));
 
@@ -182,8 +185,8 @@ class MediaController extends Controller
         $gone = count($free);
         $kept = count($used);
         $message = trim(
-            match ($gone) { 0 => '', 1 => 'File deleted.', default => "{$gone} files deleted." }
-            . match ($kept) { 0 => '', 1 => ' One file is in use, so it stays.', default => " {$kept} files are in use, so they stay." }
+            ($gone === 0 ? '' : Words::count($gone, 'File deleted.', ':count files deleted.') . ' ')
+            . ($kept === 0 ? '' : Words::count($kept, 'One file is in use, so it stays.', ':count files are in use, so they stay.'))
         );
 
         return $this->json(['message' => $message, 'deleted' => array_map(static fn(Media $media): int => (int) $media->id, $free)], $gone === 0 ? 422 : 200);
@@ -200,7 +203,7 @@ class MediaController extends Controller
     public function content(Request $request, string $resource, string $id): BinaryFileResponse
     {
         $path = $this->library->pathOf($this->file($resource, $id), $this->text($request, 'small') !== '')
-            ?? throw HttpException::fromStatusCode(404, 'File not found.');
+            ?? throw HttpException::fromStatusCode(404, Words::of('File not found.'));
 
         return $this->fileResponse($path);
     }
@@ -214,7 +217,7 @@ class MediaController extends Controller
     private function open(string $slug): void
     {
         if (!$this->resource($slug) instanceof MediaResource || !$this->library->isReady()) {
-            throw HttpException::fromStatusCode(404, 'Page not found.');
+            throw HttpException::fromStatusCode(404, Words::of('Page not found.'));
         }
     }
 
@@ -244,7 +247,7 @@ class MediaController extends Controller
     {
         $this->open($resource);
 
-        return $this->library->find([(int) $id])[0] ?? throw HttpException::fromStatusCode(404, 'File not found.');
+        return $this->library->find([(int) $id])[0] ?? throw HttpException::fromStatusCode(404, Words::of('File not found.'));
     }
 
     /**
@@ -264,13 +267,13 @@ class MediaController extends Controller
         $ids = array_values(array_unique(array_map(intval(...), array_filter(is_array($ids) ? $ids : [], is_numeric(...)))));
 
         if (count($ids) > MediaLibrary::LIMIT) {
-            throw HttpException::fromStatusCode(422, 'Choose at most ' . MediaLibrary::LIMIT . ' files at once.');
+            throw HttpException::fromStatusCode(422, Words::count(MediaLibrary::LIMIT, 'Choose at most :count file at once.', 'Choose at most :count files at once.'));
         }
 
         $files = $this->library->find($ids);
 
         if ($files === []) {
-            throw HttpException::fromStatusCode(404, 'File not found.');
+            throw HttpException::fromStatusCode(404, Words::of('File not found.'));
         }
 
         foreach ($files as $media) {
@@ -302,7 +305,7 @@ class MediaController extends Controller
             'url' => $this->library->address($media),
             'small' => $this->library->address($media, true),
             'public' => $media->disk === 'public',
-            'added' => $media->created_at === null ? '' : date('j M Y', (int) strtotime((string) $media->created_at)),
+            'added' => $media->created_at === null ? '' : Words::date(new \DateTimeImmutable((string) $media->created_at), 'j M Y'),
         ];
     }
 

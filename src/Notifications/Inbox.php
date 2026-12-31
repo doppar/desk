@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Doppar\Notifier\Models\DatabaseNotification;
 use Doppar\Notifier\Support\Notifiables;
 use Phaseolies\Database\Entity\Builder;
@@ -156,7 +157,7 @@ class Inbox
 
         $title = $read('title', 'subject');
         $text = $read('message', 'text', 'body');
-        $type = Text::headline((string) preg_replace('/Notification$/', '', class_basename((string) $notification->type)));
+        $type = Words::of(Text::headline((string) preg_replace('/Notification$/', '', class_basename((string) $notification->type))));
         $tone = in_array($read('tone'), self::TONES, true) ? $read('tone') : '';
         $date = Carbon::parse((string) $notification->created_at);
 
@@ -169,8 +170,8 @@ class Inbox
             'url' => $this->safeUrl($read('action_url', 'url', 'link')),
             'link' => $read('action_text'),
             'isRead' => $notification->isRead(),
-            'ago' => abs(time() - $date->getTimestamp()) < 60 ? 'Just now' : $date->diffForHumans(),
-            'date' => $date->format('j M Y, H:i'),
+            'ago' => mb_ucfirst(Words::ago($date)),
+            'date' => Words::date($date, 'j M Y, H:i'),
         ];
     }
 

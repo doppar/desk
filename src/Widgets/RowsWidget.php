@@ -7,6 +7,7 @@ use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Text;
 use Doppar\Desk\Widgets\Concerns\ReadsRows;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class RowsWidget extends Widget
@@ -106,7 +107,7 @@ class RowsWidget extends Widget
 
         return [
             'html' => $rows === [] ? '' : $this->table($scope, $resource, $columns, $rows),
-            'empty' => $grid->getEmptyText() ?? 'There are no ' . lcfirst($resource->label()) . ' here yet',
+            'empty' => $grid->getEmptyText() ?? Words::of('There are no :names here yet', ['names' => Words::inside($resource->label())]),
             'url' => $this->address($scope, $resource, $filter),
         ];
     }

@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Account;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Auth\Authable;
 
 final class EmailVerification
@@ -107,11 +108,11 @@ final class EmailVerification
     {
         LinkMail::deliver(
             $user,
-            'Confirm your email address for ' . config('app.name'),
-            'Confirm that this is your email address.',
-            'Confirm email address',
+            Words::of('Confirm your email address for :site', ['site' => (string) config('app.name')]),
+            Words::of('Confirm that this is your email address.'),
+            Words::of('Confirm email address'),
             SignedLink::make(self::PAGE, $user, '', self::MINUTES),
-            'This link works for one day. If you do not know this account, ignore this email.',
+            Words::of('This link works for one day. If you do not know this account, ignore this email.'),
         );
     }
 }

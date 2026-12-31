@@ -5,6 +5,7 @@ namespace Doppar\Desk\Form\Fields;
 use Doppar\Desk\Form\Form;
 use Doppar\Desk\Form\FormWriter;
 use Doppar\Desk\Support\Json;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class RepeaterField extends Field
@@ -165,19 +166,24 @@ class RepeaterField extends Field
     public function problem(string|array $value, Model $record): ?string
     {
         $items = array_values(Json::decode($value));
-        $name = lcfirst($this->item);
+        $name = Words::of($this->item);
 
         if (count($items) < $this->least) {
-            return $this->least === 1 ? "Add one {$name}." : "Add at least {$this->least}.";
+            return $this->least === 1 ? Words::of('Add one :name.', ['name' => Words::inside($name)]) : Words::of('Add at least :count.', ['count' => $this->least]);
         }
 
         if ($this->most !== null && count($items) > $this->most) {
-            return "Use at most {$this->most}.";
+            return Words::of('Use at most :count.', ['count' => $this->most]);
         }
 
         foreach ($items as $index => $item) {
             foreach ($this->writer()->check(new ($record::class)(), $item) as $field => $problem) {
-                return "{$this->item} " . ($index + 1) . ', ' . lcfirst($this->fields[$field]->getLabel()) . ": {$problem}";
+                return Words::of(':item :number, :field: :problem', [
+                    'item' => $name,
+                    'number' => $index + 1,
+                    'field' => Words::inside($this->fields[$field]->getLabel()),
+                    'problem' => $problem,
+                ]);
             }
         }
 
@@ -226,7 +232,7 @@ class RepeaterField extends Field
         ));
 
         return '<div class="dk-items" role="group" data-control data-state="' . $this->json($this->state($value)) . '" data-blank="' . $this->json((object) $blank) . '"' . $this->attributes([
-            'data-item' => $this->item,
+            'data-item' => Words::of($this->item),
             'data-title' => $this->title,
             'data-least' => $this->least,
             'data-most' => $this->most,
@@ -269,7 +275,7 @@ class RepeaterField extends Field
         foreach (array_values(Json::decode($value)) as $index => $item) {
             foreach ($this->fields as $name => $field) {
                 $text = $field->describe($field->read($item[$name] ?? ''));
-                $lines[] = "{$this->item} " . ($index + 1) . ", {$field->getLabel()}: {$text}";
+                $lines[] = Words::of($this->item) . ' ' . ($index + 1) . Words::of(', ') . "{$field->getLabel()}: {$text}";
             }
         }
 

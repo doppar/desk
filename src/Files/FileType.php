@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Files;
 
+use Doppar\Desk\Support\Words;
 use Symfony\Component\Mime\MimeTypes;
 
 final class FileType
@@ -66,11 +67,13 @@ final class FileType
      */
     public static function size(int $bytes): string
     {
+        $write = static fn(float $number): array => ['number' => Words::number($number, fmod($number, 1) === 0.0 ? 0 : 1)];
+
         return match (true) {
-            $bytes >= 1024 ** 3 => round($bytes / 1024 ** 3, 1) . ' GB',
-            $bytes >= 1024 ** 2 => round($bytes / 1024 ** 2, 1) . ' MB',
-            $bytes >= 1024 => round($bytes / 1024) . ' KB',
-            default => "{$bytes} B",
+            $bytes >= 1024 ** 3 => Words::of(':number GB', $write(round($bytes / 1024 ** 3, 1))),
+            $bytes >= 1024 ** 2 => Words::of(':number MB', $write(round($bytes / 1024 ** 2, 1))),
+            $bytes >= 1024 => Words::of(':number KB', $write(round($bytes / 1024))),
+            default => Words::of(':number B', $write($bytes)),
         };
     }
 

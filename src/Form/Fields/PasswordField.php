@@ -4,6 +4,7 @@ namespace Doppar\Desk\Form\Fields;
 
 use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class PasswordField extends Field
@@ -101,7 +102,7 @@ class PasswordField extends Field
     {
         $password = $this->line($value);
 
-        return $password !== '' && mb_strlen($password) < $this->least ? "Use at least {$this->least} characters." : null;
+        return $password !== '' && mb_strlen($password) < $this->least ? Words::count($this->least, 'Use at least :count character.', 'Use at least :count characters.') : null;
     }
 
     /**
@@ -129,7 +130,11 @@ class PasswordField extends Field
      */
     protected function hint(bool $isNew): ?string
     {
-        return $this->help ?? ($isNew ? null : 'Leave it empty to keep ' . ($this->hashed ? 'the password' : 'it') . ' as it is.');
+        return parent::hint($isNew) ?? match (true) {
+            $isNew => null,
+            $this->hashed => Words::of('Leave it empty to keep the password as it is.'),
+            default => Words::of('Leave it empty to keep it as it is.'),
+        };
     }
 
     /**
@@ -143,8 +148,8 @@ class PasswordField extends Field
     {
         return '<div class="dk-input"><input data-control' . $this->attributes([
             'type' => 'password',
-            'placeholder' => $this->placeholder,
+            'placeholder' => $this->getPlaceholder(),
             'autocomplete' => 'new-password',
-        ]) . "{$attributes}><button type=\"button\" class=\"dk-input__button\" data-reveal aria-label=\"Show the password\" aria-pressed=\"false\">" . Icon::svg('eye') . Icon::svg('eye-off') . '</button></div>';
+        ]) . "{$attributes}><button type=\"button\" class=\"dk-input__button\" data-reveal aria-label=\"" . Text::escape(Words::of('Show the password')) . "\" aria-pressed=\"false\">" . Icon::svg('eye') . Icon::svg('eye-off') . '</button></div>';
     }
 }

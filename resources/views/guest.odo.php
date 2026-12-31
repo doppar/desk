@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="[[ $language['current'] ]]" dir="[[ $language['direction'] ]]">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,6 +9,7 @@
     <script>try { document.documentElement.dataset.theme = localStorage.getItem('desk-theme') || 'system'; } catch {}</script>
     <link rel="stylesheet" href="[[ $desk->url('assets/desk.css') ]]?v=[[ $version ]]">
     [[! ripple_scripts() !]]
+    <script src="[[ $language['script'] ]]" defer></script>
     <script src="[[ $desk->url('assets/desk.js') ]]?v=[[ $version ]]" defer></script>
     <script src="[[ $desk->url('assets/account.js') ]]?v=[[ $version ]]" defer></script>
 </head>
@@ -32,12 +33,19 @@
                 <button type="submit" class="dk-button dk-button--main">[[ $screen['button'] ]]</button>
             </form>
             #if ($screen['canLogOut'])
-                <p class="dk-gate__links"><button type="button" data-logout="[[ $desk->url('logout') ]]">Log out</button></p>
+                <p class="dk-gate__links"><button type="button" data-logout="[[ $desk->url('logout') ]]">[[ \Doppar\Desk\Support\Words::of('Log out') ]]</button></p>
             #endif
             #foreach ($screen['links'] as [$path, $label, $before])
                 <p class="dk-gate__links">[[ $before ]] <a href="[[ $desk->url($path) ]]">[[ $label ]]</a></p>
             #endforeach
         </div>
+        #if (count($language['offered']) > 1)
+            <nav class="dk-gate__languages" aria-label="[[ \Doppar\Desk\Support\Words::of('Language') ]]">
+                #foreach ($language['offered'] as $code => $name)
+                    <button type="button" lang="[[ $code ]]" data-language-choice="[[ $code ]]" data-language-url="[[ $desk->url('language') ]]" aria-pressed="[[ $code === $language['current'] ? 'true' : 'false' ]]">[[ $name ]]</button>
+                #endforeach
+            </nav>
+        #endif
     </main>
     <div id="toasts" class="dk-toasts" role="status" popover="manual"></div>
 </body>

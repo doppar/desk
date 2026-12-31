@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Form\Fields;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class WeekField extends PickerField
@@ -57,7 +58,7 @@ class WeekField extends PickerField
     {
         $week = $this->line($value);
 
-        return $week === '' || $this->monday($week)?->format('o-\WW') === $week ? null : 'Write a week such as 2026-W53.';
+        return $week === '' || $this->monday($week)?->format('o-\WW') === $week ? null : Words::of('Write a week such as 2026-W53.');
     }
 
     /**

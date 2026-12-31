@@ -6,6 +6,7 @@ use Doppar\Desk\Dashboard;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Grid\Columns\DateColumn;
 use Doppar\Desk\Resource;
+use Doppar\Desk\Support\Words;
 
 final class StarterDashboard extends Dashboard
 {
@@ -31,9 +32,8 @@ final class StarterDashboard extends Dashboard
         $first = array_find($resources, $this->isDated(...));
 
         if ($first !== null) {
-            $name = lcfirst($first->label());
-            $widgets[] = ChartWidget::make(ucfirst("{$name} over time"))->of($first::class)->over('created_at')->width(2);
-            $widgets[] = RowsWidget::make("Latest {$name}")->of($first::class)->sort('-created_at')->width(2);
+            $widgets[] = ChartWidget::make(Words::of(':names over time', ['names' => $first->label()]))->named(Words::untranslated(static fn(): string => "{$first->label()} over time"))->of($first::class)->over('created_at')->width(2);
+            $widgets[] = RowsWidget::make(Words::of('Latest :names', ['names' => Words::inside($first->label())]))->named(Words::untranslated(static fn(): string => "Latest {$first->label()}"))->of($first::class)->sort('-created_at')->width(2);
         }
 
         return $widgets;
@@ -48,8 +48,8 @@ final class StarterDashboard extends Dashboard
     private function number(Resource $resource): NumberWidget
     {
         return $this->isDated($resource)
-            ? NumberWidget::make('New ' . lcfirst($resource->label()))->of($resource::class)->over('created_at')->icon($resource->icon())
-            : NumberWidget::make($resource->label())->of($resource::class)->icon($resource->icon());
+            ? NumberWidget::make(Words::of('New :names', ['names' => Words::inside($resource->label())]))->named(Words::untranslated(static fn(): string => "New {$resource->label()}"))->of($resource::class)->over('created_at')->icon($resource->icon())
+            : NumberWidget::make($resource->label())->named(Words::untranslated($resource->label(...)))->of($resource::class)->icon($resource->icon());
     }
 
     /**

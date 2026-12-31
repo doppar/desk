@@ -12,6 +12,7 @@ use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Support\Contracts\Encryptable;
 
@@ -123,7 +124,7 @@ final class Tracker
             return null;
         }
 
-        return is_string($place) ? $place : $place->getLabel();
+        return is_string($place) ? Words::of($place) : $place->getLabel();
     }
 
     /**
@@ -139,7 +140,7 @@ final class Tracker
 
         return match (true) {
             $place instanceof Field => $place->describe($value),
-            $place instanceof BadgeColumn => $place->getOptions()[$this->line($value)] ?? $this->line($value),
+            $place instanceof BadgeColumn => $place->labelOf($this->line($value)),
             default => $this->line($value),
         };
     }
@@ -160,7 +161,7 @@ final class Tracker
         }
 
         return '<span class="dk-badge dk-badge--' . Text::escape($place->colorOf($value)) . '">'
-            . Icon::svg($place->iconOf($value)) . Text::escape($place->getOptions()[$value]) . '</span>';
+            . Icon::svg($place->iconOf($value)) . Text::escape($place->labelOf($value)) . '</span>';
     }
 
     /**

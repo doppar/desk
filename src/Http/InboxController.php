@@ -6,6 +6,7 @@ use Doppar\Desk\DeskManager;
 use Doppar\Desk\Notifications\Inbox;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Icon;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Http\Request;
 use Phaseolies\Http\Response\JsonResponse;
 
@@ -121,7 +122,7 @@ class InboxController extends Controller
         $this->authorize();
 
         if (!$this->inbox->isOn()) {
-            abort(404, 'This page does not exist.');
+            abort(404, Words::of('This page does not exist.'));
         }
     }
 }

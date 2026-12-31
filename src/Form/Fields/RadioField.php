@@ -45,7 +45,7 @@ class RadioField extends SelectField
     {
         $html = '';
 
-        foreach ($this->options as $key => $label) {
+        foreach ($this->getOptions() as $key => $label) {
             $note = isset($this->notes[$key]) ? '<small>' . Text::escape($this->notes[$key]) . '</small>' : '';
             $html .= '<label class="dk-tick dk-tick--round"><input type="radio" name="' . Text::escape($this->name) . '" value="' . Text::escape($key) . '"'
                 . ((string) $key === $value ? ' checked' : '') . ($this->locked ? ' disabled' : '') . '><i></i><span>' . Text::escape($label) . "{$note}</span></label>";

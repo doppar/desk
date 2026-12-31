@@ -7,6 +7,7 @@ use Doppar\Desk\Form\Fields\FileField;
 use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\History\History;
 use Doppar\Desk\Resource;
+use Doppar\Desk\Support\Words;
 
 class MediaResource extends Resource
 {
@@ -57,7 +58,7 @@ class MediaResource extends Resource
      */
     public function abilities(): array
     {
-        return ['create' => 'Create', 'update' => 'Edit', 'delete' => 'Delete'] + $this->historyAbilities();
+        return ['create' => Words::of('Create'), 'update' => Words::of('Edit'), 'delete' => Words::of('Delete')] + $this->historyAbilities();
     }
 
     /**

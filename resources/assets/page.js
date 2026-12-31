@@ -2,10 +2,10 @@
 
 /* The buttons at the top of a page. */
 (() => {
-  const { el, memory, toast, ask, post, openModal, schema } = window.Desk;
+  const { say, el, memory, toast, ask, post, openModal, schema } = window.Desk;
   let isBusy = false;
 
-  const failed = { status: 0, data: { message: 'There is no connection. Nothing was changed.' } };
+  const failed = { status: 0, data: { message: say('There is no connection. Nothing was changed.') } };
   const send = (url, values = {}) => post(url, { values }).catch(() => failed);
 
   function leave(message) {
@@ -24,7 +24,7 @@
     let form = null;
     const dialog = openModal({
       title: label, text: button.dataset.question, size: 'lg', body, submit,
-      guard: async () => !form.isSaving() && (!form.isDirty() || Boolean(await ask({ title: 'Leave without running?', text: 'What you wrote in this form will be lost.', button: 'Leave', danger: true }))),
+      guard: async () => !form.isSaving() && (!form.isDirty() || Boolean(await ask({ title: say('Leave without running?'), text: say('What you wrote in this form will be lost.'), button: say('Leave'), danger: true }))),
       onsubmit: () => false,
       onclose: () => form.stop(),
     });
@@ -34,14 +34,14 @@
 
   async function run(button) {
     if (isBusy) return;
-    if (window.Desk.form?.isDirty()) return void toast('Save or discard your changes first.', 'danger');
+    if (window.Desk.form?.isDirty()) return void toast(say('Save or discard your changes first.'), 'danger');
     const url = `${schema.url}/button/${encodeURIComponent(button.dataset.dkButton)}`;
     const { question } = button.dataset;
     isBusy = true;
 
     try {
       if ('form' in button.dataset) {
-        await askFor(url, button).catch(() => toast('This could not be loaded.', 'danger'));
+        await askFor(url, button).catch(() => toast(say('This could not be loaded.'), 'danger'));
         return;
       }
       if (question && !(await ask({ title: button.textContent.trim(), text: question, button: button.textContent.trim(), danger: 'danger' in button.dataset }))) return;

@@ -5,6 +5,7 @@ namespace Doppar\Desk\Form\Fields;
 use Doppar\Desk\Grid\Concerns\HasOptions;
 use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class MultiSelectField extends ListField
@@ -47,7 +48,7 @@ class MultiSelectField extends ListField
         $before = $record->getKey() === null ? [] : $this->value($record);
         $unknown = array_diff((array) $value, array_map(strval(...), array_keys($this->options)), $before);
 
-        return $unknown === [] ? parent::problem($value, $record) : 'Pick from the options.';
+        return $unknown === [] ? parent::problem($value, $record) : Words::of('Pick from the options.');
     }
 
     /**
@@ -61,11 +62,11 @@ class MultiSelectField extends ListField
     {
         $options = [];
 
-        foreach ($this->options as $key => $label) {
+        foreach ($this->getOptions() as $key => $label) {
             $options[] = ['value' => (string) $key, 'label' => $label];
         }
 
-        $empty = $this->placeholder !== '' ? $this->placeholder : 'Pick some';
+        $empty = $this->getPlaceholder('Pick some');
 
         return '<div class="dk-relation" data-control data-value="' . $this->json((array) $value) . '" data-options="' . $this->json($options) . '" data-placeholder="' . Text::escape($empty) . '">'
             . "<button type=\"button\" class=\"dk-select\" aria-haspopup=\"dialog\"{$attributes}><span class=\"is-blank\">" . Text::escape($empty) . '</span>' . Icon::svg('down') . '</button></div>';
@@ -90,6 +91,8 @@ class MultiSelectField extends ListField
      */
     public function items(array $values): array
     {
-        return array_map(fn(string $value): string => $this->options[$value] ?? $value, $values);
+        $options = $this->getOptions();
+
+        return array_map(static fn(string $value): string => $options[$value] ?? $value, $values);
     }
 }

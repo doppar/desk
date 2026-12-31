@@ -6,6 +6,7 @@ use Doppar\Desk\DeskManager;
 use Doppar\Desk\Roles\Role;
 use Doppar\Desk\Roles\Roles;
 use Doppar\Desk\Support\Access;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class RolesField extends MultiSelectField
@@ -82,7 +83,7 @@ class RolesField extends MultiSelectField
 
         return parent::problem($value, $record) ?? (array_all($roles, app(Access::class)->mayGive(...))
             ? null
-            : 'You cannot give or take a role that allows more than you may do yourself.');
+            : Words::of('You cannot give or take a role that allows more than you may do yourself.'));
     }
 
     /**

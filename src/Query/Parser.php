@@ -8,6 +8,7 @@ use Doppar\Desk\Query\Nodes\Condition;
 use Doppar\Desk\Query\Nodes\Node;
 use Doppar\Desk\Query\Nodes\Not;
 use Doppar\Desk\Query\Nodes\Phrase;
+use Doppar\Desk\Support\Words;
 
 final class Parser
 {
@@ -42,17 +43,17 @@ final class Parser
         $this->problems = [];
 
         if (!mb_check_encoding($text, 'UTF-8')) {
-            return new ParsedFilter(null, ['The filter contains characters that cannot be read.']);
+            return new ParsedFilter(null, [Words::of('The filter contains characters that cannot be read.')]);
         }
 
         if (strlen($text) > self::MAX_LENGTH) {
-            return new ParsedFilter(null, ['The filter is too long.']);
+            return new ParsedFilter(null, [Words::of('The filter is too long.')]);
         }
 
         $node = $this->anyOf(0);
 
         if ($this->terms > self::MAX_TERMS) {
-            $this->problems[] = 'The filter has too many conditions.';
+            $this->problems[] = Words::of('The filter has too many conditions.');
         }
 
         return new ParsedFilter($node, array_values(array_unique($this->problems)));
@@ -120,7 +121,7 @@ final class Parser
     {
         if ($this->peek() === ')') {
             $this->position++;
-            $this->problems[] = 'There is a closing bracket without an opening one.';
+            $this->problems[] = Words::of('There is a closing bracket without an opening one.');
 
             return null;
         }
@@ -160,7 +161,7 @@ final class Parser
         $this->position++;
 
         if ($depth >= self::MAX_DEPTH) {
-            $this->problems[] = 'The filter has too many groups inside each other.';
+            $this->problems[] = Words::of('The filter has too many groups inside each other.');
             $this->position = strlen($this->text);
 
             return null;

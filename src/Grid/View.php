@@ -4,6 +4,7 @@ namespace Doppar\Desk\Grid;
 
 use Doppar\Desk\Grid\Concerns\HasLabel;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 
 final class View
 {
@@ -95,6 +96,16 @@ final class View
     public function getSort(): string
     {
         return $this->sort;
+    }
+
+    /**
+     * Get the label, and the name of a saved view the way somebody wrote it
+     *
+     * @return string
+     */
+    public function getLabel(): string
+    {
+        return $this->id === null ? Words::of((string) $this->label) : (string) $this->label;
     }
 
     /**

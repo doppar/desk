@@ -20,6 +20,8 @@ use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\ChangesRecords;
 use Doppar\Desk\Views\ViewStore;
+use Doppar\Desk\Support\Languages;
+use Doppar\Desk\Support\Words;
 use Doppar\Ripple\Attributes\Invokable;
 use Doppar\Ripple\Attributes\Locked;
 use Doppar\Ripple\Attributes\QueryString;
@@ -221,7 +223,7 @@ class GridComponent extends Component
         try {
             $this->view = $this->store()->save($userId, $this->source()->storageKey(), $name, $this->filter, $this->sort);
             $this->savedViews = null;
-            $this->toast("Saved as \"{$name}\".");
+            $this->toast(Words::of('Saved as ":name".', ['name' => $name]));
         } catch (\InvalidArgumentException $exception) {
             $this->toast($exception->getMessage(), 'danger');
         }
@@ -246,7 +248,7 @@ class GridComponent extends Component
         $this->store()->delete($userId, $this->source()->storageKey(), $id);
         $this->savedViews = null;
         $this->openView('');
-        $this->toast('View removed.');
+        $this->toast(Words::of('View removed.'));
     }
 
     /**
@@ -346,7 +348,7 @@ class GridComponent extends Component
         $record = $this->query()->find($this->decode($key));
 
         if ($column === null || !$column->isEditable() || $record === null || !$this->access()->allows($this->source(), 'update', $record)) {
-            $this->toast('You cannot change this value.', 'danger');
+            $this->toast(Words::of('You cannot change this value.'), 'danger');
 
             return;
         }
@@ -376,8 +378,8 @@ class GridComponent extends Component
                 return $record->save();
             });
             $isSaved
-                ? $this->toast("{$column->getLabel()} saved.")
-                : $this->toast("{$column->getLabel()} could not be saved.", 'danger');
+                ? $this->toast(Words::of(':field saved.', ['field' => $column->getLabel()]))
+                : $this->toast(Words::of(':field could not be saved.', ['field' => $column->getLabel()]), 'danger');
         } catch (\InvalidArgumentException $exception) {
             $this->toast($exception->getMessage(), 'danger');
         } catch (\PDOException $exception) {
@@ -436,7 +438,7 @@ class GridComponent extends Component
         $records = $this->selected($source, $keys, $limit);
 
         if (count($records) > $limit) {
-            $this->toast('An action can run on ' . number_format($limit) . ' rows at once. Narrow the filter down.', 'danger');
+            $this->toast(Words::count($limit, 'An action can run on :count row at once. Narrow the filter down.', 'An action can run on :count rows at once. Narrow the filter down.'), 'danger');
 
             return;
         }
@@ -601,7 +603,7 @@ class GridComponent extends Component
             }
         }
 
-        return $filters === [] ? 'a word' : array_key_first($filters) . ':';
+        return $filters === [] ? Words::of('a word') : array_key_first($filters) . ':';
     }
 
     /**
@@ -648,19 +650,19 @@ class GridComponent extends Component
     private function report(Action $action, int $done, int $asked, ?string $error, array $undo = []): void
     {
         if ($error !== null) {
-            $this->toast($done === 0 ? $error : "{$error} {$done} of {$asked} rows were done before.", 'danger', $undo);
+            $this->toast($done === 0 ? $error : "{$error} " . Words::count($asked, ':done of :count row was done before.', ':done of :count rows were done before.', ['done' => Words::number($done)]), 'danger', $undo);
 
             return;
         }
 
         if ($done === 0) {
-            $this->toast('Nothing was changed. You may not have access to these rows.', 'danger');
+            $this->toast(Words::of('Nothing was changed. You may not have access to these rows.'), 'danger');
 
             return;
         }
 
         $skipped = $asked - $done;
-        $this->toast($action->message($done) . ($skipped > 0 ? " {$skipped} skipped." : ''), undo: $undo);
+        $this->toast($action->message($done) . ($skipped > 0 ? ' ' . Words::of(':count skipped.', ['count' => Words::number($skipped)]) : ''), undo: $undo);
     }
 
     /**
@@ -867,8 +869,10 @@ class GridComponent extends Component
      */
     private function authorize(): void
     {
+        app(Languages::class)->current();
+
         if (!$this->access()->allows($this->source(), 'view')) {
-            abort(403, 'You do not have access to this page.');
+            abort(403, Words::of('You do not have access to this page.'));
         }
     }
 

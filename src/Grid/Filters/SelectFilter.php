@@ -6,6 +6,7 @@ use Doppar\Desk\Grid\Concerns\HasOptions;
 use Doppar\Desk\Query\Nodes\Condition;
 use Doppar\Desk\Query\Value;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Builder;
 
 class SelectFilter extends Filter
@@ -38,7 +39,7 @@ class SelectFilter extends Filter
             if ($this->storedValue($value) === null) {
                 $names = implode(', ', array_map($this->token(...), array_slice(array_keys($this->options), 0, 6)));
 
-                return "\"{$this->name}\" has no option \"{$value->text}\". Try {$names}.";
+                return Words::of('":filter" has no option ":text". Try :names.', ['filter' => $this->name, 'text' => $value->text, 'names' => $names]);
             }
         }
 
@@ -82,15 +83,16 @@ class SelectFilter extends Filter
     public function choices(Builder $rows, string $search = '', bool $counted = true): array
     {
         $counts = $counted && $this->relation === null && $this->using === null ? $this->counts($rows) : null;
+        $tokens = $this->tokens();
         $choices = [];
 
-        foreach ($this->options as $stored => $label) {
-            if ($search !== '' && !str_contains(mb_strtolower($label . ' ' . $this->token($stored)), mb_strtolower($search))) {
+        foreach ($this->getOptions() as $stored => $label) {
+            if ($search !== '' && !str_contains(mb_strtolower($label . ' ' . $tokens[$stored]), mb_strtolower($search))) {
                 continue;
             }
 
             $choices[] = [
-                'value' => $this->token($stored),
+                'value' => $tokens[$stored],
                 'label' => $label,
                 'count' => $counts === null ? null : ($counts[$stored] ?? 0),
                 'color' => $this->colors[$stored] ?? null,
@@ -109,10 +111,42 @@ class SelectFilter extends Filter
      */
     public function token(int|string $stored): string
     {
-        $slug = Text::slug($this->options[$stored] ?? (string) $stored);
-        $same = array_filter($this->options, static fn(string $label): bool => Text::slug($label) === $slug);
+        return $this->tokens()[$stored] ?? Text::slug((string) $stored);
+    }
 
-        return $slug !== '' && count($same) < 2 ? $slug : (string) $stored;
+    /**
+     * Get how every option is written in a filter, by its stored value
+     *
+     * @return array<int|string, string>
+     */
+    private function tokens(): array
+    {
+        $slugs = array_map(Text::slug(...), $this->options);
+        $uses = array_count_values($slugs);
+        $tokens = [];
+
+        foreach ($slugs as $stored => $slug) {
+            $tokens[$stored] = $slug !== '' && $uses[$slug] < 2 ? $slug : (string) $stored;
+        }
+
+        return $tokens;
+    }
+
+    /**
+     * Describe the filter for the browser
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        $labels = $this->getOptions();
+        $names = [];
+
+        foreach ($this->tokens() as $stored => $token) {
+            $names[$token] = $labels[$stored];
+        }
+
+        return [...parent::toArray(), 'names' => (object) $names];
     }
 
     /**
@@ -148,10 +182,10 @@ class SelectFilter extends Filter
      */
     private function storedValue(Value $value): int|string|null
     {
-        foreach (array_keys($this->options) as $stored) {
-            if ($this->token($stored) === Text::slug($value->text)) {
-                return $stored;
-            }
+        $stored = array_search(Text::slug($value->text), $this->tokens(), true);
+
+        if ($stored !== false) {
+            return $stored;
         }
 
         return array_key_exists($value->text, $this->options) ? $value->text : null;

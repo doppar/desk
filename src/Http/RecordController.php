@@ -21,6 +21,7 @@ use Doppar\Desk\Pages\SettingsResource;
 use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\ChangesRecords;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Http\Exceptions\HttpException;
 use Phaseolies\Http\Request;
@@ -50,7 +51,7 @@ class RecordController extends Controller
         }
 
         return $this->page('desk::record', [
-            'title' => 'New ' . lcfirst($source->singular()),
+            'title' => Words::of('New :name', ['name' => Words::inside($source->singular())]),
             'source' => $source,
             'record' => null,
             'form' => $form,
@@ -119,7 +120,7 @@ class RecordController extends Controller
         $fields = $form->getFieldsFor(false);
 
         if ($this->text($request, 'modal') !== '') {
-            return $fields === [] ? $this->json(['message' => 'You cannot change this row.'], 403) : $this->modal($source, $form, $record);
+            return $fields === [] ? $this->json(['message' => Words::of('You cannot change this row.')], 403) : $this->modal($source, $form, $record);
         }
 
         $related = $this->desk->related($source, $record);
@@ -156,7 +157,7 @@ class RecordController extends Controller
         $record = $this->findOrAbort($source, $key);
 
         if (!$this->access->allows($source, 'update', $record)) {
-            abort(403, 'You cannot change this row.');
+            abort(403, Words::of('You cannot change this row.'));
         }
 
         return $this->answer(function () use ($request, $source, $record): array {
@@ -198,7 +199,7 @@ class RecordController extends Controller
         $action = $source->getGrid()->getActions()[$this->body($request)['name']] ?? null;
 
         if ($action === null || !$action->isOnRows() || !$this->mayRun($this->access, $source, $action, $record)) {
-            throw HttpException::fromStatusCode(403, 'You cannot do this with this row.');
+            throw HttpException::fromStatusCode(403, Words::of('You cannot do this with this row.'));
         }
 
         return $this->answer(function () use ($source, $record, $action, $key): array {
@@ -242,13 +243,13 @@ class RecordController extends Controller
         $file = $request->file('file');
 
         if (!$field instanceof TakesFiles) {
-            throw HttpException::fromStatusCode(404, 'Page not found.');
+            throw HttpException::fromStatusCode(404, Words::of('Page not found.'));
         }
 
         try {
             return $file instanceof File
                 ? $this->json($field->upload($file))
-                : $this->json(['message' => 'The file did not arrive. It may be too large for this server.'], 422);
+                : $this->json(['message' => Words::of('The file did not arrive. It may be too large for this server.')], 422);
         } catch (\InvalidArgumentException $exception) {
             return $this->json(['message' => $exception->getMessage()], 422);
         }
@@ -268,14 +269,14 @@ class RecordController extends Controller
         $record = $this->findOrAbort($source, $key);
 
         if (!$this->access->allows($source, 'update', $record)) {
-            throw HttpException::fromStatusCode(403, 'You do not have access to this file.');
+            throw HttpException::fromStatusCode(403, Words::of('You do not have access to this file.'));
         }
 
         $field = $source->getForm()->getFieldsFor(false)[$this->text($request, 'name')] ?? null;
         $path = $field instanceof FileField ? $field->pathOf($record) : null;
 
         if ($path === null) {
-            throw HttpException::fromStatusCode(404, 'File not found.');
+            throw HttpException::fromStatusCode(404, Words::of('File not found.'));
         }
 
         return $this->fileResponse($path);
@@ -291,7 +292,7 @@ class RecordController extends Controller
     {
         $grid = $related->getGrid();
 
-        return $grid->isCounted() ? number_format((new GridQuery($related, $grid))->rows()->count()) : '';
+        return $grid->isCounted() ? Words::number((new GridQuery($related, $grid))->rows()->count()) : '';
     }
 
     /**
@@ -310,8 +311,8 @@ class RecordController extends Controller
         usort($sections, static fn(Section $one, Section $other): int => $one->isAside() <=> $other->isAside());
 
         return $this->json([
-            'title' => $isNew ? 'New ' . lcfirst($source->singular()) : $source->titleOf($record),
-            'submit' => $isNew ? 'Create ' . lcfirst($source->singular()) : 'Save changes',
+            'title' => $isNew ? Words::of('New :name', ['name' => Words::inside($source->singular())]) : $source->titleOf($record),
+            'submit' => $isNew ? Words::of('Create :name', ['name' => Words::inside($source->singular())]) : Words::of('Save changes'),
             'size' => $form->getModal() ?? 'lg',
             'html' => implode('', array_map(static fn(Section $section): string => $section->html($values, $isNew), $sections)),
             'schema' => $this->schema($source, $record) + ['versions' => $isNew ? (object) [] : (new FormWriter($form))->versions($record)],
@@ -348,11 +349,11 @@ class RecordController extends Controller
         $form = $source->getForm();
 
         if ($form->isEmpty()) {
-            abort(404, 'Page not found.');
+            abort(404, Words::of('Page not found.'));
         }
 
         if (!$this->access->allows($source, 'create')) {
-            abort(403, 'You do not have access to this page.');
+            abort(403, Words::of('You do not have access to this page.'));
         }
 
         return $form;
@@ -376,7 +377,7 @@ class RecordController extends Controller
         };
 
         if (!$isAllowed) {
-            abort(403, 'You do not have access to this page.');
+            abort(403, Words::of('You do not have access to this page.'));
         }
 
         $field = $source->getForm()->getFieldsFor($key === '')[$this->text($request, 'name')] ?? null;

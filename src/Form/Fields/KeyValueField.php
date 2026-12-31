@@ -4,6 +4,7 @@ namespace Doppar\Desk\Form\Fields;
 
 use Doppar\Desk\Support\Json;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class KeyValueField extends Field
@@ -115,8 +116,8 @@ class KeyValueField extends Field
         $names = array_column(Json::decode($value), 0);
 
         return match (true) {
-            in_array('', $names, true) => 'Give every value a ' . lcfirst($this->keyLabel) . '.',
-            count($names) !== count(array_unique($names)) => 'Use every ' . lcfirst($this->keyLabel) . ' only once.',
+            in_array('', $names, true) => Words::of('Give every value a :name.', ['name' => Words::inside(Words::of($this->keyLabel))]),
+            count($names) !== count(array_unique($names)) => Words::of('Use every :name only once.', ['name' => Words::inside(Words::of($this->keyLabel))]),
             default => null,
         };
     }
@@ -153,8 +154,8 @@ class KeyValueField extends Field
     protected function control(string|array $value, string $attributes): string
     {
         return '<div class="dk-pairs" role="group" data-control data-state="' . $this->json($this->state($value)) . '"' . $this->attributes([
-            'data-key' => $this->keyLabel,
-            'data-value' => $this->valueLabel,
+            'data-key' => Words::of($this->keyLabel),
+            'data-value' => Words::of($this->valueLabel),
             'data-locked' => $this->locked,
             'aria-labelledby' => "field-{$this->name}-label",
             'aria-describedby' => "field-{$this->name}-error",

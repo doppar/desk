@@ -6,6 +6,7 @@ use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Json;
 use Doppar\Desk\Support\Table;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 
@@ -53,7 +54,7 @@ class ChangeLog
         (new Change())->newQuery()->insert([
             'resource' => $resource->slug(),
             'record_key' => (string) $record->getKey(),
-            'title' => $this->shorten($resource->titleOf($record)),
+            'title' => $this->shorten(Words::untranslated(static fn(): string => $resource->titleOf($record))),
             'event' => $event,
             'action' => mb_substr($action, 0, 100),
             'changes' => $changes === [] ? null : Json::encode($changes),

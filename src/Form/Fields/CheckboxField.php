@@ -4,6 +4,7 @@ namespace Doppar\Desk\Form\Fields;
 
 use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class CheckboxField extends ToggleField
@@ -17,7 +18,7 @@ class CheckboxField extends ToggleField
      */
     public function problem(string|array $value, Model $record): ?string
     {
-        return $value !== '1' && $this->isRequired($record->getKey() === null) ? 'Tick this box to go on.' : null;
+        return $value !== '1' && $this->isRequired($record->getKey() === null) ? Words::of('Tick this box to go on.') : null;
     }
 
     /**
@@ -30,6 +31,6 @@ class CheckboxField extends ToggleField
     protected function control(string|array $value, string $attributes): string
     {
         return '<label class="dk-tick"><input type="checkbox" data-control' . ($value === '1' ? ' checked' : '') . "{$attributes}><i>" . Icon::svg('check') . '</i>'
-            . '<span>' . Text::escape($this->text === '' ? $this->getLabel() : $this->text) . '</span></label>';
+            . '<span>' . Text::escape($this->text === '' ? $this->getLabel() : Words::of($this->text)) . '</span></label>';
     }
 }

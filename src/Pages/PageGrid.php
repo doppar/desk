@@ -4,6 +4,7 @@ namespace Doppar\Desk\Pages;
 
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 
 class PageGrid
 {
@@ -100,7 +101,7 @@ class PageGrid
      */
     public function getLabel(): ?string
     {
-        return $this->label;
+        return $this->label === null ? null : Words::of($this->label);
     }
 
     /**

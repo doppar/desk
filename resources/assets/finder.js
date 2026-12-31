@@ -3,7 +3,7 @@
   const opener = document.querySelector('[data-finder]');
   if (!opener) return;
 
-  const { el, icons, schema, store, load, closePop, openModal, topDialog } = window.Desk;
+  const { say, sayMany, listed, el, icons, schema, store, load, closePop, openModal, topDialog } = window.Desk;
   const base = opener.dataset.finder;
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
   const RECENT = 'desk-recent-rows';
@@ -42,10 +42,10 @@
 
   function commands() {
     const press = (selector) => () => document.querySelector(selector)?.click();
-    const theme = (name, title, icon) => ({ group: 'Commands', title, icon, words: 'theme appearance mode', run: press(`[data-theme-choice="${name}"]`) });
+    const theme = (name, title, icon) => ({ group: say('Commands'), title, icon, words: `${say('theme appearance mode')} theme appearance mode`, run: press(`[data-theme-choice="${name}"]`) });
     return [
-      theme('light', 'Use the light theme', 'sun'), theme('dark', 'Use the dark theme', 'moon'), theme('system', 'Use the theme of the system', 'screen'),
-      ...(document.querySelector('[data-logout]') ? [{ group: 'Commands', title: 'Log out', icon: 'leave', words: 'sign leave', run: press('[data-logout]') }] : []),
+      theme('light', say('Use the light theme'), 'sun'), theme('dark', say('Use the dark theme'), 'moon'), theme('system', say('Use the theme of the system'), 'screen'),
+      ...(document.querySelector('[data-logout]') ? [{ group: say('Commands'), title: say('Log out'), icon: 'leave', words: `${say('sign leave')} log out sign leave`, run: press('[data-logout]') }] : []),
     ];
   }
 
@@ -63,14 +63,14 @@
     let options = [];
 
     const input = el('input', {
-      type: 'text', role: 'combobox', placeholder: 'Search or jump to…', 'aria-label': 'Search or jump to', 'aria-controls': 'finder-list', 'aria-expanded': 'true', 'aria-autocomplete': 'list',
+      type: 'text', role: 'combobox', placeholder: say('Search or jump to…'), 'aria-label': say('Search or jump to'), 'aria-controls': 'finder-list', 'aria-expanded': 'true', 'aria-autocomplete': 'list',
       autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', maxlength: '200', autofocus: true,
     });
-    const list = el('div', { class: 'dk-finder__list', id: 'finder-list', role: 'listbox', 'aria-label': 'Results' });
+    const list = el('div', { class: 'dk-finder__list', id: 'finder-list', role: 'listbox', 'aria-label': say('Results') });
     const news = el('p', { class: 'dk-hidden', role: 'status' });
     const bar = el('label', { class: 'dk-finder__bar' }, opener.querySelector('.dk-icon').cloneNode(true), input);
     const hint = (keys, label) => el('span', {}, keys.map((key) => el('kbd', {}, key)), label);
-    const foot = el('div', { class: 'dk-finder__foot', 'aria-hidden': 'true' }, hint(['↑', '↓'], 'Move'), hint(['↵'], 'Open'), hint([isMac ? '⌘' : 'Ctrl', '↵'], 'Open in a new tab'), hint(['Esc'], 'Close'));
+    const foot = el('div', { class: 'dk-finder__foot', 'aria-hidden': 'true' }, hint(['↑', '↓'], say('move')), hint(['↵'], say('Open')), hint([isMac ? '⌘' : 'Ctrl', '↵'], say('Open in a new tab')), hint(['Esc'], say('Close')));
 
     const typed = () => input.value.trim();
     const isShown = () => found !== null && found.text === typed();
@@ -79,10 +79,10 @@
       const text = typed();
       const fitting = (text ? [...places, ...commands()] : places).filter((place) => !text || fits(place, text));
       const pages = Object.entries(Object.groupBy(fitting, (place) => place.group)).map(([label, items]) => ({ label, items }));
-      if (!text) return [...(rows.length ? [{ label: 'Opened before', items: rows }] : []), ...pages];
-      if (!isShown()) return [...pages, { label: 'Search', items: [{ title: `Search for “${text}”`, icon: 'search', isSearch: true, run: search }] }];
+      if (!text) return [...(rows.length ? [{ label: say('Opened before'), items: rows }] : []), ...pages];
+      if (!isShown()) return [...pages, { label: say('Search'), items: [{ title: say('Search for “:text”', { text }), icon: 'search', isSearch: true, run: search }] }];
       return [
-        ...found.groups.map((group) => ({ label: group.label, items: [...group.items, ...(group.more ? [{ title: `Show all in ${group.label}`, icon: 'arrow-right', url: group.more, isMore: true }] : [])] })),
+        ...found.groups.map((group) => ({ label: group.label, items: [...group.items, ...(group.more ? [{ title: say('Show all in :name', { name: group.label }), icon: 'arrow-right', url: group.more, isMore: true }] : [])] })),
         ...pages,
       ];
     }
@@ -110,13 +110,13 @@
 
     function note() {
       if (!typed()) {
-        if (state === 'loading' && !places.length) return el('p', { class: 'dk-finder__note' }, 'Loading…');
-        return state === 'failed' ? el('p', { class: 'dk-finder__note' }, 'The pages could not be loaded. You can still search.') : null;
+        if (state === 'loading' && !places.length) return el('p', { class: 'dk-finder__note' }, say('Loading…'));
+        return state === 'failed' ? el('p', { class: 'dk-finder__note' }, say('The pages could not be loaded. You can still search.')) : null;
       }
       if (!isShown()) return null;
-      if (found.isLoading) return el('p', { class: 'dk-finder__note' }, found.groups.length ? 'Searching the rest…' : 'Searching…');
-      if (found.problem) return el('p', { class: 'dk-finder__note' }, found.problem, ' ', el('button', { type: 'button', class: 'dk-inbox__link', onclick: search }, 'Try again'));
-      return found.groups.length ? null : el('p', { class: 'dk-finder__note' }, `Nothing found for “${found.text}”.`);
+      if (found.isLoading) return el('p', { class: 'dk-finder__note' }, found.groups.length ? say('Searching the rest…') : say('Searching…'));
+      if (found.problem) return el('p', { class: 'dk-finder__note' }, found.problem, ' ', el('button', { type: 'button', class: 'dk-inbox__link', onclick: search }, say('Try again')));
+      return found.groups.length ? null : el('p', { class: 'dk-finder__note' }, say('Nothing found for “:text”.', { text: found.text }));
     }
 
     function paint(keep = false) {
@@ -145,7 +145,7 @@
       let rest = null;
       found = mineFound;
       paint();
-      news.textContent = 'Searching…';
+      news.textContent = say('Searching…');
       try {
         do {
           const data = await load('search/rows', { text, ...(rest ? { in: JSON.stringify(rest) } : {}) }, abort.signal, base);
@@ -154,17 +154,17 @@
           failed.push(...data.failed);
           rest = data.rest;
           mineFound.isLoading = rest.length > 0;
-          if (failed.length) mineFound.problem = `${failed.join(', ')} could not be searched.`;
+          if (failed.length) mineFound.problem = say(':names could not be searched.', { names: listed(failed) });
           paint(active > 0);
         } while (rest.length);
       } catch (error) {
         if (mine !== turn || abort.signal.aborted) return;
         mineFound.isLoading = false;
-        mineFound.problem = error instanceof TypeError ? 'There is no connection.' : / 401$/.test(error.message) ? 'You are logged out.' : 'The search failed.';
+        mineFound.problem = error instanceof TypeError ? say('There is no connection.') : / 401$/.test(error.message) ? say('You are logged out.') : say('The search failed.');
         paint(true);
       }
       const count = mineFound.groups.reduce((sum, group) => sum + group.items.length, 0);
-      news.textContent = mineFound.problem || (count ? `${count} ${count === 1 ? 'result' : 'results'}` : 'Nothing found');
+      news.textContent = mineFound.problem || (count ? sayMany(count, ':count result', ':count results') : say('Nothing found'));
     }
 
     function pick(event, item) {
@@ -192,7 +192,7 @@
       }
     });
 
-    dialog = openModal({ title: 'Search', size: 'lg', body: el('div', {}, bar, list, news), extra: foot, onclose: () => { abort.abort(); dialog = null; } });
+    dialog = openModal({ title: say('Search'), size: 'lg', body: el('div', {}, bar, list, news), extra: foot, onclose: () => { abort.abort(); dialog = null; } });
     dialog.classList.add('dk-finder');
     paint();
 

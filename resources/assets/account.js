@@ -1,9 +1,9 @@
 (() => {
   'use strict';
 
-  const { el, schema: page, memory, toast, copyText, openModal, post } = window.Desk;
+  const { say, el, schema: page, memory, toast, copyText, openModal, post } = window.Desk;
 
-  const fail = (error) => toast(error instanceof TypeError ? 'There is no connection.' : error.message, 'danger');
+  const fail = (error) => toast(error instanceof TypeError ? say('There is no connection.') : error.message, 'danger');
 
   /** Go on after a change. The message shows on the page that opens. */
   function leave(data) {
@@ -55,12 +55,12 @@
       const isShown = field.type === 'password';
       field.type = isShown ? 'text' : 'password';
       reveal.setAttribute('aria-pressed', String(isShown));
-      reveal.setAttribute('aria-label', isShown ? 'Hide the password' : 'Show the password');
+      reveal.setAttribute('aria-label', isShown ? say('Hide the password') : say('Show the password'));
     }
     const step = event.target.closest('[data-two-factor]')?.dataset.twoFactor;
     if (step) twoFactor[step]();
     if (event.target.closest('[data-devices]')) {
-      confirmPassword({ title: 'Log out other devices', text: 'Everybody who uses your account somewhere else has to log in again.', button: 'Log out', url: 'devices', done: leave });
+      confirmPassword({ title: say('Log out other devices'), text: say('Everybody who uses your account somewhere else has to log in again.'), button: say('Log out'), url: 'devices', done: leave });
     }
   });
 
@@ -106,44 +106,44 @@
 
   const confirmPassword = (options) => askFor({
     ...options,
-    body: el('div', {}, entry('Your password', { name: 'password', type: 'password', autocomplete: 'current-password' })),
+    body: el('div', {}, entry(say('Your password'), { name: 'password', type: 'password', autocomplete: 'current-password' })),
   });
 
   function showCodes({ codes }) {
     const list = codes.join('\n');
     const link = URL.createObjectURL(new Blob([`${list}\n`], { type: 'text/plain' }));
     openModal({
-      title: 'Save your recovery codes',
-      text: 'Each code logs you in once when you do not have your phone. You cannot see them again after you close this.',
-      submit: el('button', { type: 'submit', class: 'dk-button dk-button--main', autofocus: true }, 'I saved them'),
-      dismiss: 'Close',
+      title: say('Save your recovery codes'),
+      text: say('Each code logs you in once when you do not have your phone. You cannot see them again after you close this.'),
+      submit: el('button', { type: 'submit', class: 'dk-button dk-button--main', autofocus: true }, say('I saved them')),
+      dismiss: say('Close'),
       body: el('div', {},
         el('ol', { class: 'dk-codes' }, codes.map((code) => el('li', {}, code))),
         el('div', { class: 'dk-codes__tools' },
-          el('button', { type: 'button', class: 'dk-button', onclick: () => copyText(list) }, 'Copy'),
-          el('a', { class: 'dk-button', href: link, download: 'recovery-codes.txt' }, 'Download'))),
+          el('button', { type: 'button', class: 'dk-button', onclick: () => copyText(list) }, say('Copy')),
+          el('a', { class: 'dk-button', href: link, download: 'recovery-codes.txt' }, say('Download')))),
       onclose: () => { URL.revokeObjectURL(link); location.reload(); },
     });
   }
 
   function setUp({ secret, qr }) {
     askFor({
-      title: 'Turn on two-factor authentication',
-      text: 'Scan the picture with an authenticator app, then type the 6 digits it shows.',
-      button: 'Turn on',
+      title: say('Turn on two-factor authentication'),
+      text: say('Scan the picture with an authenticator app, then type the 6 digits it shows.'),
+      button: say('Turn on'),
       url: 'two-factor/confirm',
       done: showCodes,
       body: el('div', { class: 'dk-setup' },
-        el('img', { src: qr, alt: 'QR code for your authenticator app', width: '184', height: '184' }),
-        el('p', {}, 'No camera? Type this key in the app:'),
-        el('button', { type: 'button', class: 'dk-setup__key', title: 'Copy the key', onclick: () => copyText(secret.replaceAll(' ', '')) }, secret),
-        entry('Code', { name: 'code', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '7', class: 'dk-code-input' })),
+        el('img', { src: qr, alt: say('QR code for your authenticator app'), width: '184', height: '184' }),
+        el('p', {}, say('No camera? Type this key in the app:')),
+        el('button', { type: 'button', class: 'dk-setup__key', title: say('Copy the key'), onclick: () => copyText(secret.replaceAll(' ', '')) }, secret),
+        entry(say('Code'), { name: 'code', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '7', class: 'dk-code-input' })),
     });
   }
 
   const twoFactor = {
-    start: () => confirmPassword({ title: 'Turn on two-factor authentication', text: 'Confirm that it is you.', button: 'Continue', url: 'two-factor/start', done: setUp }),
-    codes: () => confirmPassword({ title: 'New recovery codes', text: 'The codes you saved before stop working.', button: 'Create codes', url: 'two-factor/codes', done: showCodes }),
-    disable: () => confirmPassword({ title: 'Turn off two-factor authentication', text: 'Your password alone is enough to log in after this.', button: 'Turn off', danger: true, url: 'two-factor/disable', done: leave }),
+    start: () => confirmPassword({ title: say('Turn on two-factor authentication'), text: say('Confirm that it is you.'), button: say('Continue'), url: 'two-factor/start', done: setUp }),
+    codes: () => confirmPassword({ title: say('New recovery codes'), text: say('The codes you saved before stop working.'), button: say('Create codes'), url: 'two-factor/codes', done: showCodes }),
+    disable: () => confirmPassword({ title: say('Turn off two-factor authentication'), text: say('Your password alone is enough to log in after this.'), button: say('Turn off'), danger: true, url: 'two-factor/disable', done: leave }),
   };
 })();

@@ -7,6 +7,7 @@ use Doppar\Desk\Form\Section;
 use Doppar\Desk\Related\AttachField;
 use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Support\ChangesRecords;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Http\Exceptions\HttpException;
 use Phaseolies\Http\Request;
 use Phaseolies\Http\Response\JsonResponse;
@@ -28,8 +29,8 @@ class RelatedController extends Controller
         $url = $this->desk->resourceUrl($source, 'attach');
 
         return $this->json([
-            'title' => 'Attach ' . lcfirst($source->isSingle() ? $source->singular() : $source->label()),
-            'submit' => 'Attach',
+            'title' => Words::of('Attach :name', ['name' => Words::inside($source->isSingle() ? $source->singular() : $source->label())]),
+            'submit' => Words::of('Attach'),
             'again' => false,
             'size' => $form->getModal(),
             'html' => implode('', array_map(static fn(Section $section): string => $section->html(['rows' => []], true), $form->getSections())),
@@ -73,7 +74,7 @@ class RelatedController extends Controller
             return $this->json(['message' => $this->refusal($exception)], 422);
         }
 
-        return $this->json(['message' => number_format($count) . ' ' . lcfirst($count === 1 ? $source->singular() : $source->label()) . ' attached.']);
+        return $this->json(['message' => Words::count($count, ':count :one attached.', ':count :many attached.', ['one' => Words::inside($source->singular()), 'many' => Words::inside($source->label())])]);
     }
 
     /**
@@ -87,11 +88,11 @@ class RelatedController extends Controller
         $source = $this->resource($resource);
 
         if (!$source instanceof RelatedResource) {
-            throw HttpException::fromStatusCode(404, 'Page not found.');
+            throw HttpException::fromStatusCode(404, Words::of('Page not found.'));
         }
 
         if (!$source->canAttach()) {
-            throw HttpException::fromStatusCode(403, 'You do not have access to this page.');
+            throw HttpException::fromStatusCode(403, Words::of('You do not have access to this page.'));
         }
 
         return $source;

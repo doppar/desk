@@ -6,6 +6,7 @@ use Doppar\Desk\Grid\Concerns\HasNumberFormat;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Widgets\Concerns\Measures;
 use Doppar\Desk\Widgets\Concerns\ReadsRows;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Builder;
 
 class ChartWidget extends Widget
@@ -221,7 +222,7 @@ class ChartWidget extends Widget
         $colors = array_column($groups, 'color');
 
         if ($isCut && $measure->isAdditive() && !$breakdown->overlaps()) {
-            $steps[] = ['label' => 'Other', 'title' => 'Other', 'url' => null];
+            $steps[] = ['label' => Words::of('Other'), 'title' => Words::of('Other'), 'isRest' => true, 'url' => null];
             $values[] = (float) $measure->total($rows) - array_sum($values);
             $colors[] = null;
         }
@@ -300,7 +301,7 @@ class ChartWidget extends Widget
                 $rest = array_map(static fn(?float $all, ?float $part): float => (float) $all - (float) $part, $rest, $line['values']);
             }
 
-            $series[] = ['label' => 'Other', 'color' => null, 'values' => $rest];
+            $series[] = ['label' => Words::of('Other'), 'isRest' => true, 'color' => null, 'values' => $rest];
         }
 
         return $series;

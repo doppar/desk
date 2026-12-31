@@ -11,6 +11,7 @@ use Doppar\Desk\History\ChangeLog;
 use Doppar\Desk\History\History;
 use Doppar\Desk\Related\RelatedGrid;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 
@@ -126,7 +127,7 @@ abstract class Resource
      */
     public function slug(): string
     {
-        return $this->slug ?? Text::slug($this->label());
+        return $this->slug ?? Text::slug(Words::untranslated($this->label(...)));
     }
 
     /**
@@ -181,17 +182,17 @@ abstract class Resource
         $hasForm = !$this->getForm()->isEmpty();
         $isEditable = array_any($grid->getColumns(), static fn(Column $column): bool => $column->isEditable());
         $abilities = [
-            ...($hasForm ? ['create' => 'Create'] : []),
-            ...($hasForm || $isEditable || $this->related() !== [] ? ['update' => 'Edit'] : []),
-            ...($grid->isExportable() ? ['export' => 'Export'] : []),
-            ...($hasForm && $grid->isImportable() ? ['import' => 'Import'] : []),
+            ...($hasForm ? ['create' => Words::of('Create')] : []),
+            ...($hasForm || $isEditable || $this->related() !== [] ? ['update' => Words::of('Edit')] : []),
+            ...($grid->isExportable() ? ['export' => Words::of('Export')] : []),
+            ...($hasForm && $grid->isImportable() ? ['import' => Words::of('Import')] : []),
         ];
 
         foreach ($grid->getActions() as $action) {
-            $abilities[$action->getAbility()] ??= $action->getAbility() === 'update' ? 'Edit' : Text::headline($action->getAbility());
+            $abilities[$action->getAbility()] ??= $action->getAbility() === 'update' ? Words::of('Edit') : Words::of(Text::headline($action->getAbility()));
         }
 
-        return $abilities + ($this->keepsDeleted() ? ['restore' => 'Restore', 'forceDelete' => 'Delete forever'] : []) + $this->historyAbilities();
+        return $abilities + ($this->keepsDeleted() ? ['restore' => Words::of('Restore'), 'forceDelete' => Words::of('Delete forever')] : []) + $this->historyAbilities();
     }
 
     /**
@@ -205,8 +206,8 @@ abstract class Resource
 
         return match (true) {
             !$history->isEnabled() || !app(ChangeLog::class)->isOn() => [],
-            $history->isUndoable() => ['history' => 'See history', 'undo' => 'Undo changes'],
-            default => ['history' => 'See history'],
+            $history->isUndoable() => ['history' => Words::of('See history'), 'undo' => Words::of('Undo changes')],
+            default => ['history' => Words::of('See history')],
         };
     }
 
@@ -255,7 +256,7 @@ abstract class Resource
      */
     public function label(): string
     {
-        return $this->label ?? Text::plural($this->singular());
+        return Words::of($this->label ?? Text::plural(Words::untranslated($this->singular(...))));
     }
 
     /**
@@ -265,7 +266,7 @@ abstract class Resource
      */
     public function singular(): string
     {
-        return $this->singular ?? Text::headline(class_basename($this->entity));
+        return Words::of($this->singular ?? Text::headline(class_basename($this->entity)));
     }
 
     /**
@@ -275,7 +276,7 @@ abstract class Resource
      */
     public function description(): ?string
     {
-        return $this->description;
+        return $this->description === null ? null : Words::of($this->description);
     }
 
     /**

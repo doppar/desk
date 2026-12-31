@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const { el, openPop, closePop, toast } = window.Desk;
+  const { say, el, openPop, closePop, toast, isMirrored } = window.Desk;
 
   const NAMES = { B: 'STRONG', I: 'EM', STRIKE: 'S', DEL: 'S', INS: 'U', H1: 'H2', H5: 'H4', H6: 'H4' };
   const KEPT = {
@@ -11,18 +11,18 @@
   };
   const GONE = 'script, style, template, noscript, svg, math, iframe, object, embed, head, title, link, meta, base, button, input, select, textarea, video, audio, canvas';
   const BLOCKS = 'P, H2, H3, H4, BLOCKQUOTE, PRE, LI, TD, TH, FIGCAPTION';
-  const STYLES = { p: 'Text', h2: 'Heading', h3: 'Small heading', pre: 'Code' };
+  const STYLES = { p: say('Text'), h2: say('Heading'), h3: say('Small heading'), pre: say('Code') };
   const TOOLS = {
-    bold: { icon: 'bold', label: 'Bold', keys: 'Ctrl B', run: 'bold' },
-    italic: { icon: 'italic', label: 'Italic', keys: 'Ctrl I', run: 'italic' },
-    strike: { icon: 'strike', label: 'Strike through', run: 'strikeThrough' },
-    code: { icon: 'code', label: 'Code' },
-    link: { icon: 'link', label: 'Link', keys: 'Ctrl K' },
-    list: { icon: 'list', label: 'List', run: 'insertUnorderedList' },
-    numbers: { icon: 'numbers', label: 'Numbered list', run: 'insertOrderedList' },
-    quote: { icon: 'quote', label: 'Quote' },
-    line: { icon: 'line', label: 'Line' },
-    image: { icon: 'image', label: 'Picture' },
+    bold: { icon: 'bold', label: say('Bold'), keys: 'Ctrl B', run: 'bold' },
+    italic: { icon: 'italic', label: say('Italic'), keys: 'Ctrl I', run: 'italic' },
+    strike: { icon: 'strike', label: say('Strike through'), run: 'strikeThrough' },
+    code: { icon: 'code', label: say('Code') },
+    link: { icon: 'link', label: say('Link'), keys: 'Ctrl K' },
+    list: { icon: 'list', label: say('List'), run: 'insertUnorderedList' },
+    numbers: { icon: 'numbers', label: say('Numbered list'), run: 'insertOrderedList' },
+    quote: { icon: 'quote', label: say('Quote') },
+    line: { icon: 'line', label: say('Line') },
+    image: { icon: 'image', label: say('Picture') },
   };
   const GROUPS = [['heading'], ['bold', 'italic', 'strike', 'code', 'link'], ['list', 'numbers', 'quote'], ['image', 'line']];
   const inert = document.implementation.createHTMLDocument('');
@@ -124,14 +124,14 @@
       }
       const chosen = getSelection().toString();
       if (chosen) run('insertHTML', `<code>${escape(chosen)}</code>`);
-      else toast('Select the text to show as code first.', 'danger');
+      else toast(say('Select the text to show as code first.'), 'danger');
     };
     const link = () => {
       const open = around('a');
-      if (!open && getSelection().isCollapsed) return void toast('Select the text to link first.', 'danger');
+      if (!open && getSelection().isCollapsed) return void toast(say('Select the text to link first.'), 'danger');
       if (open) { const at = document.createRange(); at.selectNodeContents(open); getSelection().removeAllRanges(); getSelection().addRange(at); }
       keep();
-      const input = el('input', { type: 'text', inputmode: 'url', autocomplete: 'off', placeholder: 'https://', 'aria-label': 'Address', value: open?.getAttribute('href') || '' });
+      const input = el('input', { type: 'text', inputmode: 'url', autocomplete: 'off', placeholder: 'https://', 'aria-label': say('Address'), value: open?.getAttribute('href') || '' });
       const save = () => {
         let address = input.value.trim();
         if (/^[^\s@/]+@[^\s@/]+\.\w+$/.test(address)) address = `mailto:${address}`;
@@ -144,8 +144,8 @@
       };
       input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); save(); } });
       openPop(buttons.link, el('div', { class: 'dk-insert' }, el('label', { class: 'dk-input' }, input),
-        el('button', { type: 'button', class: 'dk-button dk-button--main', onclick: save }, 'Apply'),
-        open ? el('button', { type: 'button', class: 'dk-round', icon: 'trash', title: 'Remove the link', 'aria-label': 'Remove the link', onclick: () => { input.value = ''; save(); } }) : null), { label: 'Link', width: 360, back: text });
+        el('button', { type: 'button', class: 'dk-button dk-button--main', onclick: save }, say('Apply')),
+        open ? el('button', { type: 'button', class: 'dk-round', icon: 'trash', title: say('Remove the link'), 'aria-label': say('Remove the link'), onclick: () => { input.value = ''; save(); } }) : null), { label: say('Link'), width: 360, back: text });
       input.focus();
       input.select();
     };
@@ -162,13 +162,14 @@
       keep();
     };
     const browse = async () => {
-      const files = await window.Desk.pickMedia(library, { types: chooser.accept.split(',').map((type) => type.replace('image/', '')).concat('jpg'), title: 'Add pictures', many: true });
+      const files = await window.Desk.pickMedia(library, { types: chooser.accept.split(',').map((type) => type.replace('image/', '')).concat('jpg'), title: say('Add pictures'), many: true });
       files.forEach((file) => insertPicture(`src="${escape(file.url)}" alt="${escape(file.alt)}"`));
       if (files.length) touch();
     };
     const addPictures = async (files) => {
       for (const file of files) {
         sending++;
+        box.dataset.sending = say('Sending the picture…');
         box.classList.add('is-sending');
         changed();
         let problem = '';
@@ -185,12 +186,12 @@
       }
     };
     const picture = (image) => {
-      const input = el('input', { type: 'text', autocomplete: 'off', maxlength: '250', placeholder: 'What the picture shows', 'aria-label': 'Description', value: image.alt });
+      const input = el('input', { type: 'text', autocomplete: 'off', maxlength: '250', placeholder: say('What the picture shows'), 'aria-label': say('Description'), value: image.alt });
       const save = () => { if (image.alt !== input.value.trim()) { image.alt = input.value.trim(); touch(); } closePop(); };
       input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); save(); } });
       openPop(image, el('div', { class: 'dk-insert' }, el('label', { class: 'dk-input' }, input),
-        el('button', { type: 'button', class: 'dk-button dk-button--main', onclick: save }, 'Apply'),
-        el('button', { type: 'button', class: 'dk-round', icon: 'trash', title: 'Remove the picture', 'aria-label': 'Remove the picture', onclick: () => { closePop(); image.remove(); touch(); text.focus(); } })), { label: 'Picture', width: 380, back: text });
+        el('button', { type: 'button', class: 'dk-button dk-button--main', onclick: save }, say('Apply')),
+        el('button', { type: 'button', class: 'dk-round', icon: 'trash', title: say('Remove the picture'), 'aria-label': say('Remove the picture'), onclick: () => { closePop(); image.remove(); touch(); text.focus(); } })), { label: say('Picture'), width: 380, back: text });
       input.focus();
     };
 
@@ -200,26 +201,26 @@
     /* The bar */
 
     if (!isLocked) {
-      const bar = el('div', { class: 'dk-rich__bar', role: 'toolbar', 'aria-label': `Format ${entry.dataset.label}` });
+      const bar = el('div', { class: 'dk-rich__bar', role: 'toolbar', 'aria-label': say('Format :field', { field: entry.dataset.label }) });
       GROUPS.map((group) => group.filter((name) => tools.includes(name))).filter((group) => group.length).forEach((group) => bar.append(el('div', {}, group.map((name) => {
         if (name === 'heading') {
           return (buttons.heading = el('button', { type: 'button', class: 'dk-rich__style', 'aria-haspopup': 'dialog', onclick: (event) => {
             const button = event.currentTarget;
             if (button.classList.contains('is-open')) return void closePop();
             keep();
-            openPop(button, el('div', { class: 'dk-pop__list' }, Object.entries(STYLES).map(([tag, label]) => el('button', { type: 'button', class: `dk-option dk-style--${tag}`, onclick: () => { closePop(); back(); style(tag); keep(); paint(); } }, label))), { label: 'Style of the text', width: 190, back: text });
+            openPop(button, el('div', { class: 'dk-pop__list' }, Object.entries(STYLES).map(([tag, label]) => el('button', { type: 'button', class: `dk-option dk-style--${tag}`, onclick: () => { closePop(); back(); style(tag); keep(); paint(); } }, label))), { label: say('Style of the text'), width: 190, back: text });
           } }, el('span', {}, STYLES.p), el('i', { icon: 'down' }).firstChild));
         }
         const tool = TOOLS[name];
         return (buttons[name] = el('button', { type: 'button', class: 'dk-round', icon: tool.icon, title: tool.keys ? `${tool.label} (${tool.keys})` : tool.label, 'aria-label': tool.label, 'aria-pressed': ['line', 'image'].includes(name) ? null : 'false', onclick: () => press(name) }));
       }))));
       bar.append(el('div', { class: 'dk-rich__end' },
-        el('button', { type: 'button', class: 'dk-round', icon: 'undo', title: 'Undo (Ctrl Z)', 'aria-label': 'Undo', onclick: () => { back(); run('undo'); } }),
-        el('button', { type: 'button', class: 'dk-round', icon: 'redo', title: 'Redo (Ctrl Shift Z)', 'aria-label': 'Redo', onclick: () => { back(); run('redo'); } })));
+        el('button', { type: 'button', class: 'dk-round', icon: 'undo', title: `${say('Undo')} (Ctrl Z)`, 'aria-label': say('Undo'), onclick: () => { back(); run('undo'); } }),
+        el('button', { type: 'button', class: 'dk-round', icon: 'redo', title: `${say('Redo')} (Ctrl Shift Z)`, 'aria-label': say('Redo'), onclick: () => { back(); run('redo'); } })));
       bar.addEventListener('pointerdown', (event) => { if (event.target.closest('button')) event.preventDefault(); });
       bar.addEventListener('keydown', (event) => {
         const all = [...bar.querySelectorAll('button')];
-        const move = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+        const move = { ArrowLeft: isMirrored ? 1 : -1, ArrowRight: isMirrored ? -1 : 1 }[event.key];
         if (!move) return;
         event.preventDefault();
         all[(all.indexOf(document.activeElement) + move + all.length) % all.length].focus();
@@ -299,7 +300,7 @@
       const data = event.clipboardData;
       const html = data.getData('text/html');
       const plain = data.getData('text/plain');
-      if (!html && pictures(data).length) return void (tools.includes('image') ? (keep(), addPictures(pictures(data))) : fail('This text has no pictures.'));
+      if (!html && pictures(data).length) return void (tools.includes('image') ? (keep(), addPictures(pictures(data))) : fail(say('This text has no pictures.')));
       if (around('pre')) return void run('insertText', plain);
       if (html) {
         let safe = clean(html);
@@ -316,7 +317,7 @@
       if (!event.dataTransfer?.types.includes('Files')) return;
       event.preventDefault();
       const files = pictures(event.dataTransfer);
-      if (!files.length || !tools.includes('image')) return void fail(tools.includes('image') ? 'Drop a picture here.' : 'This text has no pictures.');
+      if (!files.length || !tools.includes('image')) return void fail(tools.includes('image') ? say('Drop a picture here.') : say('This text has no pictures.'));
       const at = document.caretRangeFromPoint?.(event.clientX, event.clientY);
       if (at && text.contains(at.startContainer)) range = at;
       addPictures(files);
@@ -344,7 +345,7 @@
       },
       focus: () => text.focus(),
       mark: text,
-      problem: () => (sending ? 'Wait until the picture is sent.' : ''),
+      problem: () => (sending ? say('Wait until the picture is sent.') : ''),
     };
   };
 })();

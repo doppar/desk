@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Form\Fields;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class MonthField extends PickerField
@@ -55,7 +56,7 @@ class MonthField extends PickerField
     {
         $month = $this->line($value);
 
-        return $month === '' || preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $month) === 1 ? null : 'Write a month such as 2026-12.';
+        return $month === '' || preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $month) === 1 ? null : Words::of('Write a month such as 2026-12.');
     }
 
     /**

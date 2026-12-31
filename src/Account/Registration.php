@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Account;
 
 use Doppar\Desk\Support\Access;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Auth\Authable;
 use Phaseolies\Support\Facades\Auth;
 use Phaseolies\Support\Facades\Hash;
@@ -34,7 +35,7 @@ final class Registration
         $password = Input::newPassword($input);
 
         if (Users::isTaken($data['email'])) {
-            throw new InvalidInput(['email' => self::TAKEN]);
+            throw new InvalidInput(['email' => Words::of(self::TAKEN)]);
         }
 
         $user = $this->create($data['name'], Users::normalize($data['email']), $password);
@@ -69,9 +70,9 @@ final class Registration
         try {
             $model::create(['name' => $name, 'email' => $email, $model->getAuthPasswordName() => Hash::make($password)]);
         } catch (\Throwable $exception) {
-            throw Users::isTaken($email) ? new InvalidInput(['email' => self::TAKEN]) : $exception;
+            throw Users::isTaken($email) ? new InvalidInput(['email' => Words::of(self::TAKEN)]) : $exception;
         }
 
-        return Users::findBy($email) ?? throw new \RuntimeException('The account could not be created.');
+        return Users::findBy($email) ?? throw new \RuntimeException(Words::of('The account could not be created.'));
     }
 }

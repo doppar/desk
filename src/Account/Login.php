@@ -4,6 +4,7 @@ namespace Doppar\Desk\Account;
 
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Support\Access;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Auth\Authable;
 use Phaseolies\Support\Facades\Auth;
 use Phaseolies\Support\Facades\Hash;
@@ -45,7 +46,7 @@ final class Login
         $isCorrect = Hash::check($data['password'], (string) ($user?->getAuthPassword() ?: Hash::make('no account')));
 
         if ($user === null || !$isCorrect) {
-            $throttle->fail($column === 'email' ? 'The email address or password is not correct.' : 'The name or password is not correct.');
+            $throttle->fail($column === 'email' ? Words::of('The email address or password is not correct.') : Words::of('The name or password is not correct.'));
         }
 
         $throttle->clear();
@@ -103,7 +104,7 @@ final class Login
         $twoFactor = new TwoFactor($user);
 
         if (!($isRecovery ? $twoFactor->acceptRecovery($code) : $twoFactor->accept($code))) {
-            $throttle->fail('That code is not correct.');
+            $throttle->fail(Words::of('That code is not correct.'));
         }
 
         $throttle->clear();
@@ -125,7 +126,7 @@ final class Login
         if (!$this->access->isAllowed()) {
             Auth::logout();
 
-            throw new InvalidInput([$field => 'This account does not have access to this panel.']);
+            throw new InvalidInput([$field => Words::of('This account does not have access to this panel.')]);
         }
 
         if (!$this->access->canOpen()) {

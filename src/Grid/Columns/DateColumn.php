@@ -8,6 +8,7 @@ use Doppar\Desk\Grid\Filters\DateFilter;
 use Doppar\Desk\Grid\Filters\Filter;
 use Doppar\Desk\Grid\Total;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class DateColumn extends Column
@@ -129,8 +130,8 @@ class DateColumn extends Column
             return Text::escape(Text::plain($value));
         }
 
-        $full = $date->format($this->format);
-        $text = $this->relative ? $this->ago($date) : $full;
+        $full = Words::date($date, $this->format);
+        $text = $this->relative ? Words::ago($date) : $full;
 
         return '<time class="dk-date" datetime="' . $date->format('c') . '" title="' . Text::escape($full) . '">' . Text::escape($text) . '</time>';
     }
@@ -152,30 +153,6 @@ class DateColumn extends Column
         } catch (\Exception) {
             return null;
         }
-    }
-
-    /**
-     * Get the time between a date and now in words
-     *
-     * @param DateTimeInterface $date
-     * @return string
-     */
-    private function ago(DateTimeInterface $date): string
-    {
-        $seconds = time() - $date->getTimestamp();
-        $units = ['year' => 31536000, 'month' => 2592000, 'day' => 86400, 'hour' => 3600, 'minute' => 60];
-
-        foreach ($units as $unit => $length) {
-            $count = intdiv(abs($seconds), $length);
-
-            if ($count > 0) {
-                $words = $count . ' ' . $unit . ($count === 1 ? '' : 's');
-
-                return $seconds > 0 ? "{$words} ago" : "in {$words}";
-            }
-        }
-
-        return 'just now';
     }
 
     /**

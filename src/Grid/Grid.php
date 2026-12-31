@@ -6,6 +6,7 @@ use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Actions\DeleteAction;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Filters\Filter;
+use Doppar\Desk\Support\Words;
 
 class Grid
 {
@@ -382,7 +383,7 @@ class Grid
      */
     public function getEmptyText(): ?string
     {
-        return $this->emptyText;
+        return $this->emptyText === null ? null : Words::of($this->emptyText);
     }
 
     /**

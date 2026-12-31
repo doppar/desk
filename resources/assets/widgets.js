@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const { el, store, schema } = window.Desk;
+  const { say, number, el, store, schema } = window.Desk;
   const SVG = 'http://www.w3.org/2000/svg';
   const COLORS = ['violet', 'teal', 'pink', 'amber', 'sky'];
   const TONES = { success: 'good', warning: 'amber', danger: 'bad', info: 'sky', accent: 'violet', neutral: 'other' };
@@ -20,11 +20,9 @@
 
   function writer({ prefix, suffix, decimals }) {
     const sign = (value) => (value < 0 ? '−' : '') + prefix;
-    const full = new Intl.NumberFormat('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-    const short = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
     return {
-      full: (value) => (value == null ? '—' : sign(value) + full.format(Math.abs(value)) + suffix),
-      short: (value) => sign(value) + short.format(Math.abs(value)) + suffix,
+      full: (value) => (value == null ? '—' : sign(value) + number.format(Math.abs(value), decimals) + suffix),
+      short: (value) => sign(value) + number.short(Math.abs(value)) + suffix,
     };
   }
 
@@ -42,12 +40,12 @@
   }
 
   const paint = (name) => `var(--chart-${name})`;
-  const colorOf = (series, place) => paint(series.color ? TONES[series.color] || 'other' : series.label === 'Other' && place > 0 ? 'other' : COLORS[place] || 'other');
+  const colorOf = (series, place) => paint(series.color ? TONES[series.color] || 'other' : series.isRest && place > 0 ? 'other' : COLORS[place] || 'other');
 
   /** Give each series a color of its own. When two of them would share one, all follow the usual order. */
   function colorsOf(list) {
     const named = list.map(colorOf);
-    return new Set(named).size === named.length ? named : list.map(({ label }, place) => colorOf({ label }, place));
+    return new Set(named).size === named.length ? named : list.map(({ isRest }, place) => colorOf({ isRest }, place));
   }
 
   /* The box that follows the pointer */
@@ -76,10 +74,10 @@
 
   function drawNumber(body, data) {
     const { change } = data;
-    const value = data.url ? el('a', { class: 'dk-widget__value', href: data.url, title: 'Show the rows' }, data.value) : el('b', { class: 'dk-widget__value' }, data.value);
+    const value = data.url ? el('a', { class: 'dk-widget__value', href: data.url, title: say('Show the rows') }, data.value) : el('b', { class: 'dk-widget__value' }, data.value);
     const note = change ? el('p', { class: 'dk-widget__change' },
       el('span', { class: `is-${change.tone}`, icon: change.direction === 'same' ? null : `arrow-${change.direction}` }, change.text),
-      el('small', {}, `from ${change.before}`)) : null;
+      el('small', {}, say('from :value', { value: change.before }))) : null;
     body.replaceChildren(value, ...[note, spark(data.trend)].filter(Boolean));
   }
 
@@ -116,7 +114,7 @@
     card.stop?.();
     card.stop = null;
 
-    if (isEmpty) return void body.replaceChildren(blank('There is nothing to show for this period'));
+    if (isEmpty) return void body.replaceChildren(blank(say('There is nothing to show for this period')));
     if (card.isTable) return void body.replaceChildren(tableOf(data, write));
     if (data.shape === 'bars') return void body.replaceChildren(bars(data, write));
     if (data.shape === 'ring') return void body.replaceChildren(ring(data, write));
@@ -182,7 +180,7 @@
       ];
     });
 
-    const label = `${card.title}. ${steps.length} steps from ${steps[0].title} to ${steps.at(-1).title}. Use the arrow keys to read them.`;
+    const label = say(':title. :count steps from :start to :end. Use the arrow keys to read them.', { title: card.title, count: steps.length, start: steps[0].title, end: steps.at(-1).title });
     const picture = svg('svg', { width, height, viewBox: `0 0 ${width} ${height}`, role: 'img', tabindex: 0, 'aria-label': label }, grid, glow, drawing, cursor, dots, names);
     let at = null;
 
@@ -195,7 +193,7 @@
       if (mark === glow) glow.setAttribute('x', x(at) - band / 2);
       else ['x1', 'x2'].forEach((side) => cursor.setAttribute(side, x(at)));
       dots.replaceChildren(...(shape === 'columns' ? [] : lines.flatMap(({ number }, index) => (number == null ? [] : [svg('circle', { class: 'dk-chart__dot', cx: x(at), cy: y(number), r: 4.5, style: `fill: ${colors[index]}` })]))));
-      const total = isStacked && data.isAdditive ? [{ label: 'Total', value: write.full(series.reduce((sum, { values }) => sum + (values[at] || 0), 0)) }] : [];
+      const total = isStacked && data.isAdditive ? [{ label: say('Total'), value: write.full(series.reduce((sum, { values }) => sum + (values[at] || 0), 0)) }] : [];
       showTip(steps[at].title, [...lines, ...total], touch?.clientX ?? frame.left + x(at), touch?.clientY ?? frame.top + height / 2);
       picture.classList.toggle('is-link', Boolean(steps[at].url));
     };
@@ -262,10 +260,10 @@
 
   function colorsOfGroups(steps, colors, isPlain = false) {
     if (colors.length) {
-      const named = colorsOf(steps.map(({ label }, place) => ({ label, color: colors[place] })));
+      const named = colorsOf(steps.map(({ isRest }, place) => ({ isRest, color: colors[place] })));
       if (!isPlain || new Set(named).size === named.length) return named;
     }
-    return steps.map(({ label }, place) => (label === 'Other' ? paint('other') : (isPlain ? paint('violet') : colorOf({ label }, place))));
+    return steps.map(({ isRest }, place) => (isRest ? paint('other') : (isPlain ? paint('violet') : colorOf({}, place))));
   }
 
   function ring({ steps, series, colors, url }, write) {
@@ -292,7 +290,7 @@
       const inside = [swatch(shades[place]), el('span', {}, step.label), el('b', {}, write.full(values[place])), el('small', {}, share(values[place]))];
       return el('li', {}, step.url ? el('a', { href: step.url }, inside) : el('div', {}, inside));
     }));
-    const middle = [el('b', {}, write.short(total)), el('small', {}, 'Total')];
+    const middle = [el('b', {}, write.short(total)), el('small', {}, say('Total'))];
     return el('div', { class: 'dk-ring' },
       el('div', { class: 'dk-ring__face' }, svg('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' }, parts), url ? el('a', { href: url }, middle) : el('div', {}, middle)),
       list);
@@ -303,7 +301,7 @@
   function tableOf({ steps, series }, write) {
     const link = (step) => (step.url ? el('a', { class: 'dk-link', href: step.url }, step.title) : step.title);
     return el('div', { class: 'dk-table dk-widget__table' }, el('table', {},
-      el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, el('span', { class: 'dk-hidden' }, 'Name')), series.map(({ label }) => el('th', { scope: 'col', class: 'dk-align-end' }, label || 'Value')))),
+      el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, el('span', { class: 'dk-hidden' }, say('Name'))), series.map(({ label }) => el('th', { scope: 'col', class: 'dk-align-end' }, label || say('Value'))))),
       el('tbody', {}, steps.map((step, place) => el('tr', {}, el('td', {}, link(step)), series.map(({ values }) => el('td', { class: 'dk-align-end dk-number' }, write.full(values[place]))))))));
   }
 
@@ -324,12 +322,12 @@
 
   function paintTools(card) {
     const { data, kind } = card;
-    const label = card.isTable ? 'Show as a chart' : 'Show as a table';
+    const label = card.isTable ? say('Show as a chart') : say('Show as a table');
     const flip = kind === 'chart' ? el('button', {
       type: 'button', class: 'dk-round', icon: 'table', title: label, 'aria-label': `${label}: ${card.title}`, 'aria-pressed': String(card.isTable),
       onclick: () => { card.isTable = !card.isTable; draw(card, card.data); card.tools.querySelector('button')?.focus(); },
     }) : null;
-    const all = data.url && kind !== 'number' ? el('a', { class: 'dk-text-button', href: data.url, 'aria-label': `View all: ${card.title}` }, 'View all') : null;
+    const all = data.url && kind !== 'number' ? el('a', { class: 'dk-text-button', href: data.url, 'aria-label': `${say('View all')}: ${card.title}` }, say('View all')) : null;
     const isHeld = card.tools.contains(document.activeElement);
     card.tools.replaceChildren(...[flip, all].filter(Boolean));
     if (isHeld) card.tools.firstChild?.focus();
@@ -353,7 +351,7 @@
       card.stop?.();
       card.data = null;
       card.tools.replaceChildren();
-      card.body.replaceChildren(el('div', { class: 'dk-widget__blank' }, el('p', {}, 'This could not be loaded.'), el('button', { type: 'button', class: 'dk-text-button', onclick: () => read(card) }, 'Try again')));
+      card.body.replaceChildren(el('div', { class: 'dk-widget__blank' }, el('p', {}, say('This could not be loaded.')), el('button', { type: 'button', class: 'dk-text-button', onclick: () => read(card) }, say('Try again'))));
     } finally {
       if (mine === card.turn) {
         card.box.classList.remove('is-loading');

@@ -16,6 +16,7 @@ use Doppar\Desk\Tests\Support\ArticleResource;
 use Doppar\Desk\Tests\Support\TestContainer;
 use Doppar\Desk\Views\ViewStore;
 use PDO;
+use Doppar\Desk\Support\Languages;
 use Phaseolies\Config\Config;
 use Phaseolies\Database\Database;
 use Phaseolies\DI\Container;
@@ -93,6 +94,7 @@ abstract class TestCase extends BaseTestCase
         });
         $this->container->instance('translator', new Translator(new FileLoader(__DIR__ . '/Support/lang'), 'en'));
         $this->container->instance('request', new Request());
+        $this->container->instance(Languages::class, new Languages());
 
         Config::initialize();
         (new \ReflectionProperty(Config::class, 'config'))->setValue(null, $config);

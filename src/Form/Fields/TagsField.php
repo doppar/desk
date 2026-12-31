@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Form\Fields;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class TagsField extends ListField
@@ -47,7 +48,7 @@ class TagsField extends ListField
     {
         foreach ((array) $value as $word) {
             if (mb_strlen($word) > self::LENGTH) {
-                return 'Use at most ' . self::LENGTH . ' characters for each word.';
+                return Words::count(self::LENGTH, 'Use at most :count character for each word.', 'Use at most :count characters for each word.');
             }
         }
 
@@ -64,6 +65,6 @@ class TagsField extends ListField
     protected function control(string|array $value, string $attributes): string
     {
         return '<div class="dk-words" data-control data-value="' . $this->json((array) $value) . '" data-suggestions="' . $this->json($this->suggestions) . '"' . $this->attributes(['data-separator' => $this->separator, 'data-most' => $this->most]) . '>'
-            . '<input type="text" autocomplete="off"' . $this->attributes(['placeholder' => $this->placeholder !== '' ? $this->placeholder : 'Type and press Enter', 'maxlength' => self::LENGTH]) . "{$attributes}></div>";
+            . '<input type="text" autocomplete="off"' . $this->attributes(['placeholder' => $this->getPlaceholder('Type and press Enter'), 'maxlength' => self::LENGTH]) . "{$attributes}></div>";
     }
 }

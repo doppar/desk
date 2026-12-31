@@ -4,6 +4,7 @@ namespace Doppar\Desk\Sheets;
 
 use DateTimeInterface;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use ZipArchive;
 
 final class XlsxWriter implements SheetWriter
@@ -95,7 +96,7 @@ final class XlsxWriter implements SheetWriter
         $zip = new ZipArchive();
 
         if ($zip->open($path, ZipArchive::OVERWRITE) !== true) {
-            throw new \RuntimeException('The Excel file could not be made.');
+            throw new \RuntimeException(Words::of('The Excel file could not be made.'));
         }
 
         foreach ($this->parts(count($sheets)) as $name => $content) {
@@ -107,10 +108,10 @@ final class XlsxWriter implements SheetWriter
         }
 
         if (!$zip->close()) {
-            throw new \RuntimeException('The Excel file could not be made.');
+            throw new \RuntimeException(Words::of('The Excel file could not be made.'));
         }
 
-        $made = fopen($path, 'rb') ?: throw new \RuntimeException('The Excel file could not be made.');
+        $made = fopen($path, 'rb') ?: throw new \RuntimeException(Words::of('The Excel file could not be made.'));
         stream_copy_to_stream($made, $this->stream);
         fclose($made);
     }
@@ -123,7 +124,7 @@ final class XlsxWriter implements SheetWriter
      */
     private function open(int $columns): void
     {
-        $this->sheet = fopen($this->file(), 'wb') ?: throw new \RuntimeException('The Excel file could not be made.');
+        $this->sheet = fopen($this->file(), 'wb') ?: throw new \RuntimeException(Words::of('The Excel file could not be made.'));
         $this->count = 0;
         fwrite($this->sheet, self::HEAD . '<worksheet xmlns="' . self::MAIN . '"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
             . "<cols><col min=\"1\" max=\"{$columns}\" width=\"20\" customWidth=\"1\"/></cols><sheetData>");
@@ -161,7 +162,7 @@ final class XlsxWriter implements SheetWriter
         $this->count++;
 
         if ($this->sheet === null || fwrite($this->sheet, "<row>{$xml}</row>") === false) {
-            throw new \RuntimeException('The Excel file could not be made. The disk may be full.');
+            throw new \RuntimeException(Words::of('The Excel file could not be made. The disk may be full.'));
         }
     }
 
@@ -248,6 +249,6 @@ final class XlsxWriter implements SheetWriter
      */
     private function file(): string
     {
-        return $this->files[] = tempnam(sys_get_temp_dir(), 'desk') ?: throw new \RuntimeException('The Excel file could not be made.');
+        return $this->files[] = tempnam(sys_get_temp_dir(), 'desk') ?: throw new \RuntimeException(Words::of('The Excel file could not be made.'));
     }
 }

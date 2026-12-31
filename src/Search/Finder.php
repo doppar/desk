@@ -19,6 +19,7 @@ use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Like;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Auth\Authable;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
@@ -56,7 +57,7 @@ class Finder
      */
     public function places(): array
     {
-        $pages = [$this->place('Go to', 'Dashboard', 'grid', $this->desk->url())];
+        $pages = [$this->place(Words::of('Go to'), Words::of('Dashboard'), 'grid', $this->desk->url())];
         $forms = [];
 
         foreach ($this->desk->visible() as $resource) {
@@ -64,19 +65,19 @@ class Finder
                 continue;
             }
 
-            $pages[] = $this->place('Go to', $resource->label(), $resource->icon(), $this->desk->resourceUrl($resource), (string) $resource->group());
+            $pages[] = $this->place(Words::of('Go to'), $resource->label(), $resource->icon(), $this->desk->resourceUrl($resource), $this->alsoFound((string) $resource->group(), $resource->label(...)));
 
             if ($this->access->allows($resource, 'create') && !$resource->getForm()->isEmpty()) {
-                $forms[] = $this->place('Create', 'New ' . lcfirst($resource->singular()), 'plus', $this->desk->recordUrl($resource), 'create add');
+                $forms[] = $this->place(Words::of('Create'), Words::of('New :name', ['name' => Words::inside($resource->singular())]), 'plus', $this->desk->recordUrl($resource), trim('create add ' . $this->alsoFound('', $resource->singular(...))));
             }
         }
 
         foreach (array_filter($this->desk->visiblePages(), static fn(Page $page): bool => $page->isInMenu()) as $page) {
-            $pages[] = $this->place('Go to', $page->label(), $page->icon(), $this->desk->url($page->slug()), trim("{$page->group()} {$page->description()}"));
+            $pages[] = $this->place(Words::of('Go to'), $page->label(), $page->icon(), $this->desk->url($page->slug()), trim("{$page->description()} {$this->alsoFound((string) $page->group(), $page->label(...))}"));
         }
 
         if ($this->access->user() instanceof Authable && Feature::Profile->isOn()) {
-            $pages[] = $this->place('Go to', 'Settings', 'settings', $this->desk->url('account'), 'account profile password');
+            $pages[] = $this->place(Words::of('Go to'), Words::of('Settings'), 'settings', $this->desk->url('account'), 'settings account profile password');
         }
 
         return [...$pages, ...$forms];
@@ -441,6 +442,20 @@ class Finder
 
             return null;
         }
+    }
+
+    /**
+     * Get the words that find a page besides its title, with the English ones in every language
+     *
+     * @param string $words
+     * @param \Closure(): string $title
+     * @return string
+     */
+    private function alsoFound(string $words, \Closure $title): string
+    {
+        $words = [Words::of(trim($words)), trim($words), Words::untranslated($title)];
+
+        return implode(' ', array_unique(array_filter($words, static fn(string $text): bool => $text !== '' && $text !== $title())));
     }
 
     /**

@@ -6,7 +6,7 @@ use Doppar\Desk\Dashboard;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Period;
-use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Languages;
 
 final class Board
 {
@@ -114,7 +114,7 @@ final class Board
                 throw new \LogicException("The {$this->slug} page has a period \"{$period}\" that cannot be read. Write it like last-30-days, this-month or 2026.");
             }
 
-            $periods[$period] = Text::headline($period);
+            $periods[$period] = Period::label($period);
         }
 
         return $periods;
@@ -153,7 +153,7 @@ final class Board
             return $read();
         }
 
-        $parts = [$this->slug, $this->access->userId(), $widget->getName(), $widget->isDated() ? $period . date('Y-m-d') : ''];
+        $parts = [$this->slug, $this->access->userId(), $widget->getName(), $widget->isDated() ? $period . date('Y-m-d') : '', app(Languages::class)->current()];
 
         return (array) cache()->stash('desk-widget-' . md5(serialize($parts)), $widget->getRemember(), $read);
     }

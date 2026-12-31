@@ -7,8 +7,9 @@ use Doppar\Desk\Grid\Concerns\HasLabel;
 use Doppar\Desk\Grid\Concerns\HasTotals;
 use Doppar\Desk\Grid\Filters\Filter;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
+use Doppar\Desk\Form\FieldSanitizer;
 use Phaseolies\Database\Entity\Model;
-use Phaseolies\Support\Validation\Sanitizer;
 
 abstract class Column
 {
@@ -278,7 +279,7 @@ abstract class Column
      */
     public function getLabel(): string
     {
-        return $this->label ?? Text::headline($this->relation() ?? $this->name);
+        return Words::of($this->label ?? Text::headline($this->relation() ?? $this->name));
     }
 
     /**
@@ -336,7 +337,7 @@ abstract class Column
             return null;
         }
 
-        $filter = $this->newFilter()->label($this->getLabel())->named(Text::slug($this->getLabel()));
+        $filter = $this->newFilter()->label($this->getLabel())->named(Text::slug(Words::untranslated($this->getLabel(...))));
 
         if ($this->adjustFilter !== null) {
             ($this->adjustFilter)($filter);
@@ -377,7 +378,7 @@ abstract class Column
     {
         $value = $this->value($record);
         $isEmpty = $value === null || $value === '' || $value === [];
-        $html = $isEmpty ? '<span class="dk-empty">' . Text::escape($this->placeholder) . '</span>' : $this->format($value, $record);
+        $html = $isEmpty ? '<span class="dk-empty">' . Text::escape($this->getPlaceholder()) . '</span>' : $this->format($value, $record);
         $url = $isEmpty || $this->url === null ? null : ($this->url)($record);
 
         if ($url !== null && preg_match('#^(https?://|mailto:|tel:|/(?!/))#i', $url) === 1) {
@@ -387,6 +388,16 @@ abstract class Column
         $description = $this->describe($record);
 
         return $description === '' ? $html : $html . '<small class="dk-cell__more">' . Text::escape($description) . '</small>';
+    }
+
+    /**
+     * Get the text to show for a row without a value
+     *
+     * @return string
+     */
+    public function getPlaceholder(): string
+    {
+        return Words::of($this->placeholder);
     }
 
     /**
@@ -435,9 +446,7 @@ abstract class Column
             return null;
         }
 
-        $sanitizer = new Sanitizer([$this->name => $value], [$this->name => $this->rules]);
-
-        return $sanitizer->validate() ? null : (string) ($sanitizer->errors()['errors'][$this->name][0] ?? 'This value is not valid.');
+        return (new FieldSanitizer([$this->name => $value], [$this->name => (string) $this->rules], [$this->name => Words::inside($this->getLabel())]))->problems()[$this->name] ?? null;
     }
 
     /**
