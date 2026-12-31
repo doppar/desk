@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Form\Fields;
 
 use Closure;
+use Doppar\Desk\Overview\Presenter;
 use Doppar\Desk\Query\Related;
 use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Like;
@@ -14,6 +15,8 @@ use Phaseolies\Database\Entity\Model;
 class RelationField extends Field
 {
     private const LIMIT = 30;
+
+    private const SHOWN = 100;
 
     protected string $title = 'name';
 
@@ -464,5 +467,41 @@ class RelationField extends Field
         $kept = array_values(array_intersect($keys, $known));
 
         return $kept === [] && $keys !== [] ? null : $kept;
+    }
+
+    /**
+     * Get the HTML that shows the value of a row, or nothing when there is no value
+     *
+     * @param Model $record
+     * @param Presenter $presenter
+     * @return string
+     */
+    public function show(Model $record, Presenter $presenter): string
+    {
+        $keys = $this->value($record);
+
+        if ($keys === []) {
+            return '';
+        }
+
+        ['related' => $related, 'key' => $key] = $this->link();
+        $rows = $related->newQuery()->whereIn($key, array_slice($keys, 0, self::SHOWN))->orderBy($this->title)->get()->all();
+        $names = array_map(function (Model $row) use ($key, $presenter): string {
+            $label = Text::plain($row->{$this->title});
+
+            return $presenter->linkTo($row, $label === '' ? Text::plain($row->{$key}) : $label);
+        }, array_values($rows));
+
+        if (!$this->isMany()) {
+            $note = $this->subtitle === null || $rows === [] ? '' : Text::plain(array_values($rows)[0]->{$this->subtitle});
+
+            return ($names[0] ?? Text::escape($keys[0]) . ' <small>' . Text::escape(Words::of('missing')) . '</small>')
+                . ($note === '' ? '' : '<small class="dk-cell__more">' . Text::escape($note) . '</small>');
+        }
+
+        $more = count($keys) - self::SHOWN;
+
+        return '<span class="dk-tags">' . implode('', array_map(static fn(string $name): string => "<span class=\"dk-tag\">{$name}</span>", $names))
+            . ($more > 0 ? '<span class="dk-tag dk-tag--more">+' . Words::number($more) . '</span>' : '') . '</span>';
     }
 }

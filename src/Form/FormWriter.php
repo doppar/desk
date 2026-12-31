@@ -273,6 +273,26 @@ final class FormWriter
     }
 
     /**
+     * Get the fields that apply to a row, given its values
+     *
+     * @param Model $record
+     * @return array<string, Field>
+     */
+    public function shownFor(Model $record): array
+    {
+        $fields = $this->form->getFieldsFor(false);
+        $deciding = array_column(array_filter(array_map(static fn(Field $field): ?array => $field->getCondition(), $fields)), 'field');
+
+        if ($deciding === []) {
+            return $fields;
+        }
+
+        $values = array_map(static fn(Field $field): string|array => $field->value($record), array_intersect_key($fields, array_flip($deciding)));
+
+        return array_filter($fields, fn(Field $field): bool => $this->isShown($field, $fields, $values));
+    }
+
+    /**
      * Determine if a field shows, given the values of the others
      *
      * @param Field $field

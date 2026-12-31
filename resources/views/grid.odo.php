@@ -229,21 +229,40 @@
                     <small>[[ $source->singular() ]]</small>
                     <h2>[[ $source->titleOf($opened) ]]</h2>
                 </div>
-                <button type="button" class="dk-button dk-button--icon" ripple:call="close" data-dk-close aria-label="[[ \Doppar\Desk\Support\Words::of('Close') ]]">[[! \Doppar\Desk\Support\Icon::svg('close') !]]</button>
+                <div class="dk-panel__tools">
+                    <button type="button" class="dk-round" ripple:call="step(-1)" data-ripple-key="step-back" [[! $isFirst ? 'disabled' : '' !]] aria-label="[[ \Doppar\Desk\Support\Words::of('Previous row') ]]" title="[[ \Doppar\Desk\Support\Words::of('Previous row') ]]">[[! \Doppar\Desk\Support\Icon::svg('up') !]]</button>
+                    <button type="button" class="dk-round" ripple:call="step(1)" data-ripple-key="step-on" [[! $isLast ? 'disabled' : '' !]] aria-label="[[ \Doppar\Desk\Support\Words::of('Next row') ]]" title="[[ \Doppar\Desk\Support\Words::of('Next row') ]]">[[! \Doppar\Desk\Support\Icon::svg('down') !]]</button>
+                    <a class="dk-round" href="[[ $openedUrl ]]" data-ripple-key="whole" aria-label="[[ \Doppar\Desk\Support\Words::of('Open on a page of its own') ]]" title="[[ \Doppar\Desk\Support\Words::of('Open on a page of its own') ]]">[[! \Doppar\Desk\Support\Icon::svg('expand') !]]</a>
+                    <button type="button" class="dk-round" ripple:call="close" data-dk-close aria-label="[[ \Doppar\Desk\Support\Words::of('Close') ]]">[[! \Doppar\Desk\Support\Icon::svg('close') !]]</button>
+                </div>
             </header>
-            <dl class="dk-panel__body" data-key="[[ $opened->getKey() ]]">
-                #foreach ($grid->getDetails() as $name => $column)
-                    <div data-ripple-key="detail-[[ $name ]]">
-                        <dt>[[ $column->getLabel() ]]</dt>
-                        <dd>
-                            <div class="dk-cell">[[! $column->html($opened) !]]</div>
-                            #if ($canEdit($column, $opened))
-                                <button type="button" class="dk-edit" data-dk-edit="[[ $name ]]" data-editor="[[ json_encode($column->editor($opened), JSON_UNESCAPED_UNICODE) ]]" aria-label="[[ \Doppar\Desk\Support\Words::of('Change :field', ['field' => $column->getLabel()]) ]]" title="[[ \Doppar\Desk\Support\Words::of('Change') ]]">[[! \Doppar\Desk\Support\Icon::svg('pencil') !]]</button>
+            <div class="dk-panel__body" tabindex="-1" data-key="[[ $opened->getKey() ]]" data-ripple-key="panel-[[ $opened->getKey() ]]">
+                #foreach ($faces as $part => $face)
+                    #if ($face['label'] !== '')
+                        <h3 class="dk-panel__part" data-ripple-key="part-[[ $part ]]">[[ $face['label'] ]]</h3>
+                    #endif
+                    #foreach ($face['blocks'] as $index => $block)
+                        <section data-ripple-key="block-[[ $part ]]-[[ $index ]]">
+                            #if ($block['title'] !== '' && ($part > 0 || count($face['blocks']) + count($faces) > 2))
+                                <h4>[[ $block['title'] ]]</h4>
                             #endif
-                        </dd>
-                    </div>
+                            <dl>
+                                #foreach ($block['entries'] as $entry)
+                                    <div class="[[ $entry['isWide'] ? 'is-wide' : '' ]]" data-ripple-key="detail-[[ $entry['name'] ]]">
+                                        <dt>[[ $entry['label'] ]]</dt>
+                                        <dd>
+                                            <div class="dk-cell">[[! $entry['html'] !]]</div>
+                                            #if (isset($grid->getDetails()[$entry['name']]) && $canEdit($grid->getDetails()[$entry['name']], $opened))
+                                                <button type="button" class="dk-edit" data-dk-edit="[[ $entry['name'] ]]" data-editor="[[ json_encode($grid->getDetails()[$entry['name']]->editor($opened), JSON_UNESCAPED_UNICODE) ]]" aria-label="[[ \Doppar\Desk\Support\Words::of('Change :field', ['field' => $entry['label']]) ]]" title="[[ \Doppar\Desk\Support\Words::of('Change') ]]">[[! \Doppar\Desk\Support\Icon::svg('pencil') !]]</button>
+                                            #endif
+                                        </dd>
+                                    </div>
+                                #endforeach
+                            </dl>
+                        </section>
+                    #endforeach
                 #endforeach
-            </dl>
+            </div>
             <footer class="dk-panel__foot" data-key="[[ $opened->getKey() ]]">
                 #if ($editUrl($opened) !== null)
                     <a class="dk-button dk-button--main" href="[[ $editUrl($opened) ]]" data-dk-open data-ripple-key="run-open">[[! \Doppar\Desk\Support\Icon::svg('pencil') !]]<span>[[ \Doppar\Desk\Support\Words::of('Edit') ]]</span></a>

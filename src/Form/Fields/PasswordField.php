@@ -152,4 +152,14 @@ class PasswordField extends Field
             'autocomplete' => 'new-password',
         ]) . "{$attributes}><button type=\"button\" class=\"dk-input__button\" data-reveal aria-label=\"" . Text::escape(Words::of('Show the password')) . "\" aria-pressed=\"false\">" . Icon::svg('eye') . Icon::svg('eye-off') . '</button></div>';
     }
+
+    /**
+     * Determine if the page of a row shows the field
+     *
+     * @return bool
+     */
+    public function isShown(): bool
+    {
+        return false;
+    }
 }

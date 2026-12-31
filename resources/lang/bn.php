@@ -649,6 +649,7 @@ return [
     'Previous page' => 'আগের পাতা',
     'Previous row' => 'আগের সারি',
     'Previous year' => 'আগের বছর',
+    'Print' => 'প্রিন্ট করুন',
     'Problem' => 'সমস্যা',
     'Profile' => 'প্রোফাইল',
     'put earlier values back' => 'আগের মান ফিরিয়ে এনেছেন',

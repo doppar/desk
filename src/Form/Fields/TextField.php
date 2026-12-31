@@ -183,4 +183,26 @@ class TextField extends Field
             . ($this->suffix === '' ? '' : '<span>' . Text::escape($this->suffix) . '</span>')
             . '</div>';
     }
+
+    /**
+     * Get the HTML that shows a value to somebody who reads
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    protected function display(string|array $value): string
+    {
+        $text = $this->line($value);
+        $address = match ($this->kind) {
+            'email' => "mailto:{$text}",
+            'tel' => 'tel:' . preg_replace('/[^\d+]/', '', $text),
+            'url' => preg_match('#^https?://#i', $text) === 1 ? $text : null,
+            default => null,
+        };
+        $html = Text::escape($this->prefix . $text . $this->suffix);
+
+        return $address === null
+            ? $html
+            : '<a class="dk-link" href="' . Text::escape($address) . '"' . ($this->kind === 'url' ? ' target="_blank" rel="noopener noreferrer"' : '') . ">{$html}</a>";
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Form\Fields;
 
+use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
@@ -78,5 +79,19 @@ class ColorField extends PickerField
     protected function control(string|array $value, string $attributes): string
     {
         return $this->picker($value, $attributes, '#RRGGBB', 'palette', ['data-swatches' => implode(',', $this->swatches)]);
+    }
+
+    /**
+     * Get the HTML that shows a value to somebody who reads
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    protected function display(string|array $value): string
+    {
+        $color = $this->line($value);
+        $sample = preg_match('/^#[0-9a-f]{3,8}$/i', $color) === 1 ? "<i class=\"dk-sample\" style=\"background:{$color}\"></i>" : '';
+
+        return $sample . '<span class="dk-mono" dir="ltr">' . Text::escape($color) . '</span>';
     }
 }

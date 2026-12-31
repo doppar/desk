@@ -326,7 +326,7 @@ final class FormTest extends TestCase
         $this->guard->define('articles.update', static fn(object $user, ?Article $article = null): bool => false);
 
         $this->assertSame(403, $this->statusOf(fn() => $this->modal()));
-        $this->assertSame(403, $this->controller()->show($this->request(['modal' => '1']), 'articles', '1')->getStatusCode());
+        $this->assertSame(403, $this->controller()->edit($this->request(['modal' => '1']), 'articles', '1')->getStatusCode());
     }
 
     public function test_the_saved_row_is_named_so_that_the_grid_can_point_at_it(): void
@@ -366,7 +366,7 @@ final class FormTest extends TestCase
     private function modal(string $key = ''): array
     {
         $request = $this->request(['modal' => '1']);
-        $answer = $key === '' ? $this->controller()->create($request, 'articles') : $this->controller()->show($request, 'articles', $key);
+        $answer = $key === '' ? $this->controller()->create($request, 'articles') : $this->controller()->edit($request, 'articles', $key);
 
         return json_decode((string) $answer->getBody(), true);
     }

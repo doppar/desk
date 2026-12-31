@@ -187,6 +187,7 @@ class DeskLauncher extends ServiceLauncher
             ['post', '/{resource}/create', [RecordController::class, 'store']],
             ['get', '/{resource}/record/{key}', [RecordController::class, 'show']],
             ['post', '/{resource}/record/{key}', [RecordController::class, 'update']],
+            ['get', '/{resource}/record/{key}/edit', [RecordController::class, 'edit']],
             ['get', '/{resource}/record/{key}/file', [RecordController::class, 'file']],
             ['post', '/{resource}/record/{key}/run', [RecordController::class, 'run']],
             ['get', '/{resource}/record/{key}/history', [HistoryController::class, 'show']],

@@ -3,15 +3,17 @@
 namespace Doppar\Desk\Grid\Columns;
 
 use Closure;
+use Doppar\Desk\Form\FieldSanitizer;
 use Doppar\Desk\Grid\Concerns\HasLabel;
 use Doppar\Desk\Grid\Concerns\HasTotals;
 use Doppar\Desk\Grid\Filters\Filter;
+use Doppar\Desk\Overview\Entry;
+use Doppar\Desk\Overview\Presenter;
 use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
-use Doppar\Desk\Form\FieldSanitizer;
 use Phaseolies\Database\Entity\Model;
 
-abstract class Column
+abstract class Column implements Entry
 {
     use HasLabel;
     use HasTotals;
@@ -540,5 +542,26 @@ abstract class Column
             is_iterable($value) => implode(', ', array_map(Text::plain(...), [...$value])),
             default => Text::plain($value),
         };
+    }
+
+    /**
+     * Get the HTML that shows the value of a row, or nothing when there is no value
+     *
+     * @param Model $record
+     * @param Presenter $presenter
+     * @return string
+     */
+    public function show(Model $record, Presenter $presenter): string
+    {
+        return $this->html($record);
+    }
+    /**
+     * Determine if the value needs the whole width of its block
+     *
+     * @return bool
+     */
+    public function isWide(): bool
+    {
+        return false;
     }
 }

@@ -134,4 +134,17 @@ abstract class ListField extends Field
     {
         return array_values(array_filter(array_map(trim(...), explode($this->separator ?: ',', $text)), static fn(string $word): bool => $word !== ''));
     }
+
+    /**
+     * Get the HTML that shows a value to somebody who reads
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    protected function display(string|array $value): string
+    {
+        $tags = array_map(static fn(string $item): string => '<span class="dk-tag">' . Text::escape($item) . '</span>', $this->items((array) $value));
+
+        return '<span class="dk-tags">' . implode('', $tags) . '</span>';
+    }
 }

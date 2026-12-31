@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Form\Fields;
 
+use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
@@ -80,5 +81,19 @@ class MonthField extends PickerField
     protected function control(string|array $value, string $attributes): string
     {
         return $this->picker($value, $attributes, 'YYYY-MM', 'calendar');
+    }
+
+    /**
+     * Get the HTML that shows a value to somebody who reads
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    protected function display(string|array $value): string
+    {
+        $text = $this->line($value);
+        $date = date_create_immutable("{$text}-01");
+
+        return Text::escape($date === false ? $text : Words::date($date, 'F Y'));
     }
 }

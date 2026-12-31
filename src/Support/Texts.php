@@ -6,6 +6,8 @@ use Doppar\Desk\DeskManager;
 use Doppar\Desk\Form\Form;
 use Doppar\Desk\Grid\Filters\SelectFilter;
 use Doppar\Desk\Grid\Grid;
+use Doppar\Desk\Overview\Entry;
+use Doppar\Desk\Overview\Overview;
 use Doppar\Desk\Page;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Widgets\Board;
@@ -50,6 +52,7 @@ final class Texts
         $this->readNames($resource);
         $this->readGrid($resource->getGrid());
         $this->readForm($resource->getForm());
+        $this->readOverview($resource->getOverview());
         $resource->abilities();
     }
 
@@ -125,6 +128,30 @@ final class Texts
 
         foreach ($grid->getViews() as $view) {
             $view->getLabel();
+        }
+    }
+
+    /**
+     * Read the labels of the page that shows a row
+     *
+     * @param Overview $overview
+     * @return void
+     */
+    private function readOverview(Overview $overview): void
+    {
+        foreach ($overview->getTabs() as $tab) {
+            $tab->getLabel();
+        }
+
+        foreach ($overview->allBlocks() as $block) {
+            $block->getTitle();
+            $block->getDescription();
+        }
+
+        foreach ($overview->getEntries() as $entry) {
+            if ($entry instanceof Entry) {
+                $entry->getLabel();
+            }
         }
     }
 

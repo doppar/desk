@@ -52,4 +52,14 @@ class HiddenField extends Field
     {
         return false;
     }
+
+    /**
+     * Determine if the page of a row shows the field
+     *
+     * @return bool
+     */
+    public function isShown(): bool
+    {
+        return false;
+    }
 }

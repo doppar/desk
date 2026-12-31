@@ -16,6 +16,7 @@ use Doppar\Desk\Form\Section;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\GridQuery;
+use Doppar\Desk\Overview\Presenter;
 use Doppar\Desk\Pages\ButtonResource;
 use Doppar\Desk\Pages\SettingsResource;
 use Doppar\Desk\Related\RelatedResource;
@@ -58,10 +59,8 @@ class RecordController extends Controller
             'fields' => $form->getFieldsFor(true),
             'values' => array_map(static fn(Field $field): string|array => $field->initial(), $form->getFieldsFor(true)),
             'details' => [],
-            'related' => [],
-            'opened' => null,
-            'allFields' => array_values($form->getFieldsFor(true)),
             'schema' => $this->schema($source, null),
+            ...$this->relatedGrids($request, [], array_values($form->getFieldsFor(true))),
         ]);
     }
 
@@ -94,14 +93,14 @@ class RecordController extends Controller
     }
 
     /**
-     * Show the page of a row, with its form for those who may change it
+     * Show the page of a row
      *
      * @param Request $request
      * @param string $resource
      * @param string $key
-     * @return Response|JsonResponse
+     * @return Response
      */
-    public function show(Request $request, string $resource, string $key): Response|JsonResponse
+    public function show(Request $request, string $resource, string $key): Response
     {
         $source = $this->resource($resource);
 
@@ -112,19 +111,59 @@ class RecordController extends Controller
         $deleted = $this->desk->deleted($source);
 
         if ($deleted !== null && $this->find($source, $key) === null && $this->find($deleted, $key) !== null) {
-            return redirect($this->desk->resourceUrl($deleted, 'record/' . rawurlencode($key)));
+            return redirect($this->desk->recordUrl($deleted, $this->findOrAbort($deleted, $key)));
         }
 
         $record = $this->findOrAbort($source, $key);
-        $form = $this->access->allows($source, 'update', $record) ? $source->getForm() : new Form();
-        $fields = $form->getFieldsFor(false);
+        $related = $this->desk->related($source, $record);
+        $overview = (new Presenter($source, $this->desk, $this->access))->present($record, array_keys($related));
+        $tab = $this->text($request, 'tab');
 
-        if ($this->text($request, 'modal') !== '') {
-            return $fields === [] ? $this->json(['message' => Words::of('You cannot change this row.')], 403) : $this->modal($source, $form, $record);
+        return $this->page('desk::overview', [
+            'title' => $source->titleOf($record),
+            'source' => $source,
+            'record' => $record,
+            'overview' => $overview,
+            'tab' => isset($overview['tabs'][$tab]) ? $tab : array_key_first($overview['tabs']),
+            'editUrl' => $this->canEdit($source, $record) ? $this->desk->editUrl($source, $record) : null,
+            'schema' => $this->schema($source, $record),
+            ...$this->relatedGrids($request, $related),
+        ]);
+    }
+
+    /**
+     * Show the form of a row
+     *
+     * @param Request $request
+     * @param string $resource
+     * @param string $key
+     * @return Response|JsonResponse
+     */
+    public function edit(Request $request, string $resource, string $key): Response|JsonResponse
+    {
+        $source = $this->resource($resource);
+
+        if ($source instanceof SettingsResource) {
+            return redirect($this->desk->url($source->slug()));
         }
 
+        $record = $this->findOrAbort($source, $key);
+        $isModal = $this->text($request, 'modal') !== '';
+
+        if (!$this->canEdit($source, $record)) {
+            return $isModal
+                ? $this->json(['message' => Words::of('You cannot change this row.')], 403)
+                : throw HttpException::fromStatusCode(403, Words::of('You cannot change this row.'));
+        }
+
+        $form = $source->getForm();
+
+        if ($isModal) {
+            return $this->modal($source, $form, $record);
+        }
+
+        $fields = $form->getFieldsFor(false);
         $related = $this->desk->related($source, $record);
-        $opened = $related[$this->text($request, 'related')] ?? array_values($related)[0] ?? null;
 
         return $this->page('desk::record', [
             'title' => $source->titleOf($record),
@@ -134,12 +173,8 @@ class RecordController extends Controller
             'fields' => $fields,
             'values' => array_map(static fn(Field $field): string|array => $field->value($record), $fields),
             'details' => array_filter($this->details($source, $fields), static fn(Column $column): bool => !isset($related[$column->counts() ?? $column->relation() ?? ''])),
-            'related' => $related,
-            'opened' => $opened,
-            'counts' => array_map($this->countOf(...), $related),
-            'allFields' => array_merge(array_values($fields), ...array_values(array_map(static fn(RelatedResource $item): array => array_values($item->getForm()->getFields()), $related))),
-            'gridSchema' => $opened === null ? null : $this->gridSchema($opened),
             'schema' => $this->schema($source, $record) + ['versions' => (new FormWriter($form))->versions($record)],
+            ...$this->relatedGrids($request, $related, array_values($fields)),
         ]);
     }
 
@@ -256,7 +291,7 @@ class RecordController extends Controller
     }
 
     /**
-     * Send the file of a row to those who may change the row
+     * Send the file of a row to those who may change the row, or who see the file on its page
      *
      * @param Request $request
      * @param string $resource
@@ -267,12 +302,15 @@ class RecordController extends Controller
     {
         $source = $this->resource($resource);
         $record = $this->findOrAbort($source, $key);
+        $name = $this->text($request, 'name');
+        $canEdit = $this->access->allows($source, 'update', $record);
+        $field = ($canEdit ? $source->getForm()->getFieldsFor(false)[$name] ?? null : null)
+            ?? (new Presenter($source, $this->desk, $this->access))->fileField($record, $name);
 
-        if (!$this->access->allows($source, 'update', $record)) {
+        if ($field === null && !$canEdit) {
             throw HttpException::fromStatusCode(403, Words::of('You do not have access to this file.'));
         }
 
-        $field = $source->getForm()->getFieldsFor(false)[$this->text($request, 'name')] ?? null;
         $path = $field instanceof FileField ? $field->pathOf($record) : null;
 
         if ($path === null) {
@@ -280,6 +318,39 @@ class RecordController extends Controller
         }
 
         return $this->fileResponse($path);
+    }
+
+    /**
+     * Determine if the current user may open the form of a row
+     *
+     * @param Resource $source
+     * @param Model $record
+     * @return bool
+     */
+    private function canEdit(Resource $source, Model $record): bool
+    {
+        return $source->getForm()->getFieldsFor(false) !== [] && $this->access->allows($source, 'update', $record);
+    }
+
+    /**
+     * Describe the related rows under a page, and every field that the page can show
+     *
+     * @param Request $request
+     * @param array<string, RelatedResource> $related
+     * @param list<Field> $fields
+     * @return array<string, mixed>
+     */
+    private function relatedGrids(Request $request, array $related, array $fields = []): array
+    {
+        $opened = $related[$this->text($request, 'related')] ?? array_values($related)[0] ?? null;
+
+        return [
+            'related' => $related,
+            'opened' => $opened,
+            'counts' => array_map($this->countOf(...), $related),
+            'allFields' => array_merge($fields, ...array_values(array_map(static fn(RelatedResource $item): array => array_values($item->getForm()->getFields()), $related))),
+            'gridSchema' => $opened === null ? null : $this->gridSchema($opened),
+        ];
     }
 
     /**

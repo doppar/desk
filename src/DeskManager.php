@@ -198,6 +198,18 @@ class DeskManager
     }
 
     /**
+     * Get the address of the form of a row
+     *
+     * @param Resource $resource
+     * @param Model $record
+     * @return string
+     */
+    public function editUrl(Resource $resource, Model $record): string
+    {
+        return $this->recordUrl($resource, $record) . '/edit';
+    }
+
+    /**
      * Get the address of a resource or of something in it
      *
      * @param Resource $resource

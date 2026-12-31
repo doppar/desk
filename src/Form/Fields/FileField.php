@@ -5,6 +5,7 @@ namespace Doppar\Desk\Form\Fields;
 use Doppar\Desk\Files\FileType;
 use Doppar\Desk\Files\Uploads;
 use Doppar\Desk\Media\MediaLibrary;
+use Doppar\Desk\Overview\Presenter;
 use Doppar\Desk\Pages\Setting;
 use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Text;
@@ -498,5 +499,48 @@ class FileField extends Field implements TakesFiles
         }
 
         return $this->revived = $value;
+    }
+
+    /**
+     * Get the HTML that shows the value of a row, or nothing when there is no value
+     *
+     * @param Model $record
+     * @param Presenter $presenter
+     * @return string
+     */
+    public function show(Model $record, Presenter $presenter): string
+    {
+        $state = $this->state($this->line($this->value($record)));
+
+        if ($state['value'] === '') {
+            return '';
+        }
+
+        $isMissing = !$state['web'] && $state['size'] === '';
+        $url = $state['web'] ? $state['value'] : $presenter->fileUrl($record, $this->name, $state['value']);
+        $link = ' href="' . Text::escape($url) . '" target="_blank" rel="noopener noreferrer"';
+        $name = Text::escape($state['name']);
+
+        if ($state['image'] && !$isMissing) {
+            return "<a class=\"dk-photo\"{$link}><img src=\"" . Text::escape($url) . "\" alt=\"{$name}\" loading=\"lazy\"></a>";
+        }
+
+        $note = Text::escape(match (true) {
+            $isMissing => Words::of('This file is missing'),
+            $state['web'] => Words::of('On another site'),
+            default => $state['size'],
+        });
+
+        return '<span class="dk-paper">' . Icon::svg('file') . ($isMissing ? "<b>{$name}</b>" : "<a class=\"dk-link\"{$link}>{$name}</a>") . "<small>{$note}</small></span>";
+    }
+
+    /**
+     * Determine if the value needs the whole width of its block
+     *
+     * @return bool
+     */
+    public function isWide(): bool
+    {
+        return true;
     }
 }
