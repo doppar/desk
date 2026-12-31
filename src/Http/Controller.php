@@ -393,6 +393,7 @@ abstract class Controller
             'excel' => XlsxWriter::isAvailable(),
             'upload' => Uploads::limit(),
             'searchable' => $grid->getSearchable() !== [],
+            'askable' => $grid->isAskable(),
             'counted' => $grid->isCounted(),
             'limit' => $this->desk->selectionLimit(),
             'filters' => array_values(array_map(static fn(Filter $filter): array => $filter->toArray(), $grid->getFilters())),

@@ -233,6 +233,18 @@ abstract class Filter
     }
 
     /**
+     * Get the names of related rows that fit a name somebody asked for, or null when there is nothing to look up
+     *
+     * @param Builder $rows
+     * @param string $name
+     * @return list<string>|null
+     */
+    public function names(Builder $rows, string $name): ?array
+    {
+        return null;
+    }
+
+    /**
      * Describe the filter for the browser
      *
      * @return array<string, mixed>

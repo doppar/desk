@@ -37,6 +37,7 @@
         "phpunit/phpunit": "^13.3"
     },
     "suggest": {
+        "doppar/ai": "To let people ask for rows in their own words.",
         "ext-exif": "To turn photos the right way up in the media library.",
         "ext-gd": "To show small copies of pictures in the media library.",
         "ext-zip": "To export and import Excel files."

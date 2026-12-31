@@ -244,6 +244,30 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Questions
+    |--------------------------------------------------------------------------
+    |
+    | Let people ask for rows in their own words, such as "products under 50
+    | that are almost sold out". Set "agent" to an agent of Doppar AI, such as
+    | \Doppar\AI\AgentFactory\Agent\Claude::class, with its key and model. The
+    | SelfHost agent sends nothing outside when "host" is your own server. An
+    | assistant gets the question, the date and the names of filters and options,
+    | and never a row. "params" goes along with every question.
+    |
+    */
+
+    'ask' => [
+        'agent' => null,
+        'key' => env('DESK_ASK_KEY'),
+        'model' => env('DESK_ASK_MODEL'),
+        'host' => env('DESK_ASK_HOST'),
+        'params' => [],
+        'timeout' => 20,
+        'per_minute' => 20,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Selection Limit
     |--------------------------------------------------------------------------
     |

@@ -4,6 +4,7 @@ namespace Doppar\Desk;
 
 use Doppar\Desk\Account\UserResource;
 use Doppar\Desk\Account\Users;
+use Doppar\Desk\Ask\Assistant;
 use Doppar\Desk\Deleted\DeletedResource;
 use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\History\ActivityResource;
@@ -165,6 +166,19 @@ class DeskManager
         return is_subclass_of($class, Dashboard::class)
             ? new $class()
             : throw new \LogicException("The dashboard [{$class}] has to extend " . Dashboard::class . '.');
+    }
+
+    /**
+     * Answer the questions people ask in a grid with a function of your own
+     *
+     * @param \Closure(string, string): string $using
+     * @return static
+     */
+    public function askUsing(\Closure $using): static
+    {
+        app(Assistant::class)->using($using);
+
+        return $this;
     }
 
     /**

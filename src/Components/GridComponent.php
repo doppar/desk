@@ -214,6 +214,22 @@ class GridComponent extends Component
     }
 
     /**
+     * Show the rows of an answer
+     *
+     * @param string $filter
+     * @param string $sort
+     * @return void
+     */
+    #[Invokable]
+    public function showAnswer(string $filter, string $sort): void
+    {
+        $this->sort = '';
+        $this->sortTo($sort);
+        $this->filter = $this->decode($filter);
+        $this->updated('filter');
+    }
+
+    /**
      * Save the filter as a tab
      *
      * @param string $name
@@ -721,6 +737,7 @@ class GridComponent extends Component
             'problems' => $query->filter()->problems,
             'tabs' => $this->views(),
             'canSave' => $this->canSaveViews() && $this->store()->isReady() && $this->filter !== '' && $this->view === '' && $isValid,
+            'searchHint' => $grid->isAskable() ? Words::of('Search or ask') : Words::of('Search'),
             'sorted' => $this->sortColumn(),
             'selectable' => $selectable,
             'canSelect' => $selectable !== [] || $canExport,

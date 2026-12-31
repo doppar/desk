@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Grid;
 
+use Doppar\Desk\Ask\Assistant;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Actions\DeleteAction;
 use Doppar\Desk\Grid\Columns\Column;
@@ -45,6 +46,8 @@ class Grid
     protected int $perPage = 25;
 
     protected bool $counted = true;
+
+    protected bool $askable = true;
 
     protected bool $exportable = true;
 
@@ -205,6 +208,19 @@ class Grid
     public function emptyText(string $text): static
     {
         $this->emptyText = $text;
+
+        return $this;
+    }
+
+    /**
+     * Let people ask for rows in their own words, when the settings name an assistant
+     *
+     * @param bool $askable
+     * @return static
+     */
+    public function askable(bool $askable = true): static
+    {
+        $this->askable = $askable;
 
         return $this;
     }
@@ -413,6 +429,16 @@ class Grid
     public function getEmptyText(): ?string
     {
         return $this->emptyText === null ? null : Words::of($this->emptyText);
+    }
+
+    /**
+     * Determine if people can ask for rows in their own words
+     *
+     * @return bool
+     */
+    public function isAskable(): bool
+    {
+        return $this->askable && $this->getFilters() !== [] && app(Assistant::class)->isOn();
     }
 
     /**

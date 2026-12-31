@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Tests;
 
 use Doppar\Authorizer\Authorizer;
+use Doppar\Desk\Ask\Assistant;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\History\Change;
@@ -111,6 +112,7 @@ abstract class TestCase extends BaseTestCase
         $this->guard->resolveUserUsing(static fn(): object => (object) ['id' => 7]);
         $this->guard->define('viewDesk', static fn(object $user): bool => true);
 
+        $this->container->instance(Assistant::class, new Assistant());
         $this->container->instance(Teams::class, new Teams());
         $this->container->instance(Roles::class, new Roles());
         $access = new Access($this->guard, app(Roles::class));
