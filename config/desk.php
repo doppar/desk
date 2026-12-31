@@ -63,11 +63,11 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Resources
+    | Resources and Pages
     |--------------------------------------------------------------------------
     |
-    | Every class in this folder whose name ends with "Resource" is added to
-    | the panel.
+    | Every class in this folder whose name ends with "Resource" or "Page" is
+    | added to the panel.
     |
     */
 

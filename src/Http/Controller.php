@@ -17,6 +17,8 @@ use Doppar\Desk\Grid\Total;
 use Doppar\Desk\History\ChangeLog;
 use Doppar\Desk\History\Timeline;
 use Doppar\Desk\Notifications\Inbox;
+use Doppar\Desk\Page;
+use Doppar\Desk\Pages\SettingsResource;
 use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Sheets\XlsxWriter;
@@ -167,6 +169,24 @@ abstract class Controller
     }
 
     /**
+     * Get a page of your own, or stop when the current user may not open it
+     *
+     * @param string $slug
+     * @return Page
+     */
+    protected function ownPage(string $slug): Page
+    {
+        $this->authorize();
+        $page = $this->desk->allPages()[$slug] ?? throw HttpException::fromStatusCode(404, 'Page not found.');
+
+        if (!$this->access->allowsPage($page, 'view')) {
+            abort(403, 'You do not have access to this page.');
+        }
+
+        return $page;
+    }
+
+    /**
      * Find a row with what its page shows
      *
      * @param Resource $source
@@ -175,6 +195,10 @@ abstract class Controller
      */
     protected function find(Resource $source, string $key): ?Model
     {
+        if ($source instanceof SettingsResource) {
+            return $key === $source->slug() ? $source->record() : null;
+        }
+
         $grid = $source->getGrid();
 
         return (new GridQuery($source, $grid))->find($key, array_values($grid->getDetails()));
@@ -214,7 +238,7 @@ abstract class Controller
             'desk' => $this->desk,
             'source' => null,
             'isHome' => false,
-            'parent' => $source instanceof RelatedResource ? $source->parent() : null,
+            'current' => $source instanceof RelatedResource ? $source->parent()->slug() : $source?->slug(),
             'account' => $this->account(),
             'bell' => $this->bell(),
             'version' => AssetController::version(),

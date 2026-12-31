@@ -27,13 +27,13 @@
                 #foreach ($desk->menu() as $group => $items)
                     #if ($group === '' || count($items) === 1)
                         #foreach ($items as $item)
-                            <a href="[[ $desk->url($item->slug()) ]]" class="dk-nav__link" [[! $source !== null && $item->slug() === ($parent ?? $source)->slug() ? 'aria-current="page"' : '' !]]>
+                            <a href="[[ $desk->url($item->slug()) ]]" class="dk-nav__link" [[! $item->slug() === $current ? 'aria-current="page"' : '' !]]>
                                 [[! \Doppar\Desk\Support\Icon::svg($item->icon()) !]]
                                 <span>[[ $item->label() ]]</span>
                             </a>
                         #endforeach
                     #else
-                        <details class="dk-nav__group" data-nav="[[ $group ]]" [[! $source !== null && array_any($items, fn($item) => $item->slug() === ($parent ?? $source)->slug()) ? 'open' : '' !]]>
+                        <details class="dk-nav__group" data-nav="[[ $group ]]" [[! array_any($items, fn($item) => $item->slug() === $current) ? 'open' : '' !]]>
                             <summary class="dk-nav__link">
                                 [[! \Doppar\Desk\Support\Icon::svg($desk->groupIcon($group)) !]]
                                 <span>[[ $group ]]</span>
@@ -41,7 +41,7 @@
                             </summary>
                             <div class="dk-nav__items" data-title="[[ $group ]]">
                                 #foreach ($items as $item)
-                                    <a href="[[ $desk->url($item->slug()) ]]" class="dk-nav__link" [[! $source !== null && $item->slug() === ($parent ?? $source)->slug() ? 'aria-current="page"' : '' !]]><span>[[ $item->label() ]]</span></a>
+                                    <a href="[[ $desk->url($item->slug()) ]]" class="dk-nav__link" [[! $item->slug() === $current ? 'aria-current="page"' : '' !]]><span>[[ $item->label() ]]</span></a>
                                 #endforeach
                             </div>
                         </details>

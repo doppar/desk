@@ -9,6 +9,11 @@ use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\History\ActivityResource;
 use Doppar\Desk\History\ChangeLog;
 use Doppar\Desk\Media\MediaResource;
+use Doppar\Desk\Pages\Button;
+use Doppar\Desk\Pages\ButtonResource;
+use Doppar\Desk\Pages\PageDashboard;
+use Doppar\Desk\Pages\PageGrid;
+use Doppar\Desk\Pages\SettingsResource;
 use Doppar\Desk\Query\Related;
 use Doppar\Desk\Related\RelatedGrid;
 use Doppar\Desk\Related\RelatedResource;
@@ -22,10 +27,20 @@ use Phaseolies\Http\Exceptions\HttpException;
 
 class DeskManager
 {
+    private const RESERVED = [
+        'account', 'assets', 'dashboard', 'forgot-password', 'inbox', 'login', 'logout',
+        'register', 'reset-password', 'search', 'two-factor', 'verify-email',
+    ];
+
     /**
      * @var array<string, Resource>
      */
     protected array $resources = [];
+
+    /**
+     * @var array<string, Page>
+     */
+    protected array $pages = [];
 
     protected bool $discovered = false;
 
@@ -49,6 +64,21 @@ class DeskManager
         foreach ($resources as $class) {
             $resource = new $class();
             $this->resources[$resource->slug()] = $resource;
+        }
+
+        return $this;
+    }
+
+    /**
+     * Add pages of your own
+     *
+     * @param list<class-string<Page>> $pages
+     * @return static
+     */
+    public function pages(array $pages): static
+    {
+        foreach ($pages as $class) {
+            $this->addPage(new $class());
         }
 
         return $this;
@@ -88,6 +118,17 @@ class DeskManager
     public function board(): Board
     {
         return new Board($this->getDashboard(), $this, $this->access);
+    }
+
+    /**
+     * Get the widgets of a page
+     *
+     * @param Page $page
+     * @return Board
+     */
+    public function pageBoard(Page $page): Board
+    {
+        return new Board(new PageDashboard($page), $this, $this->access, $page->slug());
     }
 
     /**
@@ -181,16 +222,18 @@ class DeskManager
     }
 
     /**
-     * Get the resources under the headings of the menu
+     * Get the resources and pages under the headings of the menu
      *
-     * @return array<string, list<Resource>>
+     * @return array<string, list<Resource|Page>>
      */
     public function menu(): array
     {
+        $items = [...array_values($this->visible()), ...array_values($this->visiblePages())];
+        usort($items, static fn(Resource|Page $a, Resource|Page $b): int => [$a->order(), $a->label()] <=> [$b->order(), $b->label()]);
         $menu = ['' => []] + array_map(static fn(): array => [], (array) config('desk.groups', []));
 
-        foreach (array_filter($this->visible(), static fn(Resource $resource): bool => $resource->isInMenu()) as $resource) {
-            $menu[$resource->group() ?? ''][] = $resource;
+        foreach (array_filter($items, static fn(Resource|Page $item): bool => $item->isInMenu()) as $item) {
+            $menu[$item->group() ?? ''][] = $item;
         }
 
         return array_filter($menu);
@@ -216,7 +259,11 @@ class DeskManager
     public function find(string $slug): ?Resource
     {
         if (!str_contains($slug, ':')) {
-            return $this->all()[$slug] ?? null;
+            return $this->all()[$slug] ?? $this->settings()[$slug] ?? null;
+        }
+
+        if (isset($this->allPages()[strstr($slug, ':', true)])) {
+            return $this->findButton($slug);
         }
 
         $source = str_ends_with($slug, DeletedResource::SUFFIX) ? $this->find(substr($slug, 0, -strlen(DeletedResource::SUFFIX))) : null;
@@ -294,9 +341,126 @@ class DeskManager
             $this->addRoles();
             $this->addMedia();
             $this->addActivity();
+            $this->checkPages();
         }
 
         return $this->resources;
+    }
+
+    /**
+     * Get every page of your own by its slug
+     *
+     * @return array<string, Page>
+     */
+    public function allPages(): array
+    {
+        $this->all();
+
+        return $this->pages;
+    }
+
+    /**
+     * Get the pages the current user may open
+     *
+     * @return array<string, Page>
+     */
+    public function visiblePages(): array
+    {
+        return array_filter($this->allPages(), fn(Page $page): bool => $this->access->allowsPage($page, 'view'));
+    }
+
+    /**
+     * Get the settings of every page that has a form
+     *
+     * @return array<string, SettingsResource>
+     */
+    public function settings(): array
+    {
+        return array_map(
+            static fn(Page $page): SettingsResource => $page->settings(),
+            array_filter($this->allPages(), static fn(Page $page): bool => $page->hasForm())
+        );
+    }
+
+    /**
+     * Get the buttons of a page that the current user may use
+     *
+     * @param Page $page
+     * @return array<string, Button>
+     */
+    public function buttons(Page $page): array
+    {
+        return array_filter(
+            $page->getButtons(),
+            fn(Button $button): bool => $this->access->allowsPage($page, $button->getAbility()) && $button->isVisibleFor($this->access->user())
+        );
+    }
+
+    /**
+     * Get the grids of a page that the current user may see
+     *
+     * @param Page $page
+     * @return array<string, array{grid: PageGrid, resource: Resource}>
+     */
+    public function grids(Page $page): array
+    {
+        $grids = [];
+
+        foreach ($page->getGrids() as $name => $grid) {
+            $resource = array_find($this->all(), static fn(Resource $resource): bool => $resource::class === $grid->getResource())
+                ?? throw new \LogicException("The page \"{$page->label()}\" shows [{$grid->getResource()}], which is not a resource of Desk.");
+
+            if ($this->access->allows($resource, 'view')) {
+                $grids[$name] = ['grid' => $grid, 'resource' => $resource];
+            }
+        }
+
+        return $grids;
+    }
+
+    /**
+     * Add a page, unless its address is taken
+     *
+     * @param Page $page
+     * @return void
+     */
+    protected function addPage(Page $page): void
+    {
+        $slug = $page->slug();
+        $other = $this->pages[$slug] ?? null;
+
+        if ($slug === '' || in_array($slug, self::RESERVED, true) || preg_match('/[.:\/]/', $slug) === 1 || ($other !== null && $other::class !== $page::class)) {
+            throw new \LogicException("The page [" . $page::class . "] cannot use the address \"{$slug}\". Give it another \$slug.");
+        }
+
+        $this->pages[$slug] = $page;
+    }
+
+    /**
+     * Make sure that no page hides behind a resource
+     *
+     * @return void
+     */
+    protected function checkPages(): void
+    {
+        foreach (array_intersect_key($this->pages, $this->resources) as $slug => $page) {
+            throw new \LogicException("The page [" . $page::class . "] and the resource [" . $this->resources[$slug]::class . "] both use the address \"{$slug}\". Give one of them another \$slug.");
+        }
+    }
+
+    /**
+     * Find the values that a button of a page asks for
+     *
+     * @param string $path
+     * @return ButtonResource|null
+     */
+    protected function findButton(string $path): ?ButtonResource
+    {
+        [$slug, $name] = explode(':', $path, 2);
+        $page = $this->visiblePages()[$slug] ?? null;
+        $button = $page === null ? null : $this->buttons($page)[$name] ?? null;
+
+        return $page === null || $button === null ? null : new ButtonResource($page, $button);
     }
 
     /**
@@ -467,6 +631,14 @@ class DeskManager
 
             $resource = new $class();
             $this->resources[$resource->slug()] ??= $resource;
+        }
+
+        foreach ($path === '' ? [] : (glob(rtrim($path, '/\\') . '/*Page.php') ?: []) as $file) {
+            $class = trim($namespace, '\\') . '\\' . basename($file, '.php');
+
+            if (is_subclass_of($class, Page::class) && !(new \ReflectionClass($class))->isAbstract()) {
+                $this->addPage(new $class());
+            }
         }
     }
 }

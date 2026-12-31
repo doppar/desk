@@ -6,15 +6,17 @@ use Doppar\Authorizer\Authorizer;
 use Doppar\Desk\Account\Users;
 use Doppar\Desk\Console\MakeAdministratorCommand;
 use Doppar\Desk\Console\MakeDashboardCommand;
+use Doppar\Desk\Console\MakePageCommand;
 use Doppar\Desk\Console\MakeResourceCommand;
 use Doppar\Desk\History\ChangeLog;
 use Doppar\Desk\Http\AccountController;
 use Doppar\Desk\Http\AssetController;
+use Doppar\Desk\Http\ButtonController;
 use Doppar\Desk\Http\ExportController;
 use Doppar\Desk\Http\GridController;
 use Doppar\Desk\Http\GuestController;
-use Doppar\Desk\Http\ImportController;
 use Doppar\Desk\Http\HistoryController;
+use Doppar\Desk\Http\ImportController;
 use Doppar\Desk\Http\InboxController;
 use Doppar\Desk\Http\MediaController;
 use Doppar\Desk\Http\PageController;
@@ -23,6 +25,7 @@ use Doppar\Desk\Http\RelatedController;
 use Doppar\Desk\Http\SearchController;
 use Doppar\Desk\Http\WidgetController;
 use Doppar\Desk\Media\MediaLibrary;
+use Doppar\Desk\Pages\SettingStore;
 use Doppar\Desk\Roles\ForgetRoles;
 use Doppar\Desk\Roles\Roles;
 use Doppar\Desk\Support\Access;
@@ -43,6 +46,7 @@ class DeskLauncher extends ServiceLauncher
 
         $this->app->singleton(Roles::class, static fn(): Roles => new Roles());
         $this->app->singleton(ChangeLog::class, static fn(): ChangeLog => new ChangeLog());
+        $this->app->singleton(SettingStore::class, static fn(): SettingStore => new SettingStore());
         $this->app->singleton(ViewStore::class, static fn(): ViewStore => new ViewStore());
         $this->app->bind(Access::class, static function (): Access {
             /** @var Authorizer $guard */
@@ -72,7 +76,7 @@ class DeskLauncher extends ServiceLauncher
             __DIR__ . '/../config/desk.php' => config_path('desk.php'),
         ], 'config');
 
-        $this->commands([MakeResourceCommand::class, MakeDashboardCommand::class, MakeAdministratorCommand::class]);
+        $this->commands([MakeResourceCommand::class, MakeDashboardCommand::class, MakePageCommand::class, MakeAdministratorCommand::class]);
 
         $this->followUsers();
         $this->registerRoutes();
@@ -141,6 +145,10 @@ class DeskLauncher extends ServiceLauncher
             ['get', '', [PageController::class, 'home']],
             ['get', '/dashboard/{widget}', [WidgetController::class, 'show']],
             ['get', '/{resource}', [PageController::class, 'show']],
+            ['get', '/{resource}/widgets/{widget}', [WidgetController::class, 'ofPage']],
+            ['get', '/{resource}/grid/{name}', [PageController::class, 'grid']],
+            ['get', '/{resource}/button/{name}', [ButtonController::class, 'show']],
+            ['post', '/{resource}/button/{name}', [ButtonController::class, 'run']],
             ['get', '/{resource}/options', [GridController::class, 'options']],
             ['get', '/{resource}/counts', [GridController::class, 'counts']],
             ['get', '/{resource}/count', [GridController::class, 'count']],

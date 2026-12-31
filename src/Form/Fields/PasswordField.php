@@ -129,7 +129,7 @@ class PasswordField extends Field
      */
     protected function hint(bool $isNew): ?string
     {
-        return $this->help ?? ($isNew ? null : 'Leave it empty to keep the password as it is.');
+        return $this->help ?? ($isNew ? null : 'Leave it empty to keep ' . ($this->hashed ? 'the password' : 'it') . ' as it is.');
     }
 
     /**

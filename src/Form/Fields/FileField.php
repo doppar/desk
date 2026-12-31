@@ -5,6 +5,7 @@ namespace Doppar\Desk\Form\Fields;
 use Doppar\Desk\Files\FileType;
 use Doppar\Desk\Files\Uploads;
 use Doppar\Desk\Media\MediaLibrary;
+use Doppar\Desk\Pages\Setting;
 use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Text;
 use Phaseolies\Database\Entity\Model;
@@ -383,7 +384,11 @@ class FileField extends Field implements TakesFiles
             return;
         }
 
-        if (!$this->library()->owns($this->disk, $path) && !$record->newQuery()->withoutSoftDeleteScope()->where($this->name, $path)->exists()) {
+        $isUsed = $record instanceof Setting
+            ? in_array($path, array_diff_key($record->stored(), [$this->name => true]), true)
+            : $record->newQuery()->withoutSoftDeleteScope()->where($this->name, $path)->exists();
+
+        if (!$isUsed && !$this->library()->owns($this->disk, $path)) {
             Storage::disk($this->disk)->delete($path);
         }
     }

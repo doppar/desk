@@ -21,11 +21,13 @@ final class Board
      * @param Dashboard|null $dashboard
      * @param DeskManager $desk
      * @param Access $access
+     * @param string $slug
      */
     public function __construct(
         private readonly ?Dashboard $dashboard,
         private readonly DeskManager $desk,
         private readonly Access $access,
+        private readonly string $slug = self::SLUG,
     ) {}
 
     /**
@@ -43,7 +45,7 @@ final class Board
 
         foreach ($this->dashboard?->widgets() ?? [] as $widget) {
             if (isset($widgets[$widget->getName()])) {
-                throw new \LogicException("The dashboard has two widgets with the name \"{$widget->getName()}\". Give one of them another with named().");
+                throw new \LogicException("The {$this->slug} page has two widgets with the name \"{$widget->getName()}\". Give one of them another with named().");
             }
 
             $widgets[$widget->getName()] = $widget;
@@ -109,7 +111,7 @@ final class Board
 
         foreach ($this->dashboard?->periods() ?? [] as $period) {
             if (Period::parse($period) === null) {
-                throw new \LogicException("The dashboard has a period \"{$period}\" that cannot be read. Write it like last-30-days, this-month or 2026.");
+                throw new \LogicException("The {$this->slug} page has a period \"{$period}\" that cannot be read. Write it like last-30-days, this-month or 2026.");
             }
 
             $periods[$period] = Text::headline($period);
@@ -151,7 +153,7 @@ final class Board
             return $read();
         }
 
-        $parts = [$this->access->userId(), $widget->getName(), $widget->isDated() ? $period . date('Y-m-d') : ''];
+        $parts = [$this->slug, $this->access->userId(), $widget->getName(), $widget->isDated() ? $period . date('Y-m-d') : ''];
 
         return (array) cache()->stash('desk-widget-' . md5(serialize($parts)), $widget->getRemember(), $read);
     }
@@ -166,7 +168,7 @@ final class Board
     {
         $resource = $widget->resource($this->desk);
         $isAllowed = $resource === null
-            ? $this->access->allowsAbility(self::SLUG . ".{$widget->getName()}")
+            ? $this->access->allowsAbility($this->slug === self::SLUG ? self::SLUG . ".{$widget->getName()}" : "{$this->slug}.view")
             : $this->access->allows($resource, 'view');
 
         return $isAllowed && $widget->isVisibleFor($this->access->user());

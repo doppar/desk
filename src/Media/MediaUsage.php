@@ -8,15 +8,24 @@ use Doppar\Desk\Form\Fields\Field;
 use Doppar\Desk\Form\Fields\FileField;
 use Doppar\Desk\Form\Fields\MarkdownField;
 use Doppar\Desk\Form\Fields\RichTextField;
+use Doppar\Desk\Form\Form;
+use Doppar\Desk\Pages\SettingsResource;
+use Doppar\Desk\Pages\SettingStore;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Like;
+use Doppar\Desk\Support\Text;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 
 final class MediaUsage
 {
     private const SHOWN = 5;
+
+    /**
+     * @var list<array{0: SettingsResource, 1: array<string, Field>, 2: array<string, mixed>}>|null
+     */
+    private ?array $settings = null;
 
     /**
      * @param DeskManager $desk
@@ -68,6 +77,18 @@ final class MediaUsage
             }
         }
 
+        foreach ($this->pages($media) as $settings) {
+            $total++;
+
+            if ($this->access->allows($settings, 'view')) {
+                $rows[] = [
+                    'resource' => $settings->singular(),
+                    'title' => $settings->label(),
+                    'url' => $this->desk->url($settings->slug()),
+                ];
+            }
+        }
+
         return ['total' => $total, 'rows' => array_slice($rows, 0, self::SHOWN)];
     }
 
@@ -98,7 +119,37 @@ final class MediaUsage
             }
         }
 
+        foreach ($files as $media) {
+            if (!isset($used[$media->id]) && $this->pages($media) !== []) {
+                $used[$media->id] = $media;
+            }
+        }
+
         return array_values($used);
+    }
+
+    /**
+     * Get the pages whose settings use a file
+     *
+     * @param Media $media
+     * @return list<SettingsResource>
+     */
+    private function pages(Media $media): array
+    {
+        $this->settings ??= array_map(
+            static fn(SettingsResource $settings): array => [$settings, $settings->form(new Form())->getFields(), $settings->record()->stored()],
+            app(SettingStore::class)->isReady() ? array_values($this->desk->settings()) : []
+        );
+
+        return array_values(array_map(static fn(array $page): SettingsResource => $page[0], array_filter(
+            $this->settings,
+            fn(array $page): bool => array_any($page[1], function (Field $field, string $name) use ($page, $media): bool {
+                $value = Text::plain($page[2][$name] ?? null);
+
+                return $this->isPlaceFor($field, $media->disk)
+                    && ($field instanceof FileField ? $value === $media->path : str_contains($value, Uploads::encode($media->path)));
+            })
+        )));
     }
 
     /**

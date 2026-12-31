@@ -8,6 +8,7 @@ use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\History\Change;
 use Doppar\Desk\History\ChangeLog;
 use Doppar\Desk\Media\MediaLibrary;
+use Doppar\Desk\Pages\SettingStore;
 use Doppar\Desk\Roles\Roles;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Tests\Support\Article;
@@ -110,6 +111,7 @@ abstract class TestCase extends BaseTestCase
         $this->container->instance(Roles::class, new Roles());
         $access = new Access($this->guard, app(Roles::class));
         $this->container->instance(Access::class, $access);
+        $this->container->instance(SettingStore::class, new SettingStore());
         $this->container->instance(ViewStore::class, new ViewStore());
         $this->container->instance(ChangeLog::class, new ChangeLog());
         $desk = (new DeskManager($access))->resources([ArticleResource::class]);
@@ -135,7 +137,7 @@ abstract class TestCase extends BaseTestCase
 
     protected function createTables(): void
     {
-        foreach (['desk_role_user', 'desk_roles', 'desk_media', 'desk_changes', 'article_label', 'articles', 'labels', 'authors', 'desk_views'] as $table) {
+        foreach (['desk_settings', 'desk_role_user', 'desk_roles', 'desk_media', 'desk_changes', 'article_label', 'articles', 'labels', 'authors', 'desk_views'] as $table) {
             $this->pdo->exec("DROP TABLE IF EXISTS {$table}");
         }
 

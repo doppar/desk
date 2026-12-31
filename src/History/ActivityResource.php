@@ -9,6 +9,7 @@ use Doppar\Desk\Grid\Columns\TextColumn;
 use Doppar\Desk\Grid\Filters\Filter;
 use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\Grid\GridQuery;
+use Doppar\Desk\Pages\SettingsResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Text;
@@ -209,6 +210,10 @@ class ActivityResource extends Resource
      */
     private function rows(Resource $resource, array $keys): array
     {
+        if ($resource instanceof SettingsResource) {
+            return [$resource->record()];
+        }
+
         $query = new GridQuery($resource, $resource->getGrid());
 
         return $query->records(array_map($query->castKey(...), $keys), []);
@@ -250,7 +255,7 @@ class ActivityResource extends Resource
     private function followed(): array
     {
         return array_filter(
-            app(DeskManager::class)->all(),
+            [...app(DeskManager::class)->all(), ...app(DeskManager::class)->settings()],
             fn(Resource $resource): bool => !$resource instanceof self && $this->timeline($resource)->isOpen()
         );
     }

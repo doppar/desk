@@ -16,6 +16,8 @@ use Doppar\Desk\Form\Section;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\GridQuery;
+use Doppar\Desk\Pages\ButtonResource;
+use Doppar\Desk\Pages\SettingsResource;
 use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\ChangesRecords;
@@ -101,6 +103,11 @@ class RecordController extends Controller
     public function show(Request $request, string $resource, string $key): Response|JsonResponse
     {
         $source = $this->resource($resource);
+
+        if ($source instanceof SettingsResource) {
+            return redirect($this->desk->url($source->slug()));
+        }
+
         $deleted = $this->desk->deleted($source);
 
         if ($deleted !== null && $this->find($source, $key) === null && $this->find($deleted, $key) !== null) {
@@ -166,7 +173,7 @@ class RecordController extends Controller
             $title = $source->titleOf($fresh);
 
             return [
-                'message' => "{$source->singular()} saved.",
+                'message' => ($source instanceof SettingsResource ? $source->label() : $source->singular()) . ' saved.',
                 'title' => $title,
                 'actions' => $this->questions($source, $fresh),
                 'values' => array_map(static fn(Field $field): mixed => $field->state($field->value($fresh)), $fields),
@@ -362,9 +369,11 @@ class RecordController extends Controller
     {
         $source = $this->resource($resource);
         $key = $this->text($request, 'key');
-        $isAllowed = $key === ''
-            ? $this->access->allows($source, 'create')
-            : $this->access->allows($source, 'update', $this->findOrAbort($source, $key));
+        $isAllowed = match (true) {
+            $source instanceof ButtonResource => $key === '',
+            $key === '' => $this->access->allows($source, 'create'),
+            default => $this->access->allows($source, 'update', $this->findOrAbort($source, $key)),
+        };
 
         if (!$isAllowed) {
             abort(403, 'You do not have access to this page.');

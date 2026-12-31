@@ -343,7 +343,7 @@
     if (!isQuiet) card.box.classList.add('is-loading');
     card.body.setAttribute('aria-busy', 'true');
     try {
-      const response = await fetch(`${schema.url}/${encodeURIComponent(card.name)}?period=${encodeURIComponent(period)}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: card.abort.signal });
+      const response = await fetch(`${schema.widgets || schema.url}/${encodeURIComponent(card.name)}?period=${encodeURIComponent(period)}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: card.abort.signal });
       if (response.status === 401) return void location.reload();
       if (!response.ok) throw new Error(`Request failed: ${response.status}`);
       const data = await response.json();

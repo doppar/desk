@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Roles;
 
 use Doppar\Desk\DeskManager;
+use Doppar\Desk\Page;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Widgets\Board;
 
@@ -29,21 +30,21 @@ final class Catalogue
             return $this->entries;
         }
 
-        $resources = $this->desk->all();
+        $resources = [...array_values($this->desk->all()), ...array_values($this->desk->allPages())];
         $groups = array_flip(['', ...array_keys((array) config('desk.groups', []))]);
-        uasort($resources, static fn(Resource $a, Resource $b): int => [$groups[$a->group() ?? ''] ?? count($groups), $a->group() ?? '', $a->order(), $a->label()]
+        usort($resources, static fn(Resource|Page $a, Resource|Page $b): int => [$groups[$a->group() ?? ''] ?? count($groups), $a->group() ?? '', $a->order(), $a->label()]
             <=> [$groups[$b->group() ?? ''] ?? count($groups), $b->group() ?? '', $b->order(), $b->label()]);
 
         $widgets = $this->desk->board()->abilities();
         $dashboard = $widgets === [] ? [] : [['slug' => Board::SLUG, 'label' => 'Dashboard', 'icon' => 'grid', 'group' => '', 'abilities' => $widgets]];
 
-        return $this->entries = [...$dashboard, ...array_values(array_map(static fn(Resource $resource): array => [
+        return $this->entries = [...$dashboard, ...array_map(static fn(Resource|Page $resource): array => [
             'slug' => $resource->slug(),
             'label' => $resource->label(),
             'icon' => $resource->icon(),
             'group' => $resource->group() ?? '',
             'abilities' => ['view' => 'View'] + $resource->abilities(),
-        ], $resources))];
+        ], $resources)];
     }
 
     /**
