@@ -218,7 +218,7 @@ window.Desk.mount = (form, schema, modal = null) => {
     let sending = null;
     let preview = '';
 
-    const address = () => (state.web ? state.value : preview || (state.value && !state.value.startsWith('desk:') && !isNew ? `${schema.submit}/file?${new URLSearchParams({ name, v: state.value })}` : ''));
+    const address = () => (state.web ? state.value : preview || (state.value && !state.value.startsWith('desk:') && (schema.copied || !isNew) ? `${schema.copied || schema.submit}/file?${new URLSearchParams({ name, v: state.value })}` : ''));
     const forget = () => { if (preview.startsWith('blob:')) URL.revokeObjectURL(preview); preview = ''; };
     const paint = () => {
       box.classList.toggle('is-filled', state.value !== '' || sending !== null);
@@ -381,7 +381,7 @@ window.Desk.mount = (form, schema, modal = null) => {
 
   /* A slug follows its source until somebody writes one */
 
-  const slugs = [...form.querySelectorAll('[data-slug]')].filter((box) => !box.closest('[data-cell]')).map((box) => ({ box, name: box.closest('[data-field]').dataset.field, source: box.dataset.slug, isOwn: box.value !== '' }));
+  const slugs = [...form.querySelectorAll('[data-slug]')].filter((box) => !box.closest('[data-cell]')).map((box) => ({ box, name: box.closest('[data-field]').dataset.field, source: box.dataset.slug, isOwn: box.value !== '' && !schema.copied }));
   const slugOf = (text) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 
   function writeSlugs(name) {
@@ -485,15 +485,21 @@ window.Desk.mount = (form, schema, modal = null) => {
   form.querySelector('[data-dk-submit="again"]')?.addEventListener('click', () => save(true), { signal });
   find('discard')?.addEventListener('click', discard);
   const listed = () => Object.entries(schema.actions).filter(([name]) => !form.querySelector(`[data-dk-do="${CSS.escape(name)}"]`));
+  const duplicate = () => {
+    if (isDirty()) return void toast(say('Save or discard your changes first.'), 'danger');
+    leave(schema.duplicate);
+  };
   find('actions')?.addEventListener('click', (event) => {
     const button = event.currentTarget;
     if (button.classList.contains('is-open')) return void closePop();
-    const pop = openPop(button, [el('div', { class: 'dk-pop__list' }, listed().map(([name, action]) => el('button', {
+    const pop = openPop(button, [el('div', { class: 'dk-pop__list' }, schema.duplicate ? el('button', {
+      type: 'button', class: 'dk-option', onclick: () => { closePop(); duplicate(); },
+    }, el('i', { icon: 'copy' }).firstChild, el('span', {}, say('Duplicate'))) : null, listed().map(([name, action]) => el('button', {
       type: 'button', class: `dk-option${action.danger ? ' is-danger' : ''}`, onclick: () => { closePop(); runAction(name); },
     }, el('i', { icon: action.icon || 'right' }).firstChild, el('span', {}, action.label))))], { label: say('Actions') });
     pop.node.querySelector('button')?.focus();
   });
-  if (find('actions')) find('actions').hidden = listed().length === 0;
+  if (find('actions')) find('actions').hidden = !schema.duplicate && listed().length === 0;
 
   find('history')?.addEventListener('click', () => window.Desk.openHistory({
     url: schema.submit,

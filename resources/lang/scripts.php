@@ -124,6 +124,8 @@ return [
     'Drop a picture here.',
     'Drop files here, paste a picture or choose them.',
     'Drop to upload',
+    'Duplicate',
+    'Duplicate the row',
     'Each code logs you in once when you do not have your phone. You cannot see them again after you close this.',
     'Edit',
     'Edit the row',

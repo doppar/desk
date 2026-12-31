@@ -162,4 +162,14 @@ class PasswordField extends Field
     {
         return false;
     }
+
+    /**
+     * Determine if the copy of a row takes the value over
+     *
+     * @return bool
+     */
+    public function isCopied(): bool
+    {
+        return false;
+    }
 }

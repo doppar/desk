@@ -109,6 +109,18 @@ class Access
     }
 
     /**
+     * Determine if the current user may start a new row from one that exists
+     *
+     * @param Resource $resource
+     * @param Model $record
+     * @return bool
+     */
+    public function mayDuplicate(Resource $resource, Model $record): bool
+    {
+        return $resource->isDuplicable() && $this->allows($resource, 'create') && $this->allows($resource, 'view', $record);
+    }
+
+    /**
      * Determine if the current user may do something that belongs to no resource, such as "dashboard.revenue"
      *
      * @param string $ability

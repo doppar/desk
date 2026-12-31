@@ -33,6 +33,8 @@ class RelatedGrid
 
     protected bool $readOnly = false;
 
+    protected bool $copied = false;
+
     /**
      * @param string $name
      */
@@ -142,6 +144,19 @@ class RelatedGrid
     }
 
     /**
+     * Copy the rows too when the row they belong to is duplicated
+     *
+     * @param bool $copied
+     * @return static
+     */
+    public function copied(bool $copied = true): static
+    {
+        $this->copied = $copied;
+
+        return $this;
+    }
+
+    /**
      * Get the resource that describes the rows
      *
      * @return class-string<Resource>|null
@@ -192,6 +207,16 @@ class RelatedGrid
     public function isReadOnly(): bool
     {
         return $this->readOnly;
+    }
+
+    /**
+     * Determine if the rows are copied with the row they belong to
+     *
+     * @return bool
+     */
+    public function isCopied(): bool
+    {
+        return $this->copied;
     }
 
     /**

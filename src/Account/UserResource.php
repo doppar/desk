@@ -34,6 +34,8 @@ class UserResource extends Resource
 
     protected int $order = 800;
 
+    protected bool $duplicable = false;
+
     public function __construct()
     {
         $this->entity = Users::model()::class;

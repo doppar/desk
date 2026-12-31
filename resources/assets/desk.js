@@ -1575,6 +1575,8 @@
 
   const openHistory = (key) => window.Desk.openHistory({ url: `${schema.url}/record/${encodeURIComponent(key)}`, done: () => { call('refresh'); loadCounts(); } });
 
+  const duplicate = (url) => (schema.modal ? openRecord(url) : location.assign(url));
+
   function openActions(button) {
     const key = button.closest('[data-key]').dataset.key;
     const item = (icon, label, run, danger) => el('button', { type: 'button', class: `dk-option${danger ? ' is-danger' : ''}`, onclick: () => { closePop(); run(); } },
@@ -1584,6 +1586,7 @@
     openPop(button, [el('div', { class: 'dk-pop__list' },
       item('eye', say('Open'), () => call('open', key)),
       page ? item('pencil', say('Edit'), () => page.click()) : null,
+      button.dataset.dkCopy ? item('copy', say('Duplicate'), () => duplicate(button.dataset.dkCopy)) : null,
       button.hasAttribute('data-dk-past') ? item('clock', say('History'), () => openHistory(key)) : null,
       names.map((name) => item(schema.actions[name].danger ? 'trash' : 'right', schema.actions[name].label, () => runAction(name, key), schema.actions[name].danger)))],
     { label: say('Actions') });
@@ -2054,7 +2057,7 @@
   function openKeys() {
     const keys = [
       [['/'], say('Search or type a filter')], [['F'], say('Add a filter')], [['Shift', 'F'], say('Open the advanced filter')], [['S'], say('Sort')], [['D'], say('Rows and columns')], [['J'], say('Next row')], [['K'], say('Previous row')],
-      [['Enter'], say('Open the row')], [['X'], say('Select the row')], [['E'], say('Change the first value of the row')], ...(grid().querySelector('[data-dk-open]') ? [[['Shift', 'E'], say('Edit the row')]] : []), ...(grid().querySelector('[data-dk-new]') ? [[['N'], say('Create a new row')]] : []),
+      [['Enter'], say('Open the row')], [['X'], say('Select the row')], [['E'], say('Change the first value of the row')], ...(grid().querySelector('[data-dk-open]') ? [[['Shift', 'E'], say('Edit the row')]] : []), ...(grid().querySelector('[data-dk-copy]:not([data-dk-copy=""])') ? [[['Shift', 'D'], say('Duplicate the row')]] : []), ...(grid().querySelector('[data-dk-new]') ? [[['N'], say('Create a new row')]] : []),
       [['←', '→'], say('Previous or next page')], [[/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl', 'K'], say('Search everything or go to a page')], [['Esc'], say('Close or clear')],
     ];
     openModal({
@@ -2137,6 +2140,7 @@
       x: () => row && toggleRow(row.dataset.key),
       n: () => grid().querySelector('[data-dk-new]')?.click(),
       E: () => row?.querySelector('[data-dk-open]')?.click(),
+      D: () => { const url = row?.querySelector('[data-dk-copy]')?.dataset.dkCopy; if (url) duplicate(url); },
       e: () => row?.querySelector('[data-dk-edit]') && openEditor(row.querySelector('[data-dk-edit]')),
       Enter: () => row && call('open', row.dataset.key),
     };
@@ -2165,7 +2169,7 @@
     const hit = (name) => event.target.closest(name);
     let target;
 
-    if (schema.modal && (target = hit(schema.pages ? '[data-dk-new]' : '[data-dk-new], [data-dk-open]')) && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    if (schema.modal && (target = hit(schema.pages ? '[data-dk-new], [data-dk-twin]' : '[data-dk-new], [data-dk-open], [data-dk-twin]')) && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
       openRecord(target.href);
     } else if ((target = hit('[data-dk-attach]'))) openRecord(target.dataset.dkAttach);

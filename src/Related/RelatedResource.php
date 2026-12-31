@@ -22,6 +22,8 @@ final class RelatedResource extends Resource
 {
     private const PER_PAGE = 10;
 
+    private const CHUNK = 200;
+
     private readonly string $type;
 
     private readonly string $foreignKey;
@@ -184,6 +186,26 @@ final class RelatedResource extends Resource
     public function icon(): string
     {
         return $this->child->icon();
+    }
+
+    /**
+     * Determine if people may start a new row from one that exists
+     *
+     * @return bool
+     */
+    public function isDuplicable(): bool
+    {
+        return $this->child->isDuplicable();
+    }
+
+    /**
+     * Determine if the rows are copied with the row they belong to
+     *
+     * @return bool
+     */
+    public function isCopied(): bool
+    {
+        return $this->definition->isCopied();
     }
 
     /**
@@ -404,6 +426,45 @@ final class RelatedResource extends Resource
     public function link(Model $record): void
     {
         $this->follow([$record], true, fn() => $this->connect($record));
+    }
+
+    /**
+     * Give the copy of the row what this relation holds, as far as the current user may do that
+     *
+     * @param self $target
+     * @param \Closure(Model): Model $copy
+     * @param \Closure(Model, Model): mixed $saved
+     * @return void
+     */
+    public function copyTo(self $target, \Closure $copy, \Closure $saved): void
+    {
+        if (!$this->isPivot() && !$this->access->allows($this->child, 'create')) {
+            return;
+        }
+
+        $keys = array_map(static fn(Model $row): ?string => $row->getKey(), array_values($this->query()->select([$this->keyName()])->get()->all()));
+        sort($keys, SORT_NATURAL);
+
+        foreach (array_chunk($keys, self::CHUNK) as $some) {
+            $rows = array_filter(
+                array_values($this->child->query()->whereIn($this->keyName(), $some)->orderBy($this->keyName())->get()->all()),
+                fn(Model $row): bool => $this->access->allows($this->child, 'view', $row)
+            );
+
+            if ($this->isPivot()) {
+                $target->relation()->link(array_map(static fn(Model $row): ?string => $row->getKey(), array_values($rows)));
+
+                continue;
+            }
+
+            foreach ($rows as $row) {
+                $new = $target->pointAt($copy($row), $target->record->{$target->localKey});
+                app(Recorder::class)->follow($this->child, $new, function () use ($new, $row, $saved): void {
+                    $this->save($new);
+                    $saved($new, $row);
+                }, 'Duplicate');
+            }
+        }
     }
 
     /**

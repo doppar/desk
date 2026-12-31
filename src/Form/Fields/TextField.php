@@ -8,6 +8,8 @@ use Phaseolies\Database\Entity\Model;
 
 class TextField extends Field
 {
+    private const COPIES = 100;
+
     protected string $kind = 'text';
 
     protected ?int $max = null;
@@ -204,5 +206,44 @@ class TextField extends Field
         return $address === null
             ? $html
             : '<a class="dk-link" href="' . Text::escape($address) . '"' . ($this->kind === 'url' ? ' target="_blank" rel="noopener noreferrer"' : '') . ">{$html}</a>";
+    }
+
+    /**
+     * Get the value that the copy of a row starts with
+     *
+     * @param Model $original
+     * @return string|list<string>
+     */
+    public function copy(Model $original): string|array
+    {
+        $text = $this->line($this->value($original));
+
+        return $this->isUnique() && $this->kind === 'text' && $text !== '' ? $this->freeText($original, $text) : parent::copy($original);
+    }
+
+    /**
+     * Get a text like "Name (copy 2)" that no other row has
+     *
+     * @param Model $original
+     * @param string $text
+     * @return string
+     */
+    private function freeText(Model $original, string $text): string
+    {
+        $isSlug = $this->source !== null || preg_match('/^[a-z0-9]+([-_][a-z0-9]+)+$/D', $text) === 1;
+        $first = $isSlug ? '-copy' : ' ' . Words::of('(copy)');
+        $other = static fn(int|string $number): string => $isSlug ? "-copy-{$number}" : ' ' . Words::of('(copy :number)', ['number' => $number]);
+        $later = str_replace('0', '\d+', preg_quote($other(0), '/'));
+        $base = (string) preg_replace('/(' . preg_quote($first, '/') . "|{$later})\$/Du", '', $text);
+        $base = $base === '' ? $text : $base;
+        $texts = array_map(function (int $number) use ($first, $other, $base): string {
+            $end = $number === 1 ? $first : $other($number);
+
+            return ($this->max === null ? $base : rtrim(mb_substr($base, 0, max(0, $this->max - mb_strlen($end))))) . $end;
+        }, range(1, self::COPIES));
+        $rows = $original->newQuery()->withoutSoftDeleteScope()->select([$this->name])->whereIn($this->name, $texts)->get()->all();
+        $taken = array_map(fn(Model $row): string => mb_strtolower(Text::plain($row->{$this->name})), $rows);
+
+        return array_find($texts, static fn(string $free): bool => !in_array(mb_strtolower($free), $taken, true)) ?? '';
     }
 }

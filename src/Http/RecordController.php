@@ -4,6 +4,7 @@ namespace Doppar\Desk\Http;
 
 use Doppar\Desk\Deleted\DeletedResource;
 use Doppar\Desk\Form\ChangedMeanwhile;
+use Doppar\Desk\Form\Duplicator;
 use Doppar\Desk\Form\Fields\Field;
 use Doppar\Desk\Form\Fields\FileField;
 use Doppar\Desk\Form\Fields\HiddenField;
@@ -47,21 +48,7 @@ class RecordController extends Controller
         $source = $this->resource($resource);
         $form = $this->creatableForm($source);
 
-        if ($this->text($request, 'modal') !== '') {
-            return $this->modal($source, $form, null);
-        }
-
-        return $this->page('desk::record', [
-            'title' => Words::of('New :name', ['name' => Words::inside($source->singular())]),
-            'source' => $source,
-            'record' => null,
-            'form' => $form,
-            'fields' => $form->getFieldsFor(true),
-            'values' => array_map(static fn(Field $field): string|array => $field->initial(), $form->getFieldsFor(true)),
-            'details' => [],
-            'schema' => $this->schema($source, null),
-            ...$this->relatedGrids($request, [], array_values($form->getFieldsFor(true))),
-        ]);
+        return $this->newForm($request, $source, $form);
     }
 
     /**
@@ -74,22 +61,38 @@ class RecordController extends Controller
     public function store(Request $request, string $resource): JsonResponse
     {
         $source = $this->resource($resource);
-        $form = $this->creatableForm($source);
 
-        return $this->answer(function () use ($request, $source, $form): array {
-            $record = (new FormWriter($form, resource: $source))->save(
-                $source->newRecord(),
-                $this->body($request)['values'],
-                created: $source instanceof RelatedResource ? $source->link(...) : null
-            );
-            $canOpen = $this->find($source, (string) $record->getKey()) !== null && $this->access->allows($source, 'view', $record);
+        return $this->insert($request, $source, $this->creatableForm($source));
+    }
 
-            return [
-                'message' => "{$source->singular()} created.",
-                'key' => (string) $record->getKey(),
-                'url' => $canOpen ? $this->desk->recordUrl($source, $record) : $this->desk->resourceUrl($source),
-            ];
-        });
+    /**
+     * Show the form of a new row that starts from another one
+     *
+     * @param Request $request
+     * @param string $resource
+     * @param string $key
+     * @return Response|JsonResponse
+     */
+    public function duplicate(Request $request, string $resource, string $key): Response|JsonResponse
+    {
+        [$source, $form, $original] = $this->duplicable($resource, $key);
+
+        return $this->newForm($request, $source, $form, $original);
+    }
+
+    /**
+     * Create a row that started from another one
+     *
+     * @param Request $request
+     * @param string $resource
+     * @param string $key
+     * @return JsonResponse
+     */
+    public function storeCopy(Request $request, string $resource, string $key): JsonResponse
+    {
+        [$source, $form, $original] = $this->duplicable($resource, $key);
+
+        return $this->insert($request, $source, $form, $original);
     }
 
     /**
@@ -333,6 +336,127 @@ class RecordController extends Controller
     }
 
     /**
+     * Get what is needed to duplicate a row, when the current user may do that
+     *
+     * @param string $resource
+     * @param string $key
+     * @return array{0: Resource, 1: Form, 2: Model}
+     */
+    private function duplicable(string $resource, string $key): array
+    {
+        $source = $this->resource($resource);
+        $form = $this->creatableForm($source);
+        $original = $this->findOrAbort($source, $key);
+
+        if (!$this->access->mayDuplicate($source, $original)) {
+            throw HttpException::fromStatusCode(403, Words::of('You cannot duplicate this row.'));
+        }
+
+        return [$source, $form, $original];
+    }
+
+    /**
+     * Show the form of a new row, on a page or in a modal
+     *
+     * @param Request $request
+     * @param Resource $source
+     * @param Form $form
+     * @param Model|null $original
+     * @return Response|JsonResponse
+     */
+    private function newForm(Request $request, Resource $source, Form $form, ?Model $original = null): Response|JsonResponse
+    {
+        if ($this->text($request, 'modal') !== '') {
+            return $this->modal($source, $form, null, $original);
+        }
+
+        $fields = $form->getFieldsFor(true);
+
+        return $this->page('desk::record', [
+            'title' => $this->newTitle($source, $original),
+            'source' => $source,
+            'record' => null,
+            'form' => $form,
+            'fields' => $fields,
+            'values' => $this->newValues($source, $form, $original),
+            'details' => [],
+            'schema' => $this->schema($source, null, $original),
+            ...$this->relatedGrids($request, [], array_values($fields)),
+        ]);
+    }
+
+    /**
+     * Save a new row
+     *
+     * @param Request $request
+     * @param Resource $source
+     * @param Form $form
+     * @param Model|null $original
+     * @return JsonResponse
+     */
+    private function insert(Request $request, Resource $source, Form $form, ?Model $original = null): JsonResponse
+    {
+        $duplicator = $original === null ? null : new Duplicator($source, $original, $form, $this->desk, $this->access);
+
+        return $this->answer(function () use ($request, $source, $form, $duplicator): array {
+            try {
+                $record = (new FormWriter($form, resource: $source, action: $duplicator === null ? '' : 'Duplicate'))->save(
+                    $source->newRecord(),
+                    $this->body($request)['values'],
+                    created: static function (Model $record) use ($source, $duplicator): void {
+                        if ($source instanceof RelatedResource) {
+                            $source->link($record);
+                        }
+
+                        $duplicator?->finish($record);
+                    }
+                );
+            } catch (\Throwable $exception) {
+                $duplicator?->undo();
+
+                throw $exception;
+            }
+
+            $canOpen = $this->find($source, (string) $record->getKey()) !== null && $this->access->allows($source, 'view', $record);
+
+            return [
+                'message' => "{$source->singular()} created.",
+                'key' => (string) $record->getKey(),
+                'url' => $canOpen ? $this->desk->recordUrl($source, $record) : $this->desk->resourceUrl($source),
+            ];
+        });
+    }
+
+    /**
+     * Get the title of the form of a new row
+     *
+     * @param Resource $source
+     * @param Model|null $original
+     * @return string
+     */
+    private function newTitle(Resource $source, ?Model $original): string
+    {
+        return $original === null
+            ? Words::of('New :name', ['name' => Words::inside($source->singular())])
+            : Words::of('Duplicate :title', ['title' => $source->titleOf($original)]);
+    }
+
+    /**
+     * Get the values that a new row starts with
+     *
+     * @param Resource $source
+     * @param Form $form
+     * @param Model|null $original
+     * @return array<string, string|list<string>>
+     */
+    private function newValues(Resource $source, Form $form, ?Model $original): array
+    {
+        return $original === null
+            ? array_map(static fn(Field $field): string|array => $field->initial(), $form->getFieldsFor(true))
+            : (new Duplicator($source, $original, $form, $this->desk, $this->access))->values();
+    }
+
+    /**
      * Describe the related rows under a page, and every field that the page can show
      *
      * @param Request $request
@@ -372,21 +496,22 @@ class RecordController extends Controller
      * @param Resource $source
      * @param Form $form
      * @param Model|null $record
+     * @param Model|null $original
      * @return JsonResponse
      */
-    private function modal(Resource $source, Form $form, ?Model $record): JsonResponse
+    private function modal(Resource $source, Form $form, ?Model $record, ?Model $original = null): JsonResponse
     {
         $isNew = $record === null;
-        $values = array_map(static fn(Field $field): string|array => $isNew ? $field->initial() : $field->value($record), $form->getFieldsFor($isNew));
+        $values = $isNew ? $this->newValues($source, $form, $original) : array_map(static fn(Field $field): string|array => $field->value($record), $form->getFieldsFor(false));
         $sections = $form->getSections();
         usort($sections, static fn(Section $one, Section $other): int => $one->isAside() <=> $other->isAside());
 
         return $this->json([
-            'title' => $isNew ? Words::of('New :name', ['name' => Words::inside($source->singular())]) : $source->titleOf($record),
+            'title' => $isNew ? $this->newTitle($source, $original) : $source->titleOf($record),
             'submit' => $isNew ? Words::of('Create :name', ['name' => Words::inside($source->singular())]) : Words::of('Save changes'),
             'size' => $form->getModal() ?? 'lg',
             'html' => implode('', array_map(static fn(Section $section): string => $section->html($values, $isNew), $sections)),
-            'schema' => $this->schema($source, $record) + ['versions' => $isNew ? (object) [] : (new FormWriter($form))->versions($record)],
+            'schema' => $this->schema($source, $record, $original) + ['versions' => $isNew ? (object) [] : (new FormWriter($form))->versions($record)],
         ]);
     }
 
@@ -478,14 +603,17 @@ class RecordController extends Controller
      *
      * @param Resource $source
      * @param Model|null $record
+     * @param Model|null $original
      * @return array<string, mixed>
      */
-    private function schema(Resource $source, ?Model $record): array
+    private function schema(Resource $source, ?Model $record, ?Model $original = null): array
     {
         return [
             'record' => $record === null ? '' : (string) $record->getKey(),
             'url' => $this->desk->resourceUrl($source),
-            'submit' => $this->desk->recordUrl($source, $record),
+            'submit' => $original === null ? $this->desk->recordUrl($source, $record) : $this->desk->duplicateUrl($source, $original),
+            'copied' => $original === null ? '' : $this->desk->recordUrl($source, $original),
+            'duplicate' => $record !== null && !$source->getForm()->isEmpty() && $this->access->mayDuplicate($source, $record) ? $this->desk->duplicateUrl($source, $record) : '',
             'actions' => $record === null ? (object) [] : $this->questions($source, $record),
             'history' => $record !== null && $this->hasHistory($source, $record),
         ];

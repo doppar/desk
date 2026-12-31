@@ -151,4 +151,15 @@ class NumberField extends TextField
 
         return Text::escape($sign . $this->prefix . Words::number(abs($text + 0), $decimals) . $this->suffix);
     }
+
+    /**
+     * Get the value that the copy of a row starts with
+     *
+     * @param Model $original
+     * @return string|list<string>
+     */
+    public function copy(Model $original): string|array
+    {
+        return Field::copy($original);
+    }
 }

@@ -35,6 +35,8 @@ class FileField extends Field implements TakesFiles
 
     private ?string $revived = null;
 
+    private string $original = '';
+
     /**
      * Set which types of files are accepted, by their extension
      *
@@ -236,7 +238,7 @@ class FileField extends Field implements TakesFiles
     {
         $value = $this->line($value);
 
-        if ($value === '' || $value === $this->revived || $value === ($record->getKey() === null ? $this->initial() : $this->value($record))) {
+        if ($value === '' || $value === $this->revived || $value === $this->original || $value === ($record->getKey() === null ? $this->initial() : $this->value($record))) {
             return null;
         }
 
@@ -267,6 +269,8 @@ class FileField extends Field implements TakesFiles
             $value = $this->stored = Uploads::publish($value, $this->disk, $this->directory);
         } elseif (str_starts_with($value, MediaLibrary::PREFIX)) {
             $value = $this->library()->picked($value, $this->disk)->path ?? throw new \RuntimeException(Words::of('The file is gone. Choose it again.'));
+        } elseif ($isNew && $value !== '' && $value === $this->original) {
+            $value = $this->duplicate($value);
         }
 
         parent::fill($record, $value, $isNew);
@@ -382,9 +386,7 @@ class FileField extends Field implements TakesFiles
      */
     private function remove(string $path, Model $record): void
     {
-        $isOwn = !$this->keepsFiles && $this->directory !== '' && str_starts_with($path, "{$this->directory}/");
-
-        if (!$isOwn || $this->pathTo($path) === null) {
+        if ($this->keepsFiles || !$this->isOwn($path) || $this->pathTo($path) === null) {
             return;
         }
 
@@ -542,5 +544,58 @@ class FileField extends Field implements TakesFiles
     public function isWide(): bool
     {
         return true;
+    }
+
+    /**
+     * Accept the file of another row, which gets a copy of it
+     *
+     * @param Model $original
+     * @return void
+     */
+    public function copyFrom(Model $original): void
+    {
+        $this->original = $this->line($this->copy($original));
+    }
+
+    /**
+     * Get the value that the copy of a row starts with
+     *
+     * @param Model $original
+     * @return string|list<string>
+     */
+    public function copy(Model $original): string|array
+    {
+        $value = $this->line($this->value($original));
+
+        return $this->isAddress($value) || $this->pathTo($value) !== null ? $value : '';
+    }
+
+    /**
+     * Copy a stored file, unless it belongs to the media library or to another place
+     *
+     * @param string $path
+     * @return string
+     */
+    private function duplicate(string $path): string
+    {
+        if ($this->isAddress($path) || !$this->isOwn($path) || $this->library()->owns($this->disk, $path)) {
+            return $path;
+        }
+
+        $source = $this->pathTo($path) ?? throw new \RuntimeException(Words::of('The file is gone. Choose it again.'));
+        $name = (string) preg_replace('/-[0-9a-f]{12}(?=\.[a-z0-9]+$)/D', '', basename($path));
+
+        return $this->stored = Uploads::store($source, $name, $this->disk, $this->directory);
+    }
+
+    /**
+     * Determine if a file is in the folder of the field
+     *
+     * @param string $path
+     * @return bool
+     */
+    private function isOwn(string $path): bool
+    {
+        return $this->directory !== '' && str_starts_with($path, "{$this->directory}/");
     }
 }

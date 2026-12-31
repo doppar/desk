@@ -210,6 +210,18 @@ class DeskManager
     }
 
     /**
+     * Get the address of the form that starts from a row
+     *
+     * @param Resource $resource
+     * @param Model $record
+     * @return string
+     */
+    public function duplicateUrl(Resource $resource, Model $record): string
+    {
+        return $this->recordUrl($resource, $record) . '/duplicate';
+    }
+
+    /**
      * Get the address of a resource or of something in it
      *
      * @param Resource $resource
