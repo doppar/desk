@@ -25,9 +25,10 @@ class ButtonController extends Controller
      *
      * @param string $resource
      * @param string $name
+     * @param string $team
      * @return JsonResponse
      */
-    public function show(string $resource, string $name): JsonResponse
+    public function show(string $resource, string $name, string $team = ''): JsonResponse
     {
         $page = $this->ownPage($resource);
         $button = $this->button($page, $name);
@@ -52,9 +53,10 @@ class ButtonController extends Controller
      * @param Request $request
      * @param string $resource
      * @param string $name
+     * @param string $team
      * @return JsonResponse
      */
-    public function run(Request $request, string $resource, string $name): JsonResponse
+    public function run(Request $request, string $resource, string $name, string $team = ''): JsonResponse
     {
         $page = $this->ownPage($resource);
         $button = $this->button($page, $name);

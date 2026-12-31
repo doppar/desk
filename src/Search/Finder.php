@@ -20,6 +20,8 @@ use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Like;
 use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Switcher;
+use Doppar\Desk\Teams\Teams;
 use Phaseolies\Auth\Authable;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
@@ -78,6 +80,12 @@ class Finder
 
         if ($this->access->user() instanceof Authable && Feature::Profile->isOn()) {
             $pages[] = $this->place(Words::of('Go to'), Words::of('Settings'), 'settings', $this->desk->url('account'), 'settings account profile password');
+        }
+
+        foreach (app(Teams::class)->isOn() ? app(Switcher::class)->find()['teams'] : [] as $team) {
+            if (!$team['isOpen']) {
+                $pages[] = $this->place(Words::of('Switch to'), $team['name'], 'building', $team['url']);
+            }
         }
 
         return [...$pages, ...$forms];
@@ -176,7 +184,7 @@ class Finder
         }
 
         $query = (new Compiler([], $columns))->apply(
-            $resource->query(),
+            $resource->records(),
             new ParsedFilter(new AllOf(array_map(static fn(string $word): Phrase => new Phrase($word), $words)))
         );
         $title = $resource->titleColumn();

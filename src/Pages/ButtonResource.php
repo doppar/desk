@@ -35,7 +35,7 @@ final class ButtonResource extends SettingsResource
     public function form(Form $form): Form
     {
         $form = $this->button->getForm();
-        self::check($form);
+        self::check($form, true);
 
         return $form;
     }

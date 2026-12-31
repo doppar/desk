@@ -9,6 +9,10 @@ use Doppar\Desk\Page;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Roles\Role;
 use Doppar\Desk\Roles\Roles;
+use Doppar\Desk\Teams\Boundary;
+use Doppar\Desk\Teams\MemberResource;
+use Doppar\Desk\Teams\Members;
+use Doppar\Desk\Teams\Teams;
 use Phaseolies\Auth\Authable;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Support\Facades\Auth;
@@ -53,7 +57,76 @@ class Access
             return false;
         }
 
-        return $this->guard->allows($ability) || (!$this->isDefined($ability) && $this->roles->has($this->user()));
+        return $this->guard->allows($ability) || (!$this->isDefined($ability) && ($this->roles->has($this->user()) || $this->mayJoin()));
+    }
+
+    /**
+     * Determine if the current user may open the panel to work in a company or to create one
+     *
+     * @return bool
+     */
+    protected function mayJoin(): bool
+    {
+        $user = $this->user();
+
+        return $user instanceof Authable && app(Teams::class)->isOn()
+            && ($this->mayRegisterTeam() || app(Members::class)->has($user) || app(Members::class)->isInvited($user));
+    }
+
+    /**
+     * Determine if people may create a company themselves
+     *
+     * @return bool
+     */
+    protected function mayRegisterTeam(): bool
+    {
+        return filter_var(config('desk.teams.registration', false), FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
+     * Determine if the current user may create a company
+     *
+     * @return bool
+     */
+    public function mayCreateTeam(): bool
+    {
+        return app(Teams::class)->isOn() && $this->user() instanceof Model && ($this->mayRegisterTeam() || $this->managesTeams());
+    }
+
+    /**
+     * Determine if the current user may open every company and change what they share
+     *
+     * @return bool
+     */
+    public function managesTeams(): bool
+    {
+        $ability = config('desk.teams.ability', 'manageTeams');
+
+        return $this->user() !== null && app(Teams::class)->isOn() && (is_string($ability) && $ability !== '' && $this->isDefined($ability)
+            ? $this->guard->allows($ability)
+            : $this->roles->isAdministratorEverywhere($this->user()));
+    }
+
+    /**
+     * Determine if the current user may open a company
+     *
+     * @param Model $team
+     * @return bool
+     */
+    public function mayOpenTeam(Model $team): bool
+    {
+        return $this->managesTeams() || app(Members::class)->has($this->user(), $team);
+    }
+
+    /**
+     * Determine if the roles for the whole panel allow something
+     *
+     * @param string $permission
+     * @return bool
+     */
+    public function isGrantedEverywhere(string $permission): bool
+    {
+        return $this->roles->isActive() && $this->roles->grantsEverywhere($this->user(), $permission);
     }
 
     /**
@@ -81,7 +154,7 @@ class Access
      */
     public function allows(Resource $resource, string $action, ?Model $record = null): bool
     {
-        if (!$this->canOpen() || !$resource->permits($action)) {
+        if (!$this->canOpen() || !$resource->permits($action) || !app(Boundary::class)->permits($resource, $action, $record)) {
             return false;
         }
 
@@ -250,6 +323,10 @@ class Access
      */
     protected function policy(Resource $resource): object|string|null
     {
+        if ($resource->origin() instanceof MemberResource) {
+            return null;
+        }
+
         foreach ($this->guard->policies() as $entity => $policy) {
             if (is_a($resource->entity(), (string) $entity, true)) {
                 return $policy;

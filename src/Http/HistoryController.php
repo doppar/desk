@@ -40,9 +40,10 @@ class HistoryController extends Controller
      * @param Request $request
      * @param string $resource
      * @param string $key
+     * @param string $team
      * @return JsonResponse
      */
-    public function show(Request $request, string $resource, string $key): JsonResponse
+    public function show(Request $request, string $resource, string $key, string $team = ''): JsonResponse
     {
         $source = $this->resource($resource);
         $record = $this->findOrAbort($source, $key);
@@ -57,9 +58,10 @@ class HistoryController extends Controller
      * @param Request $request
      * @param string $resource
      * @param string $key
+     * @param string $team
      * @return JsonResponse
      */
-    public function undo(Request $request, string $resource, string $key): JsonResponse
+    public function undo(Request $request, string $resource, string $key, string $team = ''): JsonResponse
     {
         $source = $this->resource($resource);
         $record = $this->findOrAbort($source, $key);

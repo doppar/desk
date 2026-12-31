@@ -12,6 +12,7 @@ use Doppar\Desk\History\History;
 use Doppar\Desk\Page;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Teams;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 
@@ -46,8 +47,8 @@ class SettingsResource extends Resource
     public function record(): Setting
     {
         $fields = $this->form(new Form())->getFields();
-        $found = $this->query()->first();
-        $record = $found instanceof Setting ? $found : new Setting(['page' => $this->slug()]);
+        $found = $this->records()->first();
+        $record = $found instanceof Setting ? $found : new Setting(['page' => $this->key()]);
 
         return $record->describe($fields)->fallBackTo($this->defaults());
     }
@@ -116,12 +117,13 @@ class SettingsResource extends Resource
      * Prepare the fields, and refuse those that need a table of their own
      *
      * @param Form $form
+     * @param bool $takesRoles
      * @return void
      */
-    protected static function check(Form $form): void
+    protected static function check(Form $form, bool $takesRoles = false): void
     {
         foreach ($form->getFields() as $name => $field) {
-            if ($field instanceof RelationField || $field instanceof RolesField) {
+            if ($field instanceof RelationField || ($field instanceof RolesField && !$takesRoles)) {
                 throw new \LogicException("The field \"{$name}\" needs a row with relations, which a page does not have. Use a SelectField with options instead.");
             }
 
@@ -153,7 +155,27 @@ class SettingsResource extends Resource
      */
     public function query(): Builder
     {
-        return parent::query()->where('page', $this->slug());
+        return parent::query()->where('page', $this->key());
+    }
+
+    /**
+     * Get the name that the settings are kept under, which is another one in every company
+     *
+     * @return string
+     */
+    public function key(): string
+    {
+        return $this->isShared() ? $this->slug() : app(Teams::class)->scoped($this->slug());
+    }
+
+    /**
+     * Determine if every company has the same settings
+     *
+     * @return bool
+     */
+    public function isShared(): bool
+    {
+        return $this->page->isShared();
     }
 
     /**

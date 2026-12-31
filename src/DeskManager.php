@@ -20,9 +20,15 @@ use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Roles\RoleResource;
 use Doppar\Desk\Roles\Roles;
 use Doppar\Desk\Support\Access;
+use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Boundary;
+use Doppar\Desk\Teams\InvitationResource;
+use Doppar\Desk\Teams\MemberResource;
+use Doppar\Desk\Teams\MembersPage;
+use Doppar\Desk\Teams\TeamResource;
+use Doppar\Desk\Teams\Teams;
 use Doppar\Desk\Widgets\Board;
 use Doppar\Desk\Widgets\StarterDashboard;
-use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Http\Exceptions\HttpException;
 
@@ -31,6 +37,13 @@ class DeskManager
     private const RESERVED = [
         'account', 'assets', 'dashboard', 'forgot-password', 'inbox', 'language', 'login', 'logout',
         'register', 'reset-password', 'search', 'two-factor', 'verify-email',
+    ];
+
+    private const TEAMS = ['invitation', 'new-team', 'switch', 'team'];
+
+    private const OUTSIDE = [
+        'invitation', 'new-team', 'team',
+        'assets', 'forgot-password', 'language', 'login', 'logout', 'register', 'reset-password', 'two-factor', 'verify-email',
     ];
 
     /**
@@ -182,7 +195,24 @@ class DeskManager
      */
     public function url(string $path = ''): string
     {
-        return rtrim('/' . trim((string) config('desk.path', 'desk'), '/') . '/' . ltrim($path, '/'), '/');
+        $path = ltrim($path, '/');
+        $team = in_array(strtok($path, '/?'), self::OUTSIDE, true) ? null : app(Teams::class)->current();
+
+        return $team === null
+            ? rtrim('/' . trim((string) config('desk.path', 'desk'), '/') . "/{$path}", '/')
+            : $this->teamUrl($team, $path);
+    }
+
+    /**
+     * Get the address of a company or of something in it
+     *
+     * @param Model $team
+     * @param string $path
+     * @return string
+     */
+    public function teamUrl(Model $team, string $path = ''): string
+    {
+        return rtrim($this->url(Teams::PATH) . '/' . rawurlencode(app(Teams::class)->addressOf($team)) . "/{$path}", '/');
     }
 
     /**
@@ -194,7 +224,11 @@ class DeskManager
      */
     public function recordUrl(Resource $resource, ?Model $record = null): string
     {
-        return $this->resourceUrl($resource, $record === null ? 'create' : 'record/' . rawurlencode((string) $record->getKey()));
+        $path = $record === null ? 'create' : 'record/' . rawurlencode((string) $record->getKey());
+
+        return $record !== null && app(Boundary::class)->isTeam($resource) && !str_contains($resource->path(), ':')
+            ? $this->teamUrl($record, "{$resource->slug()}/{$path}")
+            : $this->resourceUrl($resource, $path);
     }
 
     /**
@@ -240,7 +274,8 @@ class DeskManager
      */
     public function visible(): array
     {
-        $resources = array_filter($this->all(), fn(Resource $resource): bool => $this->access->allows($resource, 'view'));
+        $resources = array_filter($this->all(), fn(Resource $resource): bool => $this->access->allows($resource, 'view')
+            && (!app(Boundary::class)->isTeam($resource) || $this->access->managesTeams()));
         uasort($resources, static fn(Resource $a, Resource $b): int => [$a->order(), $a->label()] <=> [$b->order(), $b->label()]);
 
         return $resources;
@@ -366,6 +401,7 @@ class DeskManager
             $this->addRoles();
             $this->addMedia();
             $this->addActivity();
+            $this->addTeams();
             $this->checkPages();
         }
 
@@ -454,7 +490,7 @@ class DeskManager
         $slug = $page->slug();
         $other = $this->pages[$slug] ?? null;
 
-        if ($slug === '' || in_array($slug, self::RESERVED, true) || preg_match('/[.:\/]/', $slug) === 1 || ($other !== null && $other::class !== $page::class)) {
+        if ($slug === '' || in_array($slug, self::RESERVED, true) || $this->isTeamAddress($slug) || preg_match('/[.:\/]/', $slug) === 1 || ($other !== null && $other::class !== $page::class)) {
             throw new \LogicException("The page [" . $page::class . "] cannot use the address \"{$slug}\". Give it another \$slug.");
         }
 
@@ -468,6 +504,10 @@ class DeskManager
      */
     protected function checkPages(): void
     {
+        foreach (array_filter($this->resources, fn(Resource $resource): bool => $this->isTeamAddress($resource->slug())) as $slug => $resource) {
+            throw new \LogicException("The resource [" . $resource::class . "] cannot use the address \"{$slug}\". Give it another \$slug.");
+        }
+
         foreach (array_intersect_key($this->pages, $this->resources) as $slug => $page) {
             throw new \LogicException("The page [" . $page::class . "] and the resource [" . $this->resources[$slug]::class . "] both use the address \"{$slug}\". Give one of them another \$slug.");
         }
@@ -526,7 +566,7 @@ class DeskManager
      */
     public function isOwn(Resource $resource): bool
     {
-        return !in_array($resource::class, [UserResource::class, RoleResource::class, MediaResource::class, ActivityResource::class], true);
+        return !in_array($resource::class, [UserResource::class, RoleResource::class, MediaResource::class, ActivityResource::class, TeamResource::class, MemberResource::class, InvitationResource::class], true);
     }
 
     /**
@@ -586,6 +626,43 @@ class DeskManager
     }
 
     /**
+     * Add the companies, their members and their invitations, when the panel has several companies
+     *
+     * @return void
+     */
+    protected function addTeams(): void
+    {
+        $teams = app(Teams::class);
+
+        if (!$teams->isOn()) {
+            return;
+        }
+
+        if (!array_any($this->resources, static fn(Resource $resource): bool => $resource->entity() === $teams->entity())) {
+            $resource = new TeamResource();
+            $this->resources[$resource->slug()] ??= $resource;
+        }
+
+        foreach ([new MemberResource(), new InvitationResource()] as $resource) {
+            $this->resources[$resource->slug()] ??= $resource;
+        }
+
+        $page = new MembersPage();
+        $this->pages[$page->slug()] ??= $page;
+    }
+
+    /**
+     * Determine if an address belongs to the companies themselves
+     *
+     * @param string $slug
+     * @return bool
+     */
+    private function isTeamAddress(string $slug): bool
+    {
+        return in_array($slug, self::TEAMS, true) && app(Teams::class)->isOn();
+    }
+
+    /**
      * Find the rows of a relation by their address, such as "posts:5:comments"
      *
      * @param string $path
@@ -628,7 +705,7 @@ class DeskManager
         $record->{$name}();
         $entity = Related::entity($record);
         $class = $definition->getResource();
-        $child = array_find($this->all(), static fn(Resource $resource): bool => !$resource instanceof MediaResource
+        $child = array_find($this->all(), static fn(Resource $resource): bool => !$resource instanceof MediaResource && !$resource instanceof MemberResource
             && ($class === null ? $resource->entity() === $entity::class : $resource::class === $class));
 
         if ($child === null) {

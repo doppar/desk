@@ -12,6 +12,7 @@ use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\ChangesRecords;
 use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Boundary;
 use Phaseolies\Database\Entity\Model;
 
 final class FormWriter
@@ -87,7 +88,10 @@ final class FormWriter
                 $field->undo();
             }
 
-            throw $exception;
+            $isRefused = $exception instanceof \PDOException || $exception->getPrevious() instanceof \PDOException;
+            $taken = $isRefused ? array_filter($written, fn(Field $field): bool => $this->isTaken($field, $given[$field->getName()], $record, $isNew, true)) : [];
+
+            throw $taken === [] ? $exception : new InvalidForm(array_map(static fn(): string => Words::of('This is already in use.'), $taken));
         }
 
         foreach ($files as $field) {
@@ -211,11 +215,18 @@ final class FormWriter
      */
     private function write(Model $record, array $fields, array $values, bool $isNew): void
     {
+        $boundary = app(Boundary::class);
+
         foreach ($fields as $name => $field) {
             $field->fill($record, $values[$name], $isNew);
         }
 
+        if ($isNew && $boundary->columnOf($record, $this->resource) !== null) {
+            $boundary->claim($record, $this->resource);
+        }
+
         $this->form->beforeSave($record, $isNew);
+        $boundary->claim($record, $this->resource);
         $sequence = $this->sequence();
         $sequence?->enter($record, isset($fields[$sequence->column()]));
 
@@ -268,7 +279,7 @@ final class FormWriter
         ))->problems();
 
         foreach ($changed as $name => $field) {
-            $errors[$name] ??= $field->problem($values[$name], $record) ?? ($this->isTaken($field, $values[$name], $record) ? Words::of('This is already in use.') : null);
+            $errors[$name] ??= $field->problem($values[$name], $record) ?? ($this->isTaken($field, $values[$name], $record, $isNew) ? Words::of('This is already in use.') : null);
         }
 
         $sorted = [];
@@ -285,20 +296,26 @@ final class FormWriter
     /**
      * Determine if another row has the value of a field that has to be unique
      *
+     * A row of another company counts only when the database refused the value, because it may allow the same one there.
+     *
      * @param Field $field
      * @param string|list<string> $value
      * @param Model $record
+     * @param bool $isNew
+     * @param bool $everywhere
      * @return bool
      */
-    private function isTaken(Field $field, string|array $value, Model $record): bool
+    private function isTaken(Field $field, string|array $value, Model $record, bool $isNew, bool $everywhere = false): bool
     {
         if ($record instanceof Setting || !$field->isUnique() || !is_string($value) || $value === '') {
             return false;
         }
 
-        $others = $record->newQuery()->withoutSoftDeleteScope()->where($field->getName(), $field->parse($value));
+        $others = $record->newQuery()->withoutSoftDeleteScope();
+        $others = $everywhere ? $others : app(Boundary::class)->limitOwned($others, $this->resource);
+        $others->where($field->getName(), $field->parse($value));
 
-        if ($record->getKey() !== null) {
+        if (!$isNew) {
             $others->where($record->getKeyName(), '!=', $record->getKey());
         }
 

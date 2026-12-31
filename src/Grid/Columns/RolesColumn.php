@@ -10,6 +10,20 @@ use Phaseolies\Database\Entity\Model;
 
 class RolesColumn extends TagsColumn
 {
+    private bool $isOfTeam = false;
+
+    /**
+     * Show the roles that count only in the company that is open
+     *
+     * @return static
+     */
+    public function ofTeam(): static
+    {
+        $this->isOfTeam = true;
+
+        return $this;
+    }
+
     /**
      * Get the names of the roles of a user
      *
@@ -20,7 +34,7 @@ class RolesColumn extends TagsColumn
     {
         return $this->using !== null
             ? parent::value($record)
-            : array_values(array_map(static fn(Role $role): string => (string) $role->name, app(Roles::class)->of($record)));
+            : array_values(array_map(static fn(Role $role): string => (string) $role->name, $this->isOfTeam ? app(Roles::class)->here($record) : app(Roles::class)->everywhere($record)));
     }
 
     /**
@@ -30,7 +44,7 @@ class RolesColumn extends TagsColumn
      */
     protected function newFilter(): Filter
     {
-        return RolesFilter::make($this->name)->options(array_map(
+        return RolesFilter::make($this->name)->ofTeam($this->isOfTeam)->options(array_map(
             static fn(Role $role): string => (string) $role->name,
             app(Roles::class)->all()
         ));

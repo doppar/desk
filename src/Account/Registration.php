@@ -56,6 +56,28 @@ final class Registration
     }
 
     /**
+     * Create an account for an address that was proven by a link, and get the page to continue on
+     *
+     * @param array<string, mixed> $input
+     * @param string $email
+     * @param \Closure(Authable): string $created
+     * @return string
+     */
+    public function accept(array $input, string $email, \Closure $created): string
+    {
+        Throttle::visitor('register', 'name', 10);
+
+        $data = Input::check($input, ['name' => 'required|max:255']);
+        $user = $this->create($data['name'], $email, Input::newPassword($input));
+        EmailVerification::confirm($user);
+        $url = $created($user);
+        Auth::login($user);
+        $this->login->finish('name');
+
+        return $url;
+    }
+
+    /**
      * Save the new user
      *
      * @param string $name

@@ -20,6 +20,17 @@
                 <svg viewBox="0 0 157 241" height="24" aria-hidden="true"><path d="M83 0h74v74H83zM83 83h74v74H83zM83 166h74v75H83zM74 83v74H0a74 74 0 0 1 74-74zM0 166h74v75A74 75 0 0 1 0 166z"/></svg>
                 <span>[[ $desk->getBrand() ]]</span>
             </a>
+            #if ($team !== null)
+                <details class="dk-drop dk-team" data-drop data-team="[[ $desk->url() ]]">
+                    <summary aria-label="[[ \Doppar\Desk\Support\Words::of('Switch :name', ['name' => \Doppar\Desk\Support\Words::inside($team['noun'])]) ]]: [[ $team['name'] ]]" title="[[ $team['name'] ]]">[[! $team['face'] !]]<span>[[ $team['name'] ]]</span>[[! \Doppar\Desk\Support\Icon::svg('sort') !]]</summary>
+                    <div class="dk-drop__list dk-teams">
+                        <div class="dk-teams__list" data-teams></div>
+                        #if ($team['page'] !== null)
+                            <div class="dk-profile__part"><a class="dk-option" href="[[ $team['page'] ]]">[[! \Doppar\Desk\Support\Icon::svg('settings') !]]<span>[[ \Doppar\Desk\Support\Words::of(':name settings', ['name' => $team['noun']]) ]]</span></a></div>
+                        #endif
+                    </div>
+                </details>
+            #endif
             <nav class="dk-nav" aria-label="[[ \Doppar\Desk\Support\Words::of('Main') ]]">
                 <a href="[[ $desk->url() ]]" class="dk-nav__link" [[! $isHome ? 'aria-current="page"' : '' !]]>
                     [[! \Doppar\Desk\Support\Icon::svg('grid') !]]

@@ -20,9 +20,10 @@ class RelatedController extends Controller
      * Send the form to pick rows that exist already
      *
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function show(string $resource): JsonResponse
+    public function show(string $resource, string $team = ''): JsonResponse
     {
         $source = $this->attachable($resource);
         $form = $source->picker();
@@ -43,9 +44,10 @@ class RelatedController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function choices(Request $request, string $resource): JsonResponse
+    public function choices(Request $request, string $resource, string $team = ''): JsonResponse
     {
         $field = $this->attachable($resource)->picker()->getFields()['rows'];
 
@@ -59,9 +61,10 @@ class RelatedController extends Controller
      *
      * @param Request $request
      * @param string $resource
+     * @param string $team
      * @return JsonResponse
      */
-    public function store(Request $request, string $resource): JsonResponse
+    public function store(Request $request, string $resource, string $team = ''): JsonResponse
     {
         $source = $this->attachable($resource);
         $body = json_decode((string) $request->getContent(), true);

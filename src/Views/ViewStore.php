@@ -4,6 +4,7 @@ namespace Doppar\Desk\Views;
 
 use Doppar\Desk\Grid\View;
 use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Teams;
 use Phaseolies\Database\Database;
 use Phaseolies\Database\Entity\Query\Builder;
 use Phaseolies\Support\Facades\Schema;
@@ -90,7 +91,7 @@ class ViewStore
 
         $id = $this->query()->insert([
             'user_id' => $userId,
-            'resource' => $resource,
+            'resource' => app(Teams::class)->scoped($resource),
             'name' => $name,
             'filter' => $filter,
             'sort' => $sort,
@@ -122,7 +123,7 @@ class ViewStore
      */
     private function owned(string $userId, string $resource): Builder
     {
-        return $this->query()->where('user_id', $userId)->where('resource', $resource);
+        return $this->query()->where('user_id', $userId)->where('resource', app(Teams::class)->scoped($resource));
     }
 
     /**

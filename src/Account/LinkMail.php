@@ -50,16 +50,35 @@ final class LinkMail extends Mailable
      */
     public static function deliver(Authable $user, string $subject, string $intro, string $button, string $url, string $note): void
     {
-        $name = Text::plain($user->name ?? $user->email);
+        self::to((string) $user->email, Text::plain($user->name ?? $user->email), $subject, $intro, $button, $url, $note);
+    }
 
+    /**
+     * Send a link to somebody who may have no account yet, and tell if the mail server took it
+     *
+     * @param string $email
+     * @param string $name
+     * @param string $subject
+     * @param string $intro
+     * @param string $button
+     * @param string $url
+     * @param string $note
+     * @return bool
+     */
+    public static function to(string $email, string $name, string $subject, string $intro, string $button, string $url, string $note): bool
+    {
         try {
-            Mail::to((string) $user->email, $name)->send(new self($name, $subject, $intro, $button, $url, $note));
+            Mail::to($email, $name)->send(new self($name, $subject, $intro, $button, $url, $note));
+
+            return true;
         } catch (\Throwable $exception) {
             Log::error('Email not sent: ' . $exception->getMessage());
 
             if (config('app.env') === 'local') {
                 Log::info("{$button}: {$url}");
             }
+
+            return false;
         }
     }
 }

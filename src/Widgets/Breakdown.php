@@ -9,6 +9,7 @@ use Doppar\Desk\Grid\Filters\SelectFilter;
 use Doppar\Desk\Query\Related;
 use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Boundary;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 
@@ -150,7 +151,7 @@ final class Breakdown
 
         $titles = [];
 
-        foreach ($keys === [] ? [] : $this->related->newQuery()->select($this->relatedKey, $this->title)->whereIn($this->relatedKey, $keys)->get() as $row) {
+        foreach ($keys === [] ? [] : app(Boundary::class)->limitRelated($this->related->newQuery(), $this->rows->getModel())->select($this->relatedKey, $this->title)->whereIn($this->relatedKey, $keys)->get() as $row) {
             $titles[Text::plain($row->{$this->relatedKey})] = Text::plain($row->{$this->title});
         }
 

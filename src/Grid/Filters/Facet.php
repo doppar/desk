@@ -6,6 +6,7 @@ use Doppar\Desk\Query\Related;
 use Doppar\Desk\Query\Unordered;
 use Doppar\Desk\Support\Like;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Teams\Boundary;
 use Phaseolies\Database\Database;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
@@ -139,7 +140,10 @@ final readonly class Facet
      */
     private function titles(string $search, int $limit, ?array $keys = null): array
     {
-        $query = $this->related->newQuery()->select($this->relatedKey, $this->title)->whereNotNull($this->title);
+        $boundary = app(Boundary::class);
+        $query = $this->related->newQuery();
+        $query = $keys === null ? $boundary->limit($query) : $boundary->limitRelated($query, $this->rows->getModel());
+        $query->select($this->relatedKey, $this->title)->whereNotNull($this->title);
 
         if ($keys !== null) {
             $query->whereIn($this->relatedKey, $keys);

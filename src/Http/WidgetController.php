@@ -14,9 +14,10 @@ class WidgetController extends Controller
      *
      * @param Request $request
      * @param string $widget
+     * @param string $team
      * @return JsonResponse
      */
-    public function show(Request $request, string $widget): JsonResponse
+    public function show(Request $request, string $widget, string $team = ''): JsonResponse
     {
         $this->authorize();
 
@@ -29,9 +30,10 @@ class WidgetController extends Controller
      * @param Request $request
      * @param string $resource
      * @param string $widget
+     * @param string $team
      * @return JsonResponse
      */
-    public function ofPage(Request $request, string $resource, string $widget): JsonResponse
+    public function ofPage(Request $request, string $resource, string $widget, string $team = ''): JsonResponse
     {
         return $this->answer($request, $this->desk->pageBoard($this->ownPage($resource)), $widget);
     }

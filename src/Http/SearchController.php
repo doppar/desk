@@ -25,9 +25,10 @@ class SearchController extends Controller
      * Get the pages to go to and the rows that were opened before
      *
      * @param Request $request
+     * @param string $team
      * @return JsonResponse
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, string $team = ''): JsonResponse
     {
         $this->authorize();
 
@@ -42,9 +43,10 @@ class SearchController extends Controller
      * Find rows
      *
      * @param Request $request
+     * @param string $team
      * @return JsonResponse
      */
-    public function rows(Request $request): JsonResponse
+    public function rows(Request $request, string $team = ''): JsonResponse
     {
         $this->authorize();
 

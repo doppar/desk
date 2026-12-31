@@ -292,6 +292,49 @@
     }
   }
 
+  const teams = document.querySelector('[data-team]');
+  if (teams) {
+    const panel = teams.querySelector('[data-teams]');
+    const url = teams.dataset.team;
+    let isMany = false;
+    let turn = 0;
+
+    const search = el('input', { type: 'search', placeholder: say('Search'), 'aria-label': say('Search'), autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search', maxlength: '200' });
+    search.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); read(); } });
+    const note = (...content) => el('p', { class: 'dk-teams__note' }, ...content);
+
+    function choice(team) {
+      const link = el('a', { class: 'dk-option', href: team.url, 'aria-current': team.isOpen ? 'true' : null }, el('span', {}, team.name), team.isOpen && el('i', { icon: 'check' }));
+      link.insertAdjacentHTML('afterbegin', team.face);
+      return link;
+    }
+
+    function paint(...content) {
+      const isTyping = document.activeElement === search;
+      panel.replaceChildren(...[isMany && el('label', { class: 'dk-input dk-teams__search' }, search), ...content].filter(Boolean));
+      if (isTyping) search.focus();
+    }
+
+    async function read() {
+      const mine = ++turn;
+      if (!panel.childElementCount) paint(note(say('Loading…')));
+      try {
+        const data = await load('switch', { search: search.value.trim() }, undefined, url);
+        if (mine !== turn) return;
+        Object.assign(icons, data.icons);
+        isMany ||= data.hasMore;
+        paint(
+          data.teams.length ? el('div', { class: 'dk-teams__items' }, data.teams.map(choice)) : note(say('Nothing found')),
+          data.hasMore && note(say('Search to see more.')),
+          data.create && el('a', { class: 'dk-option', href: data.create }, el('i', { icon: 'plus' }), el('span', {}, say('Create new'))));
+      } catch {
+        if (mine === turn) paint(note(say('This could not be loaded.')), el('button', { type: 'button', class: 'dk-button', onclick: read }, say('Try again')));
+      }
+    }
+
+    teams.addEventListener('toggle', () => { if (teams.open) read(); });
+  }
+
   async function copyText(text, message = say('Copied.')) {
     try {
       await navigator.clipboard.writeText(text);

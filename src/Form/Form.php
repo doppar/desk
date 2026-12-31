@@ -166,6 +166,21 @@ class Form
     }
 
     /**
+     * Leave out fields that the panel fills in itself
+     *
+     * @param array<int, string> $names
+     * @return static
+     */
+    public function without(array $names): static
+    {
+        foreach ($names === [] ? [] : $this->getSections() as $section) {
+            $section->fields(array_values(array_filter($section->getFields(), static fn(Field $field): bool => !in_array($field->getName(), $names, true))));
+        }
+
+        return $this;
+    }
+
+    /**
      * Get the sections
      *
      * @return list<Section>

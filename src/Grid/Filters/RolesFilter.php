@@ -4,10 +4,27 @@ namespace Doppar\Desk\Grid\Filters;
 
 use Doppar\Desk\Query\Nodes\Condition;
 use Doppar\Desk\Roles\Assignment;
+use Doppar\Desk\Teams\TeamAssignment;
+use Doppar\Desk\Teams\Teams;
 use Phaseolies\Database\Entity\Builder;
 
 class RolesFilter extends SelectFilter
 {
+    private bool $isOfTeam = false;
+
+    /**
+     * Look at the roles that count only in the company that is open
+     *
+     * @param bool $isOfTeam
+     * @return static
+     */
+    public function ofTeam(bool $isOfTeam = true): static
+    {
+        $this->isOfTeam = $isOfTeam;
+
+        return $this;
+    }
+
     /**
      * Add the condition to a query
      *
@@ -60,13 +77,14 @@ class RolesFilter extends SelectFilter
         $quote = $query->quoteIdentifier(...);
         $key = "{$quote($model->getTable())}.{$quote($model->getKeyName())}";
         $key = $query->getDriver() === 'pgsql' ? "CAST({$key} AS TEXT)" : $key;
-        $table = $quote((new Assignment())->getTable());
+        $table = $quote(($this->isOfTeam ? new TeamAssignment() : new Assignment())->getTable());
         $where = match (true) {
-            $roles === null => '',
+            $roles === null => ' WHERE 1 = 1',
             $roles === [] => ' WHERE 1 = 0',
             default => " WHERE {$quote('role_id')} IN (" . implode(', ', array_fill(0, count($roles), '?')) . ')',
         };
+        $where .= $this->isOfTeam ? " AND {$quote('team_id')} = ?" : '';
 
-        $query->whereRaw($key . ($present ? ' IN ' : ' NOT IN ') . "(SELECT {$quote('user_id')} FROM {$table}{$where})", $roles ?? []);
+        $query->whereRaw($key . ($present ? ' IN ' : ' NOT IN ') . "(SELECT {$quote('user_id')} FROM {$table}{$where})", [...$roles ?? [], ...($this->isOfTeam ? [app(Teams::class)->key()] : [])]);
     }
 }

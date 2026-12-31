@@ -4,6 +4,7 @@ namespace Doppar\Desk\Form\Fields;
 
 use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Boundary;
 use Phaseolies\Database\Entity\Model;
 
 class TextField extends Field
@@ -241,7 +242,7 @@ class TextField extends Field
 
             return ($this->max === null ? $base : rtrim(mb_substr($base, 0, max(0, $this->max - mb_strlen($end))))) . $end;
         }, range(1, self::COPIES));
-        $rows = $original->newQuery()->withoutSoftDeleteScope()->select([$this->name])->whereIn($this->name, $texts)->get()->all();
+        $rows = app(Boundary::class)->limitOwned($original->newQuery()->withoutSoftDeleteScope())->select([$this->name])->whereIn($this->name, $texts)->get()->all();
         $taken = array_map(fn(Model $row): string => mb_strtolower(Text::plain($row->{$this->name})), $rows);
 
         return array_find($texts, static fn(string $free): bool => !in_array(mb_strtolower($free), $taken, true)) ?? '';

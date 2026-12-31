@@ -12,6 +12,8 @@ use Doppar\Desk\Support\Like;
 use Doppar\Desk\Support\Table;
 use Doppar\Desk\Support\Text;
 use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Boundary;
+use Doppar\Desk\Teams\Teams;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Support\Facades\Storage;
@@ -186,7 +188,7 @@ class MediaLibrary
 
         $files = [];
 
-        foreach ($this->resource()->query()->whereIn('id', $ids)->get() as $media) {
+        foreach ($this->resource()->records()->whereIn('id', $ids)->get() as $media) {
             if ($media instanceof Media && $this->allows('view', $media)) {
                 $files[] = $media;
             }
@@ -332,7 +334,7 @@ class MediaLibrary
      */
     private function matching(array $filter): Builder
     {
-        $query = $this->resource()->query();
+        $query = $this->resource()->records();
         $types = $filter['types'] ?? [];
 
         if ($types !== []) {
@@ -375,6 +377,7 @@ class MediaLibrary
             'width' => $size === false ? null : $size[0],
             'height' => $size === false ? null : $size[1],
             'user_id' => $this->access->userId(),
+            ...(app(Teams::class)->isOn() ? ['team_id' => app(Boundary::class)->mark($this->resource())] : []),
         ]);
 
         try {

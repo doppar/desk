@@ -15,6 +15,7 @@ use Doppar\Desk\Overview\Overview;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Words;
+use Doppar\Desk\Teams\Boundary;
 use Phaseolies\Database\Database;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
@@ -252,7 +253,7 @@ final class RelatedResource extends Resource
      */
     public function candidates(): Builder
     {
-        return $this->child->query()->whereNotIn($this->keyName(), $this->linked());
+        return $this->child->records()->whereNotIn($this->keyName(), $this->linked());
     }
 
     /**
@@ -498,13 +499,13 @@ final class RelatedResource extends Resource
             return;
         }
 
-        $query = $this->query()->select([$this->keyName()]);
+        $query = $this->records()->select([$this->keyName()]);
         $this->sequence($this->getGrid())?->sort($query);
         $keys = array_map(static fn(Model $row): ?string => $row->getKey(), array_values($query->orderBy($this->keyName())->get()->all()));
 
         foreach (array_chunk($keys, self::CHUNK) as $some) {
             $rows = array_filter(
-                array_values($this->child->query()->whereIn($this->keyName(), $some)->get()->all()),
+                array_values($this->child->records()->whereIn($this->keyName(), $some)->get()->all()),
                 fn(Model $row): bool => $this->access->allows($this->child, 'view', $row)
             );
 
@@ -599,6 +600,7 @@ final class RelatedResource extends Resource
      */
     private function save(Model $record): void
     {
+        app(Boundary::class)->claim($record, $this->child);
         $this->ownSequence()?->enter($record);
 
         if (!$record->save()) {

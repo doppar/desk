@@ -150,6 +150,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Teams
+    |--------------------------------------------------------------------------
+    |
+    | One panel for several companies, each with its own rows. Set "entity" to
+    | the class that stands for a company to turn this on. A row belongs to the
+    | company of its "relation", which is "company" for the entity Company. With
+    | "registration" people can create a company themselves. This needs the
+    | "desk_team_user", "desk_team_role" and "desk_team_invitations" tables. The
+    | "manageTeams" ability decides who may open every company, and without a
+    | definition administrators may.
+    |
+    */
+
+    'teams' => [
+        'entity' => null,
+        'relation' => null,
+        'registration' => false,
+        'ability' => 'manageTeams',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Media Library
     |--------------------------------------------------------------------------
     |
