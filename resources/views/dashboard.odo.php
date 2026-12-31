@@ -33,7 +33,7 @@
                 <svg class="dk-intro__logo" viewBox="0 0 157 241" height="36" aria-hidden="true"><path d="M83 0h74v74H83zM83 83h74v74H83zM83 166h74v75H83zM74 83v74H0a74 74 0 0 1 74-74zM0 166h74v75A74 75 0 0 1 0 166z"/></svg>
                 <div class="dk-intro__text"><b>Doppar Desk</b><p>[[ $release ]]</p></div>
                 <div class="dk-intro__links">
-                    <a href="https://doppar.com/versions/4.x/doppar-desk" target="_blank" rel="noopener">[[! \Doppar\Desk\Support\Icon::svg('book') !]][[ \Doppar\Desk\Support\Words::of('Documentation') ]]</a>
+                    <a href="https://desk.doppar.com" target="_blank" rel="noopener">[[! \Doppar\Desk\Support\Icon::svg('book') !]][[ \Doppar\Desk\Support\Words::of('Documentation') ]]</a>
                     <a href="https://github.com/doppar/desk" target="_blank" rel="noopener">[[! \Doppar\Desk\Support\Icon::svg('github') !]]GitHub</a>
                 </div>
             </section>
