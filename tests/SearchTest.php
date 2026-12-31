@@ -34,7 +34,7 @@ final class SearchTest extends TestCase
 
     protected function settings(): array
     {
-        return ['desk' => ['media' => false]];
+        return ['desk' => ['media' => false, 'history' => ['enabled' => false]]];
     }
 
     public function test_rows_are_found_by_their_own_columns(): void

@@ -81,4 +81,15 @@ class ToggleField extends Field
             default => throw new \InvalidArgumentException('Write yes or no.'),
         };
     }
+
+    /**
+     * Get the text of a value for the history of a row
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    public function describe(string|array $value): string
+    {
+        return $value === '1' ? 'On' : 'Off';
+    }
 }

@@ -532,4 +532,38 @@ abstract class Field
     {
         return $text;
     }
+
+    /**
+     * Get the text of a value for the history of a row
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    public function describe(string|array $value): string
+    {
+        return $this->isList() ? implode(', ', $this->items((array) $value)) : $this->line($value);
+    }
+
+    /**
+     * Get the text of each part of a value that is a list
+     *
+     * @param list<string> $values
+     * @return list<string>
+     */
+    public function items(array $values): array
+    {
+        return $values;
+    }
+
+    /**
+     * Get what to fill in so that a row has an earlier value again, or null when that is not possible any more
+     *
+     * @param string|list<string> $value
+     * @param Model $record
+     * @return string|array<int|string, mixed>|null
+     */
+    public function revive(string|array $value, Model $record): string|array|null
+    {
+        return $value;
+    }
 }

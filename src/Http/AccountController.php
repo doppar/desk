@@ -6,6 +6,8 @@ use Doppar\Desk\Account\Account;
 use Doppar\Desk\Account\Devices;
 use Doppar\Desk\Account\Feature;
 use Doppar\Desk\Account\TwoFactor;
+use Doppar\Desk\History\Recorder;
+use Doppar\Desk\Resource;
 use Phaseolies\Auth\Authable;
 use Phaseolies\Http\Exceptions\HttpException;
 use Phaseolies\Http\Request;
@@ -54,7 +56,7 @@ class AccountController extends Controller
         $user = $this->user();
 
         return $this->attemptTo(function () use ($user, $request): array {
-            (new Account($user))->updateProfile($this->input($request));
+            $this->follow($user, fn() => (new Account($user))->updateProfile($this->input($request)));
 
             return ['message' => 'Your profile is saved.', 'url' => $this->desk->url('account')];
         });
@@ -71,7 +73,7 @@ class AccountController extends Controller
         $user = $this->user();
 
         return $this->attemptTo(function () use ($user, $request): array {
-            (new Account($user))->updatePassword($this->input($request));
+            $this->follow($user, fn() => (new Account($user))->updatePassword($this->input($request)));
 
             return ['message' => 'Your password is changed. Your other devices are logged out.', 'url' => $this->desk->url('account')];
         });
@@ -132,6 +134,20 @@ class AccountController extends Controller
         $twoFactor->disable($password);
 
         return ['message' => 'Two-factor authentication is off.', 'url' => $this->desk->url('account')];
+    }
+
+    /**
+     * Change the account of a person and keep it in the history of the people in the panel
+     *
+     * @param Authable $user
+     * @param \Closure(): mixed $change
+     * @return void
+     */
+    private function follow(Authable $user, \Closure $change): void
+    {
+        $resource = array_find($this->desk->all(), static fn(Resource $resource): bool => $resource->entity() === $user::class);
+
+        $resource === null ? $change() : app(Recorder::class)->follow($resource, $user, $change);
     }
 
     /**

@@ -30,6 +30,8 @@ class FileField extends Field implements TakesFiles
 
     private string $replaced = '';
 
+    private ?string $revived = null;
+
     /**
      * Set which types of files are accepted, by their extension
      *
@@ -230,7 +232,7 @@ class FileField extends Field implements TakesFiles
     {
         $value = $this->line($value);
 
-        if ($value === '' || $value === ($record->getKey() === null ? $this->initial() : $this->value($record))) {
+        if ($value === '' || $value === $this->revived || $value === ($record->getKey() === null ? $this->initial() : $this->value($record))) {
             return null;
         }
 
@@ -447,5 +449,36 @@ class FileField extends Field implements TakesFiles
     public function isImportable(): bool
     {
         return false;
+    }
+
+    /**
+     * Get the text of a value for the history of a row
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    public function describe(string|array $value): string
+    {
+        $value = $this->line($value);
+
+        return $this->isAddress($value) ? $value : basename($value);
+    }
+
+    /**
+     * Get what to fill in so that a row has an earlier file again, or null when the file is gone
+     *
+     * @param string|list<string> $value
+     * @param Model $record
+     * @return string|null
+     */
+    public function revive(string|array $value, Model $record): ?string
+    {
+        $value = $this->line($value);
+
+        if ($value !== '' && !$this->isAddress($value) && $this->pathTo($value) === null) {
+            return null;
+        }
+
+        return $this->revived = $value;
     }
 }

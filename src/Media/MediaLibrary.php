@@ -7,17 +7,19 @@ use Doppar\Desk\Files\FileType;
 use Doppar\Desk\Files\Thumbnail;
 use Doppar\Desk\Files\Uploads;
 use Doppar\Desk\Support\Access;
+use Doppar\Desk\Support\ChangesRecords;
 use Doppar\Desk\Support\Like;
+use Doppar\Desk\Support\Table;
 use Doppar\Desk\Support\Text;
-use PDO;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
-use Phaseolies\Support\Facades\Schema;
 use Phaseolies\Support\Facades\Storage;
 use Phaseolies\Support\File;
 
 class MediaLibrary
 {
+    use ChangesRecords;
+
     public const PREFIX = 'media:';
 
     public const LIMIT = 100;
@@ -45,28 +47,13 @@ class MediaLibrary
     ) {}
 
     /**
-     * Determine if the table is there, without a failed query that would end a PostgreSQL transaction
+     * Determine if the table is there
      *
      * @return bool
      */
     public function isReady(): bool
     {
-        if ($this->ready) {
-            return true;
-        }
-
-        $media = new Media();
-        $table = $media->getTable();
-        $pdo = $media->getConnection();
-
-        if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'pgsql') {
-            return $this->ready = Schema::hasTable($table);
-        }
-
-        $found = $pdo->prepare('SELECT to_regclass(?)');
-        $found->execute([$table]);
-
-        return $this->ready = $found->fetchColumn() !== null;
+        return $this->ready = $this->ready || Table::exists(new Media());
     }
 
     /**
@@ -299,6 +286,22 @@ class MediaLibrary
     }
 
     /**
+     * Change what is known about a file
+     *
+     * @param Media $media
+     * @param array<string, string> $values
+     * @param string $action
+     * @return void
+     */
+    public function change(Media $media, array $values, string $action = ''): void
+    {
+        $this->follow($this->resource(), $media, static function () use ($media, $values): void {
+            $media->fill($values);
+            $media->save();
+        }, $action);
+    }
+
+    /**
      * Remove a file and what is known about it
      *
      * @param Media $media
@@ -306,7 +309,7 @@ class MediaLibrary
      */
     public function remove(Media $media): void
     {
-        (new Media())->newQuery()->where('id', $media->id)->delete();
+        $this->follow($this->resource(), $media, static fn(): mixed => (new Media())->newQuery()->where('id', $media->id)->delete(), 'Delete');
         Storage::disk($media->disk)->delete(array_values(array_filter([$media->path, $media->thumb])));
     }
 
@@ -374,7 +377,7 @@ class MediaLibrary
         ]);
 
         try {
-            if (!$media->save()) {
+            if (!$this->follow($this->resource(), $media, $media->save(...))) {
                 throw new \RuntimeException('The file could not be added.');
             }
         } catch (\Throwable $exception) {

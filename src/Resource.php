@@ -7,6 +7,8 @@ use Doppar\Desk\Form\Form;
 use Doppar\Desk\Grid\Actions\DeleteAction;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Grid;
+use Doppar\Desk\History\ChangeLog;
+use Doppar\Desk\History\History;
 use Doppar\Desk\Related\RelatedGrid;
 use Doppar\Desk\Support\Text;
 use Phaseolies\Database\Entity\Builder;
@@ -64,6 +66,17 @@ abstract class Resource
     public function related(): array
     {
         return [];
+    }
+
+    /**
+     * Describe what is kept of the changes that people make
+     *
+     * @param History $history
+     * @return History
+     */
+    public function history(History $history): History
+    {
+        return $history;
     }
 
     /**
@@ -178,8 +191,32 @@ abstract class Resource
             $abilities[$action->getAbility()] ??= $action->getAbility() === 'update' ? 'Edit' : Text::headline($action->getAbility());
         }
 
-        return $abilities + ($this->keepsDeleted() ? ['restore' => 'Restore', 'forceDelete' => 'Delete forever'] : []);
+        return $abilities + ($this->keepsDeleted() ? ['restore' => 'Restore', 'forceDelete' => 'Delete forever'] : []) + $this->historyAbilities();
     }
+
+    /**
+     * List what a role can allow with the history of the rows
+     *
+     * @return array<string, string>
+     */
+    final protected function historyAbilities(): array
+    {
+        $history = $this->getHistory();
+
+        return match (true) {
+            !$history->isEnabled() || !app(ChangeLog::class)->isOn() => [],
+            $history->isUndoable() => ['history' => 'See history', 'undo' => 'Undo changes'],
+            default => ['history' => 'See history'],
+        };
+    }
+
+    /**
+     * Get ready to show some rows, before their columns are asked one by one
+     *
+     * @param list<Model> $records
+     * @return void
+     */
+    public function prepare(array $records): void {}
 
     /**
      * Determine if people can see and restore the deleted rows
@@ -311,6 +348,16 @@ abstract class Resource
         }
 
         return $grid;
+    }
+
+    /**
+     * Get what is kept of the changes
+     *
+     * @return History
+     */
+    final public function getHistory(): History
+    {
+        return $this->history(new History());
     }
 
     /**

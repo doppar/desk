@@ -28,6 +28,11 @@ class RelationField extends Field
     private array $found = [];
 
     /**
+     * @var array<int|string, string>
+     */
+    private array $names = [];
+
+    /**
      * @var array{related: Model, key: string, column: string|null}|null
      */
     protected ?array $link = null;
@@ -416,5 +421,47 @@ class RelationField extends Field
         $row = array_values($rows)[0] ?? null;
 
         return $this->found[$text] = $row === null ? null : Text::plain($row->{$key});
+    }
+
+    /**
+     * Get the names of the related rows
+     *
+     * @param list<string> $values
+     * @return list<string>
+     */
+    public function items(array $values): array
+    {
+        $unknown = array_values(array_diff($values, array_map(strval(...), array_keys($this->names))));
+
+        foreach (array_chunk($unknown, 500) as $some) {
+            foreach ($this->state($some) as $item) {
+                $this->names[$item['value']] = $item['note'] === 'missing' && $item['label'] === $item['value'] ? "{$item['value']} (deleted)" : $item['label'];
+            }
+        }
+
+        return array_map(fn(string $value): string => $this->names[$value], $values);
+    }
+
+    /**
+     * Get what to fill in so that a row has an earlier value again, without the related rows that are gone
+     *
+     * @param string|list<string> $value
+     * @param Model $record
+     * @return list<string>|null
+     */
+    public function revive(string|array $value, Model $record): ?array
+    {
+        $keys = $this->read($value);
+        $known = $this->value($record);
+
+        foreach (array_chunk(array_values(array_diff($keys, $known)), 500) as $some) {
+            foreach ($this->options($this->offered()->whereIn($this->link()['key'], $some)) as $option) {
+                $known[] = $option['value'];
+            }
+        }
+
+        $kept = array_values(array_intersect($keys, $known));
+
+        return $kept === [] && $keys !== [] ? null : $kept;
     }
 }

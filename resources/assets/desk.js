@@ -1525,6 +1525,8 @@
     url: schema.url, label: schema.label, limit: schema.upload, done: () => { call('refresh'); loadCounts(); },
   });
 
+  const openHistory = (key) => window.Desk.openHistory({ url: `${schema.url}/record/${encodeURIComponent(key)}`, done: () => { call('refresh'); loadCounts(); } });
+
   function openActions(button) {
     const key = button.closest('[data-key]').dataset.key;
     const item = (icon, label, run, danger) => el('button', { type: 'button', class: `dk-option${danger ? ' is-danger' : ''}`, onclick: () => { closePop(); run(); } },
@@ -1534,6 +1536,7 @@
     openPop(button, [el('div', { class: 'dk-pop__list' },
       item('eye', 'Open', () => call('open', key)),
       page ? item('pencil', 'Edit', () => page.click()) : null,
+      button.hasAttribute('data-dk-past') ? item('clock', 'History', () => openHistory(key)) : null,
       names.map((name) => item(schema.actions[name].danger ? 'trash' : 'right', schema.actions[name].label, () => runAction(name, key), schema.actions[name].danger)))],
     { label: 'Actions' });
     pop.node.querySelector('button').focus();
@@ -2138,6 +2141,7 @@
       ask({ title: 'Save this view', text: 'It becomes a tab that only you see. To share it, copy the address of the page.', icon: 'bookmark', button: 'Save view', field: 'Name' })
         .then((name) => name && call('saveView', name));
     } else if ((target = hit('[data-dk-menu]'))) openActions(target);
+    else if ((target = hit('[data-dk-timeline]'))) openHistory(target.closest('[data-key]').dataset.key);
     else if ((target = hit('[data-dk-edit]'))) openEditor(target);
     else if ((target = hit('[data-dk-run]'))) runAction(target.dataset.dkRun, target.closest('[data-key]')?.dataset.key ?? (everything ? '*' : [...selected].join(',')));
     else if (hit('[data-dk-unselect]')) { clearSelection(); paintSelection(); }

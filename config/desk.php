@@ -146,6 +146,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Change History
+    |--------------------------------------------------------------------------
+    |
+    | Keep who changed what, and let people put earlier values back. This needs
+    | the "desk_changes" table. Changes are kept for this many days, and 0 keeps
+    | them forever. The abilities "posts.history" and "posts.undo" decide who
+    | may do what with the history of posts.
+    |
+    */
+
+    'history' => [
+        'enabled' => true,
+        'days' => 365,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Notifications
     |--------------------------------------------------------------------------
     |

@@ -9,6 +9,7 @@ use Doppar\Desk\Form\InvalidForm;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Grid;
+use Doppar\Desk\History\Recorder;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Phaseolies\Database\Database;
@@ -289,7 +290,7 @@ final class RelatedResource extends Resource
     public function permits(string $action): bool
     {
         return match (true) {
-            $action === 'view', $action === 'export' => true,
+            in_array($action, ['view', 'export', 'history'], true) => true,
             $this->definition->isReadOnly() => false,
             $action === 'restore' => !$this->isFull(),
             $action === 'create' => !$this->isFull() && (!$this->isPivot() || $this->canChangeParent()),
@@ -375,7 +376,7 @@ final class RelatedResource extends Resource
         }
 
         (new Database($this->record->getConnectionName()))->transaction(function () use ($records): void {
-            array_walk($records, $this->link(...));
+            $this->follow($records, true, fn(): bool => array_walk($records, $this->connect(...)));
         });
 
         return count($records);
@@ -389,6 +390,17 @@ final class RelatedResource extends Resource
      */
     public function link(Model $record): void
     {
+        $this->follow([$record], true, fn() => $this->connect($record));
+    }
+
+    /**
+     * Point a row and the row of the page at each other
+     *
+     * @param Model $record
+     * @return void
+     */
+    private function connect(Model $record): void
+    {
         if ($this->isPivot()) {
             $this->relation()->link([$record->getKey()]);
 
@@ -398,8 +410,23 @@ final class RelatedResource extends Resource
         $value = $this->record->{$this->localKey};
 
         if ((string) $record->{$this->foreignKey} !== (string) $value) {
-            $this->save($this->pointAt($record, $value));
+            app(Recorder::class)->follow($this->child, $record, fn() => $this->save($this->pointAt($record, $value)), 'Attach');
         }
+    }
+
+    /**
+     * Change which rows are in the relation, and keep it in the history of the row that the page belongs to
+     *
+     * @param list<Model> $records
+     * @param bool $isAdded
+     * @param \Closure(): mixed $change
+     * @return void
+     */
+    private function follow(array $records, bool $isAdded, \Closure $change): void
+    {
+        $link = Recorder::link($this->label(), array_map($this->titleOf(...), $records), $isAdded);
+
+        app(Recorder::class)->follow($this->parent, $this->record, $change, links: [$this->name() => $link]);
     }
 
     /**
@@ -421,9 +448,9 @@ final class RelatedResource extends Resource
                 ? "Detach this {$one} from \"{$owner}\"? The {$one} itself is kept."
                 : "Detach {$count} {$many} from \"{$owner}\"? They are not deleted.")
             ->using(function (Model $record): void {
-                $this->isPivot()
+                $this->follow([$record], false, fn() => $this->isPivot()
                     ? $this->relation()->unlink([$record->getKey()])
-                    : $this->save($this->pointAt($record, null));
+                    : $this->save($this->pointAt($record, null)));
             });
     }
 

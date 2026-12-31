@@ -204,6 +204,18 @@ class TransferTest extends TestCase
         $this->assertStringContainsString('3,"The title must be at least 3 characters."', (string) ob_get_clean());
     }
 
+    public function test_an_import_is_in_the_history(): void
+    {
+        $this->work($this->send("id,title\n1,Renamed by a file\n"), 'check', by: '@key');
+        $this->assertSame([], $this->changesOf('articles', 1));
+
+        $file = $this->send("id,title\n1,Renamed by a file\n");
+        $this->work($file, 'check', by: '@key');
+        $this->work($file, 'run');
+
+        $this->assertSame([['updated', 'Import', ['title' => ['from' => 'First steps', 'to' => 'Renamed by a file']]]], $this->changesOf('articles', 1));
+    }
+
     public function test_a_line_names_all_of_its_problems(): void
     {
         $file = $this->send("title,author\nNo,Nobody\n");

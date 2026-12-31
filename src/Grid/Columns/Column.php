@@ -8,6 +8,7 @@ use Doppar\Desk\Grid\Concerns\HasTotals;
 use Doppar\Desk\Grid\Filters\Filter;
 use Doppar\Desk\Support\Text;
 use Phaseolies\Database\Entity\Model;
+use Phaseolies\Support\Validation\Sanitizer;
 
 abstract class Column
 {
@@ -420,6 +421,23 @@ abstract class Column
     public function parse(string $value): mixed
     {
         return $value === '' ? null : $value;
+    }
+
+    /**
+     * Get what is wrong with a new value
+     *
+     * @param string $value
+     * @return string|null
+     */
+    public function problem(string $value): ?string
+    {
+        if ($this->rules === '') {
+            return null;
+        }
+
+        $sanitizer = new Sanitizer([$this->name => $value], [$this->name => $this->rules]);
+
+        return $sanitizer->validate() ? null : (string) ($sanitizer->errors()['errors'][$this->name][0] ?? 'This value is not valid.');
     }
 
     /**

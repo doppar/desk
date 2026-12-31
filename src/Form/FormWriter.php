@@ -4,6 +4,7 @@ namespace Doppar\Desk\Form;
 
 use Doppar\Desk\Form\Fields\Field;
 use Doppar\Desk\Form\Fields\TakesFiles;
+use Doppar\Desk\Resource;
 use Doppar\Desk\Support\ChangesRecords;
 use Phaseolies\Database\Entity\Model;
 
@@ -14,10 +15,14 @@ final class FormWriter
     /**
      * @param Form $form
      * @param bool $onlySaved
+     * @param Resource|null $resource
+     * @param string $action
      */
     public function __construct(
         private readonly Form $form,
         private readonly bool $onlySaved = false,
+        private readonly ?Resource $resource = null,
+        private readonly string $action = '',
     ) {}
 
     /**
@@ -30,11 +35,12 @@ final class FormWriter
      * @param array<string, mixed> $versions
      * @param bool $force
      * @param \Closure(Model): mixed|null $created
+     * @param \Closure(Model): mixed|null $prepare
      * @return Model
      * @throws InvalidForm
      * @throws ChangedMeanwhile
      */
-    public function save(Model $record, array $input, array $versions = [], bool $force = false, ?\Closure $created = null): Model
+    public function save(Model $record, array $input, array $versions = [], bool $force = false, ?\Closure $created = null, ?\Closure $prepare = null): Model
     {
         [$offered, $given, $changed, $stale] = $this->read($record, $input, $versions);
         $isNew = $record->getKey() === null;
@@ -49,13 +55,17 @@ final class FormWriter
         $files = array_filter($written, static fn(Field $field): bool => $field instanceof TakesFiles);
 
         try {
-            $this->atomically($record, function () use ($record, $written, $given, $isNew, $created): void {
+            $this->follow($this->resource, $record, function () use ($record, $written, $given, $isNew, $created, $prepare): void {
+                if ($prepare !== null) {
+                    $prepare($record);
+                }
+
                 $this->write($record, $written, $given, $isNew);
 
                 if ($isNew && $created !== null) {
                     $created($record);
                 }
-            });
+            }, $this->action);
         } catch (\Throwable $exception) {
             foreach ($files as $field) {
                 $field->undo();

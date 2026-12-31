@@ -12,6 +12,8 @@ use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\Grid\Total;
 use Doppar\Desk\Grid\View;
+use Doppar\Desk\History\ChangeLog;
+use Doppar\Desk\History\Timeline;
 use Doppar\Desk\Import\Importer;
 use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
@@ -23,7 +25,6 @@ use Doppar\Ripple\Attributes\Locked;
 use Doppar\Ripple\Attributes\QueryString;
 use Doppar\Ripple\Component;
 use Phaseolies\Database\Entity\Model;
-use Phaseolies\Support\Validation\Sanitizer;
 
 class GridComponent extends Component
 {
@@ -356,7 +357,7 @@ class GridComponent extends Component
             return;
         }
 
-        $problem = $this->problemWith($column, $value);
+        $problem = $column->problem($value);
 
         if ($problem !== null) {
             $this->toast($problem, 'danger');
@@ -369,8 +370,12 @@ class GridComponent extends Component
         }
 
         try {
-            $record->{$name} = $column->parse($value);
-            $this->atomically($record, $record->save(...))
+            $isSaved = $this->follow($this->source(), $record, static function () use ($record, $name, $column, $value): bool {
+                $record->{$name} = $column->parse($value);
+
+                return $record->save();
+            });
+            $isSaved
                 ? $this->toast("{$column->getLabel()} saved.")
                 : $this->toast("{$column->getLabel()} could not be saved.", 'danger');
         } catch (\InvalidArgumentException $exception) {
@@ -486,6 +491,7 @@ class GridComponent extends Component
 
         $selectable = array_filter($grid->getActions(), static fn(Action $action): bool => $action->isOnSelection());
         $deleted = $this->desk()->deleted($this->source());
+        $timeline = new Timeline($this->source(), $this->desk(), $this->access(), app(ChangeLog::class));
         $canExport = $grid->isExportable() && $this->access()->allows($this->source(), 'export');
 
         return view('desk::grid', [
@@ -518,6 +524,7 @@ class GridComponent extends Component
             'canExport' => $canExport,
             'canImport' => Importer::isOffered($this->source(), $this->access()),
             'canEdit' => fn(Column $column, Model $record): bool => $column->isEditable() && $this->canUpdate($record),
+            'hasHistory' => $timeline->isOpen() ? $timeline->isOpen(...) : static fn(Model $record): bool => false,
             'opened' => $this->opened(),
             'example' => $this->example(),
         ]);
@@ -678,25 +685,6 @@ class GridComponent extends Component
         $record = $this->query()->find($this->record, array_values($this->grid()->getDetails()));
 
         return $record !== null && $this->access()->allows($this->source(), 'view', $record) ? $record : null;
-    }
-
-    /**
-     * Get what is wrong with a new value
-     *
-     * @param Column $column
-     * @param string $value
-     * @return string|null
-     */
-    private function problemWith(Column $column, string $value): ?string
-    {
-        if ($column->getRules() === '') {
-            return null;
-        }
-
-        $name = $column->getName();
-        $sanitizer = new Sanitizer([$name => $value], [$name => $column->getRules()]);
-
-        return $sanitizer->validate() ? null : (string) ($sanitizer->errors()['errors'][$name][0] ?? 'This value is not valid.');
     }
 
     /**

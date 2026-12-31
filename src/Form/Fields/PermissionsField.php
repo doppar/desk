@@ -131,4 +131,23 @@ class PermissionsField extends ListField
     {
         return false;
     }
+
+    /**
+     * Get the text of each part of a value that is a list
+     *
+     * @param list<string> $values
+     * @return list<string>
+     */
+    public function items(array $values): array
+    {
+        $names = [];
+
+        foreach ($this->catalogue()->entries() as $entry) {
+            foreach ($entry['abilities'] as $ability => $label) {
+                $names["{$entry['slug']}.{$ability}"] = "{$entry['label']}: {$label}";
+            }
+        }
+
+        return array_map(static fn(string $value): string => $names[$value] ?? $value, $values);
+    }
 }

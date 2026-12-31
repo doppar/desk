@@ -280,7 +280,7 @@ final class DeletedTest extends TestCase
     {
         $abilities = $this->desk->find('entries')->abilities();
 
-        $this->assertSame(['restore' => 'Restore', 'forceDelete' => 'Delete forever'], array_slice($abilities, -2));
+        $this->assertSame(['restore' => 'Restore', 'forceDelete' => 'Delete forever'], array_slice($abilities, -4, 2));
     }
 
     /**

@@ -181,4 +181,27 @@ class KeyValueField extends Field
     {
         return false;
     }
+
+    /**
+     * Get the text of a value for the history of a row, with a line for each pair
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    public function describe(string|array $value): string
+    {
+        return implode("\n", array_map(static fn(array $pair): string => "{$pair[0]}: {$pair[1]}", Json::decode($value)));
+    }
+
+    /**
+     * Get what to fill in so that a row has an earlier value again
+     *
+     * @param string|list<string> $value
+     * @param Model $record
+     * @return array<int|string, mixed>
+     */
+    public function revive(string|array $value, Model $record): array
+    {
+        return Json::decode($value);
+    }
 }

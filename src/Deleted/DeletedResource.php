@@ -191,7 +191,7 @@ final class DeletedResource extends Resource
     {
         return match ($action) {
             'view' => $this->access->allows($this->source, 'restore') || $this->access->allows($this->source, 'forceDelete'),
-            'export', 'restore', 'forceDelete' => $this->source->permits($action),
+            'export', 'restore', 'forceDelete', 'history' => $this->source->permits($action),
             default => false,
         };
     }
