@@ -10,6 +10,7 @@ use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Filters\SelectFilter;
 use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\Grid\GridQuery;
+use Doppar\Desk\Grid\Sequence;
 use Doppar\Desk\Grid\Total;
 use Doppar\Desk\Grid\View;
 use Doppar\Desk\History\ChangeLog;
@@ -422,8 +423,9 @@ class GridComponent extends Component
         }
 
         try {
-            $isSaved = $this->follow($this->source(), $record, static function () use ($record, $name, $column, $value): bool {
+            $isSaved = $this->follow($this->source(), $record, function () use ($record, $name, $column, $value): bool {
                 $record->{$name} = $column->parse($value);
+                $this->source()->ownSequence()?->enter($record);
 
                 return $record->save();
             });
@@ -435,6 +437,150 @@ class GridComponent extends Component
         } catch (\PDOException $exception) {
             $this->toast($this->refusal($exception), 'danger');
         }
+    }
+
+    /**
+     * Move a row to the place of another one
+     *
+     * @param string $key
+     * @param string $target
+     * @return void
+     */
+    #[Invokable]
+    public function move(string $key, string $target): void
+    {
+        $record = $this->query()->find($this->decode($key));
+
+        if ($record !== null) {
+            $this->moveTo($record, $this->decode($target));
+        }
+    }
+
+    /**
+     * Move a row to the top, to the bottom or to a place in between, among the rows that show
+     *
+     * @param string $key
+     * @param string $place
+     * @return void
+     */
+    #[Invokable]
+    public function place(string $key, string $place): void
+    {
+        $sequence = $this->sequence();
+        $record = $this->query()->find($this->decode($key));
+        $place = $this->decode($place);
+
+        if ($sequence === null || $record === null || !$this->query()->filter()->isValid()) {
+            return;
+        }
+
+        $find = function (string $direction, int $offset = 0) use ($sequence, $record): ?string {
+            $rows = $this->query()->rows()->withoutEagerLoad();
+
+            foreach ($sequence->isBetween() ? [] : $sequence->scopeOf($record) as $name => $value) {
+                $value === null ? $rows->whereNull($name) : $rows->where($name, $value);
+            }
+
+            $sequence->sort($rows, $direction);
+            $row = $rows->orderBy($this->query()->keyName(), $direction)->limit(1)->offset($offset)->first();
+
+            return $row instanceof Model ? (string) $row->getKey() : null;
+        };
+        $target = ($place === 'last' ? null : $find('ASC', max(0, (int) $place - 1))) ?? $find('DESC');
+
+        if ($target !== null) {
+            $this->moveTo($record, $target);
+        }
+    }
+
+    /**
+     * Move a row past the last or the first one of the page, and open the page where it is then
+     *
+     * @param string $key
+     * @param string $way
+     * @return void
+     */
+    #[Invokable]
+    public function nudge(string $key, string $way): void
+    {
+        $key = $this->decode($key);
+        $record = $this->query()->find($key);
+        $step = (int) $this->decode($way) < 0 ? -1 : 1;
+        $perPage = $this->pageSize();
+        $page = max(1, $this->page);
+
+        if ($record === null || !$this->isOrdered() || !$this->query()->filter()->isValid()) {
+            return;
+        }
+
+        $keys = $this->keysOf($page, $perPage);
+        $place = array_search($key, $keys, true);
+
+        if ($place === false) {
+            return;
+        }
+
+        $target = $keys[$place + $step] ?? null;
+
+        if ($target === null && $step < 0 && $page > 1) {
+            $target = $this->keysOf($page - 1, $perPage)[$perPage - 1] ?? null;
+        }
+
+        if ($target !== null && $this->moveTo($record, $target) && ($place + $step < 0 || $place + $step === $perPage)) {
+            $this->page = $page + $step;
+        }
+    }
+
+    /**
+     * Move a row to the place of another one and offer to bring it back
+     *
+     * @param Model $record
+     * @param string $target
+     * @return bool
+     */
+    private function moveTo(Model $record, string $target): bool
+    {
+        $sequence = $this->sequence();
+        $query = $this->query();
+        $key = (string) $record->getKey();
+
+        if ($sequence === null || !$this->mayMove($record)) {
+            $this->toast(Words::of('You cannot move this row.'), 'danger');
+
+            return false;
+        }
+
+        if ($key === $target) {
+            return false;
+        }
+
+        $scope = $sequence->scopeOf($record);
+
+        try {
+            $back = $sequence->move($query->castKey($key), $query->castKey($target), $scope, fn(int $place): mixed => $sequence->isBetween()
+                ? $sequence->put($query->castKey($key), $place, $scope)
+                : $this->follow($this->source(), $moved = $query->find($key) ?? $record, static function () use ($sequence, $moved, $place): void {
+                    $sequence->assign($moved, $place);
+
+                    if (!$moved->save()) {
+                        throw new \RuntimeException(Words::of('This could not be saved.'));
+                    }
+                }, 'Move'));
+        } catch (\RuntimeException $exception) {
+            $this->toast($this->refusal($exception), 'danger');
+
+            return false;
+        }
+
+        if ($back === null) {
+            $this->toast(Words::of('The row could not be moved, because the other one is gone or in another group.'), 'danger');
+
+            return false;
+        }
+
+        $this->dispatchBrowserEvent('desk:moved', ['message' => Words::of('":title" moved.', ['title' => $this->source()->titleOf($record)]), 'key' => $key, 'back' => $back]);
+
+        return true;
     }
 
     /**
@@ -547,6 +693,8 @@ class GridComponent extends Component
         $deleted = $this->desk()->deleted($this->source());
         $timeline = new Timeline($this->source(), $this->desk(), $this->access(), app(ChangeLog::class));
         $canExport = $grid->isExportable() && $this->access()->allows($this->source(), 'export');
+        $sequence = $this->isOrdered() && (count($rows) > 1 || $this->page > 1) ? $this->sequence() : null;
+        $movable = $sequence === null ? [] : array_filter($rows, $this->mayMove(...));
 
         return view('desk::grid', [
             'source' => $this->source(),
@@ -572,6 +720,9 @@ class GridComponent extends Component
             'createUrl' => $hasForm && $this->access()->allows($this->source(), 'create') ? $this->desk()->recordUrl($this->source()) : null,
             'editUrl' => fn(Model $record): ?string => $hasForm && $this->canUpdate($record) ? $this->desk()->editUrl($this->source(), $record) : null,
             'duplicateUrl' => fn(Model $record): ?string => $hasForm && $this->access()->mayDuplicate($this->source(), $record) ? $this->desk()->duplicateUrl($this->source(), $record) : null,
+            'canReorder' => $movable !== [],
+            'canMove' => static fn(Model $record): bool => in_array($record, $movable, true),
+            'groupOf' => static fn(Model $record): string => $sequence === null ? '' : $sequence->groupOf($record),
             'parentUrl' => $this->parentUrl(),
             'parentTitle' => $this->parentTitle(),
             'deletedUrl' => $deleted === null ? null : $this->desk()->resourceUrl($deleted),
@@ -674,6 +825,39 @@ class GridComponent extends Component
         $this->updatable ??= new \WeakMap();
 
         return $this->updatable[$record] ??= $this->access()->allows($this->source(), 'update', $record);
+    }
+
+    /**
+     * Get the order that people gave the rows
+     *
+     * @return Sequence|null
+     */
+    private function sequence(): ?Sequence
+    {
+        return $this->source()->sequence($this->grid());
+    }
+
+    /**
+     * Determine if the rows show in the order that people gave them
+     *
+     * @return bool
+     */
+    private function isOrdered(): bool
+    {
+        $order = $this->grid()->getOrder();
+
+        return $order !== null && $this->sortColumn() === $order['column'];
+    }
+
+    /**
+     * Determine if the current user may move a row to another place
+     *
+     * @param Model $record
+     * @return bool
+     */
+    private function mayMove(Model $record): bool
+    {
+        return $this->source() instanceof RelatedResource ? $this->source()->mayMove($record) : $this->canUpdate($record);
     }
 
     /**

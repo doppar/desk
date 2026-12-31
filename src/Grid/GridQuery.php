@@ -284,6 +284,14 @@ final class GridQuery
         $name = ltrim($sort, '-');
         $column = $this->grid->getColumns()[$name] ?? null;
         $direction = $descending ? 'DESC' : 'ASC';
+        $sequence = $this->resource->sequence($this->grid);
+
+        if ($sequence !== null && $sequence->column() === $name) {
+            $sequence->sort($query, $direction);
+            $query->orderBy($key, $direction);
+
+            return;
+        }
 
         if ($name === '' || $name === $key) {
             $query->orderBy($key, $sort === '' ? 'DESC' : $direction);

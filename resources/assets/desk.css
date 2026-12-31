@@ -382,6 +382,22 @@ kbd { min-width: 20px; padding: 1px 6px; border: 1px solid var(--line); border-r
 .dk-table td.dk-more { z-index: 1; background: var(--base); }
 .dk-table :is(th, td).dk-check { width: 1px; padding-inline-end: 4px; }
 
+/* Order */
+
+.dk-table :is(th, td).dk-move, .dk-table td.dk-move:first-child { width: 1px; padding-block: 0; padding-inline: 8px 0; }
+.dk-table :is(th, td).dk-move + .dk-check { padding-inline-start: 6px; }
+.dk-move__grip { display: grid; place-items: center; width: 22px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--faint); cursor: grab; touch-action: none; }
+.dk-move__grip .dk-icon { width: 15px; height: 15px; stroke-width: 2.5; }
+.dk-move__grip:is(:hover, :focus-visible, .is-open), .is-lifted .dk-move__grip { background: var(--recessed); color: var(--ink); }
+.dk-table tbody tr.is-apart td { border-top: 1px solid var(--line); }
+.dk-table.is-saving .dk-move__grip { cursor: progress; }
+.dk-table.is-ordering { user-select: none; cursor: grabbing; }
+.dk-table.is-ordering * { cursor: grabbing !important; }
+.dk-table.is-ordering tbody tr { transition: transform .16s cubic-bezier(.2, 0, 0, 1); }
+.dk-table.is-ordering tbody tr.is-lifted { position: relative; z-index: 1; box-shadow: 0 0 0 1px var(--line), 0 10px 24px -8px rgb(0 0 0 / 28%); transition: none; }
+.dk-table.is-ordering tbody tr.is-lifted td { border-bottom-color: transparent; background: light-dark(var(--base), var(--raised)); }
+@media (prefers-reduced-motion: reduce) { .dk-table.is-ordering tbody tr { transition: none; } }
+
 /* Export and import */
 
 .dk-transfer { display: grid; gap: 18px; padding: 4px 0; }
@@ -1579,10 +1595,14 @@ a.dk-widget__value:focus-visible::after { box-shadow: var(--halo-in); }
   .dk-table tbody td[data-label]::before { content: attr(data-label); flex: none; width: 84px; color: var(--subtle); font-size: 12.5px; }
   .dk-table tbody td.dk-check { position: absolute; top: 14px; inset-inline-start: 16px; width: 18px; }
   .dk-table tbody td.dk-more { position: absolute; top: 8px; inset-inline-end: 8px; width: auto; background: none; }
+  .dk-table tbody td.dk-move, .dk-table tbody tr.is-focused td.dk-move { position: absolute; top: 44px; inset-inline-start: 7px; width: auto; max-width: none; padding: 0; background: none; box-shadow: none; }
+  .dk-move__grip { flex: none; width: 34px; height: 34px; }
+  .dk-table.is-ordering tbody tr.is-lifted { background: light-dark(var(--base), var(--raised)); }
+  .dk-table.is-ordering tbody tr.is-lifted td { background: none; }
   .dk-table tfoot, .dk-table tfoot tr { display: block; }
   .dk-table tfoot tr { padding: 10px 48px; border-top: 1px solid var(--line); background: var(--elevated); }
   .dk-table tfoot td { position: static; display: flex; gap: 10px; height: auto; padding: 0 !important; border: 0; text-align: start; }
-  .dk-table tfoot td:is(.is-blank, .dk-check, .dk-more) { display: none; }
+  .dk-table tfoot td:is(.is-blank, .dk-move, .dk-check, .dk-more) { display: none; }
   .dk-table tfoot td[data-label]::before { content: attr(data-label); flex: none; width: 84px; color: var(--subtle); font-size: 12.5px; line-height: 28px; }
   .dk-table tbody tr:is(.is-selected, .is-focused) { background: var(--brand-row); }
   .dk-cell { flex: 0 1 auto; min-width: 0; max-width: none; white-space: normal; overflow-wrap: anywhere; }
@@ -1672,7 +1692,7 @@ a.dk-widget__value:focus-visible::after { box-shadow: var(--halo-in); }
   html { color-scheme: light !important; }
   body { background: #fff; }
   .dk-sidebar, .dk-topbar, .dk-shade, .dk-toasts, .dk-pop, .dk-back, .dk-record__tools, .dk-overview__tabs, .dk-related__head .dk-round, .dk-panel, .dk-selection,
-  .dk-grid :is(.dk-bar, .dk-rules, .dk-footer, .dk-check, .dk-more, .dk-edit, .dk-head__menu, .dk-head__grip) { display: none !important; }
+  .dk-grid :is(.dk-bar, .dk-rules, .dk-footer, .dk-move, .dk-check, .dk-more, .dk-edit, .dk-head__menu, .dk-head__grip) { display: none !important; }
   .dk-shell, .dk-frame, .dk-sheet, .dk-record, .dk-related, .dk-grid, .dk-card, .dk-table { display: block !important; width: auto !important; max-width: none !important; height: auto !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }
   .dk-record__head { position: static; margin: 0 0 12px; padding: 0; background: none; }
   .dk-record__name h1 { white-space: normal; }

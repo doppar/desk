@@ -179,6 +179,7 @@ final class DeletedResource extends Resource
             ->actions([RestoreAction::make(), ForceDeleteAction::make()])
             ->sort("-{$deletedAt}")
             ->importable(false)
+            ->reorderable(false)
             ->emptyText(Words::of('There are no :names', ['names' => Words::inside($this->label())]));
     }
 

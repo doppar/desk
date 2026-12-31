@@ -7,6 +7,7 @@ use Doppar\Desk\Form\Form;
 use Doppar\Desk\Grid\Actions\DeleteAction;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Grid;
+use Doppar\Desk\Grid\Sequence;
 use Doppar\Desk\History\ChangeLog;
 use Doppar\Desk\History\History;
 use Doppar\Desk\Overview\Overview;
@@ -355,6 +356,29 @@ abstract class Resource
     public function detailOf(Model $record): string
     {
         return ($this->getGrid()->getColumns()[$this->title ?? ''] ?? null)?->describe($record) ?? '';
+    }
+
+    /**
+     * Get the order that people gave the rows of a grid
+     *
+     * @param Grid $grid
+     * @return Sequence|null
+     */
+    public function sequence(Grid $grid): ?Sequence
+    {
+        $order = $grid->getOrder();
+
+        return $order === null ? null : new Sequence($this->newEntity(), $order['column'], $order['within']);
+    }
+
+    /**
+     * Get the order that is kept in the rows themselves
+     *
+     * @return Sequence|null
+     */
+    public function ownSequence(): ?Sequence
+    {
+        return $this->sequence($this->getGrid());
     }
 
     /**

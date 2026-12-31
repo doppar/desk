@@ -2,9 +2,13 @@
 
 namespace Doppar\Desk\Form;
 
+use Doppar\Desk\DeskManager;
 use Doppar\Desk\Form\Fields\Field;
 use Doppar\Desk\Form\Fields\TakesFiles;
+use Doppar\Desk\Grid\Sequence;
 use Doppar\Desk\Pages\Setting;
+use Doppar\Desk\Related\RelatedGrid;
+use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\ChangesRecords;
 use Doppar\Desk\Support\Words;
@@ -13,6 +17,11 @@ use Phaseolies\Database\Entity\Model;
 final class FormWriter
 {
     use ChangesRecords;
+
+    /**
+     * @var array{0: Sequence|null}|null
+     */
+    private ?array $order = null;
 
     /**
      * @param Form $form
@@ -197,13 +206,27 @@ final class FormWriter
         }
 
         $this->form->beforeSave($record, $isNew);
+        $sequence = $this->sequence();
+        $sequence?->enter($record, isset($fields[$sequence->column()]));
 
         if (!$record->save()) {
             throw new \RuntimeException(Words::of('This could not be saved.'));
         }
 
+        $orders = $this->orders($record, $fields);
+        $before = array_map(static fn(Sequence $order): array => $order->keys($order->scopeOf($record)), $orders);
+
         foreach ($fields as $name => $field) {
             $field->store($record, $values[$name]);
+        }
+
+        foreach ($orders as $name => $order) {
+            $scope = $order->scopeOf($record);
+            $next = $order->next($scope);
+
+            foreach (array_values(array_diff((array) $values[$name], $before[$name])) as $index => $key) {
+                $order->put($key, $next + $index, $scope);
+            }
         }
 
         $this->form->afterSave($record, $isNew);
@@ -328,5 +351,37 @@ final class FormWriter
     private function hash(string|array $value): string
     {
         return substr(hash('sha256', json_encode($value, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)), 0, 16);
+    }
+
+    /**
+     * Get the order of the rows, looked up once for all rows that are saved
+     *
+     * @return Sequence|null
+     */
+    private function sequence(): ?Sequence
+    {
+        return ($this->order ??= [$this->resource?->ownSequence()])[0];
+    }
+
+    /**
+     * Get the orders of the relations that are saved and that the table between keeps
+     *
+     * @param Model $record
+     * @param array<string, Field> $fields
+     * @return array<string, Sequence>
+     */
+    private function orders(Model $record, array $fields): array
+    {
+        $resource = $this->resource?->origin();
+        $names = array_map(
+            static fn(RelatedGrid $grid): string => $grid->getName(),
+            array_filter($resource?->related() ?? [], static fn(RelatedGrid $grid): bool => $grid->getOrder() !== null && isset($fields[$grid->getName()]))
+        );
+        $related = $names === [] || $resource === null ? [] : array_intersect_key(app(DeskManager::class)->related($resource, $record), array_flip($names));
+
+        return array_filter(
+            array_map(static fn(RelatedResource $grid): ?Sequence => $grid->sequence($grid->getGrid()), $related),
+            static fn(?Sequence $order): bool => $order?->isBetween() === true
+        );
     }
 }

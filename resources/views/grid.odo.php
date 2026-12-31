@@ -95,6 +95,9 @@
             <table>
                 <thead>
                     <tr>
+                        #if ($canReorder)
+                            <th class="dk-move" data-ripple-key="head-move"><span class="dk-hidden">[[ \Doppar\Desk\Support\Words::of('Order') ]]</span></th>
+                        #endif
                         #if ($canSelect)
                             <th class="dk-check" data-ripple-key="head-check"><input type="checkbox" data-dk-all aria-label="[[ \Doppar\Desk\Support\Words::of('Select every row on this page') ]]"></th>
                         #endif
@@ -117,7 +120,14 @@
                 </thead>
                 <tbody>
                     #foreach ($rows as $row)
-                        <tr data-key="[[ $row->getKey() ]]" data-ripple-key="row-[[ $row->getKey() ]]" [[! (string) $row->getKey() === $record ? 'aria-current="true"' : '' !]]>
+                        <tr data-key="[[ $row->getKey() ]]" data-group="[[ $groupOf($row) ]]" data-ripple-key="row-[[ $row->getKey() ]]" [[! (string) $row->getKey() === $record ? 'aria-current="true"' : '' !]]>
+                            #if ($canReorder)
+                                <td class="dk-move" data-ripple-key="move">
+                                    #if ($canMove($row))
+                                        <button type="button" class="dk-move__grip" data-dk-move data-title="[[ $source->titleOf($row) ]]" aria-haspopup="dialog" aria-label="[[ \Doppar\Desk\Support\Words::of('Move :title', ['title' => $source->titleOf($row)]) ]]" title="[[ \Doppar\Desk\Support\Words::of('Drag to move the row, or press Alt with an arrow key') ]]">[[! \Doppar\Desk\Support\Icon::svg('grip') !]]</button>
+                                    #endif
+                                </td>
+                            #endif
                             #if ($canSelect)
                                 <td class="dk-check" data-ripple-key="check"><input type="checkbox" data-dk-select aria-label="[[ \Doppar\Desk\Support\Words::of('Select :title', ['title' => $source->titleOf($row)]) ]]"></td>
                             #endif
@@ -146,6 +156,9 @@
                 #if ($totals !== [])
                     <tfoot>
                         <tr data-ripple-key="totals" aria-label="[[ \Doppar\Desk\Support\Words::of('Totals of all rows') ]]">
+                            #if ($canReorder)
+                                <td class="dk-move" data-ripple-key="total-move"></td>
+                            #endif
                             #if ($canSelect)
                                 <td class="dk-check" data-ripple-key="total-check"></td>
                             #endif

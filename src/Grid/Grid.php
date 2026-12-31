@@ -37,6 +37,11 @@ class Grid
 
     protected string $sort = '';
 
+    /**
+     * @var array{column: string, within: list<string>}|null
+     */
+    protected ?array $order = null;
+
     protected int $perPage = 25;
 
     protected bool $counted = true;
@@ -148,6 +153,20 @@ class Grid
     public function sort(string $sort): static
     {
         $this->sort = $sort;
+
+        return $this;
+    }
+
+    /**
+     * Let people put the rows in an order of their own, kept as numbers in a column, for all rows or for each group
+     *
+     * @param string|false $column
+     * @param string|list<string> $within
+     * @return static
+     */
+    public function reorderable(string|false $column = 'position', string|array $within = []): static
+    {
+        $this->order = $column === false ? null : ['column' => $column, 'within' => (array) $within];
 
         return $this;
     }
@@ -329,7 +348,17 @@ class Grid
      */
     public function getSort(): string
     {
-        return $this->sort;
+        return $this->order['column'] ?? $this->sort;
+    }
+
+    /**
+     * Get the column that holds the order of people, and the columns of its groups
+     *
+     * @return array{column: string, within: list<string>}|null
+     */
+    public function getOrder(): ?array
+    {
+        return $this->order;
     }
 
     /**

@@ -107,9 +107,10 @@ final class Duplicator
      */
     private function fields(): array
     {
+        $order = $this->resource->getGrid()->getOrder()['column'] ?? null;
         $fields = array_filter(
             $this->form->getFieldsFor(true),
-            static fn(Field $field): bool => $field->isCopied() && $field->isSaved() && !$field->isLocked()
+            static fn(Field $field): bool => $field->isCopied() && $field->isSaved() && !$field->isLocked() && $field->getName() !== $order
         );
 
         if ($this->access->allows($this->resource, 'update', $this->original)) {
