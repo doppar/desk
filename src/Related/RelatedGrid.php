@@ -35,6 +35,8 @@ class RelatedGrid
 
     protected bool $copied = false;
 
+    protected ?string $order = null;
+
     /**
      * @param string $name
      */
@@ -157,6 +159,19 @@ class RelatedGrid
     }
 
     /**
+     * Let people put the rows in an order of their own, which every row of the page above has for itself
+     *
+     * @param string $column
+     * @return static
+     */
+    public function reorderable(string $column = 'position'): static
+    {
+        $this->order = $column;
+
+        return $this;
+    }
+
+    /**
      * Get the resource that describes the rows
      *
      * @return class-string<Resource>|null
@@ -217,6 +232,16 @@ class RelatedGrid
     public function isCopied(): bool
     {
         return $this->copied;
+    }
+
+    /**
+     * Get the column that holds the order, in the table of the rows or in the table between
+     *
+     * @return string|null
+     */
+    public function getOrder(): ?string
+    {
+        return $this->order;
     }
 
     /**

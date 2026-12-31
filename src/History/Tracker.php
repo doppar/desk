@@ -43,7 +43,9 @@ final class Tracker
         $this->form = $resource->getForm();
         $entity = $resource->newEntity();
         $settings = $resource->getHistory();
-        $columns = $resource->getGrid()->getDetails();
+        $grid = $resource->getGrid();
+        $columns = $grid->getDetails();
+        $order = $grid->getOrder()['column'] ?? null;
         $skipped = [...$settings->getExcept(), $entity->getKeyName(), $entity->getSoftDeleteColumn(), 'created_at', 'updated_at'];
 
         foreach ($this->form->getFields() as $name => $field) {
@@ -63,6 +65,11 @@ final class Tracker
         foreach ($settings->getAlso() as $name => $label) {
             $this->places[$name] ??= $label;
             $this->shown[$name] = true;
+        }
+
+        if ($order !== null) {
+            $this->places[$order] ??= 'Position';
+            $this->shown[$order] = true;
         }
 
         $this->places = array_diff_key($this->places, array_flip(array_filter($skipped)));

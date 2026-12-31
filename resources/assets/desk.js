@@ -69,14 +69,16 @@
 
   const topDialog = () => [...document.querySelectorAll('dialog[open]')].at(-1) ?? null;
 
-  function toast(message, tone = 'success', undo = []) {
+  function toast(message, tone = 'success', undo = [], back = null) {
     const box = document.getElementById('toasts');
     const note = el('div', { class: `dk-toast dk-toast--${tone}` }, el('span', {}, message),
-      undo.length ? el('button', { type: 'button', class: 'dk-toast__undo', onclick: () => { note.remove(); call('restore', undo.join(',')); } }, say('Undo')) : null);
+      undo.length ? el('button', { type: 'button', class: 'dk-toast__undo', onclick: () => { note.remove(); call('restore', undo.join(',')); } }, say('Undo')) : null,
+      back ? el('button', { type: 'button', class: 'dk-toast__undo', onclick: () => { note.remove(); back(); } }, say('Undo')) : null);
     box.append(note);
     while (box.children.length > 4) box.firstChild.remove();
     if (topDialog()) { box.hidePopover(); box.showPopover(); }
-    setTimeout(() => note.remove(), tone === 'danger' || undo.length ? 8000 : 4000);
+    setTimeout(() => note.remove(), tone === 'danger' || undo.length || back ? 8000 : 4000);
+    return note;
   }
 
   const memory = {
@@ -1465,14 +1467,14 @@
     more.textContent = full == null ? say('Select every row that matches') : say('Select all :count', { count: number.format(full) });
   }
 
-  function ask({ title, text, button, icon = '', danger = false, field = null }) {
+  function ask({ title, text, button, icon = '', danger = false, field = null, attributes = {} }) {
     return new Promise((resolve) => {
       const submit = el('button', { type: 'submit', class: `dk-button dk-button--main${danger ? ' dk-button--danger' : ''}` }, button);
       if (!field) return void openModal({ title, isAlert: true, body: el('p', {}, text), submit, onclose: resolve });
 
       const error = el('p', { class: 'dk-field__error', id: 'desk-field-error', hidden: true }, say(':field is required.', { field }));
       const typed = el('input', {
-        type: 'text', maxlength: '60', autocomplete: 'off', autofocus: true, 'aria-describedby': 'desk-field-error',
+        type: 'text', maxlength: '60', autocomplete: 'off', autofocus: true, 'aria-describedby': 'desk-field-error', ...attributes,
         oninput: () => { error.hidden = true; typed.removeAttribute('aria-invalid'); },
       });
       openModal({
@@ -1480,7 +1482,8 @@
         body: el('div', { class: 'dk-field' }, el('label', {}, el('span', {}, field), typed), error),
         onsubmit: () => {
           const value = typed.value.trim();
-          if (value) return value;
+          if (value && typed.checkValidity()) return value;
+          error.textContent = value || typed.validity.badInput ? typed.validationMessage : say(':field is required.', { field });
           error.hidden = false;
           typed.setAttribute('aria-invalid', 'true');
           typed.focus();
@@ -1587,11 +1590,189 @@
       item('eye', say('Open'), () => call('open', key)),
       page ? item('pencil', say('Edit'), () => page.click()) : null,
       button.dataset.dkCopy ? item('copy', say('Duplicate'), () => duplicate(button.dataset.dkCopy)) : null,
+      button.closest('[data-key]').querySelector('[data-dk-move]') ? item('order', say('Move'), () => openMoves(button)) : null,
       button.hasAttribute('data-dk-past') ? item('clock', say('History'), () => openHistory(key)) : null,
       names.map((name) => item(schema.actions[name].danger ? 'trash' : 'right', schema.actions[name].label, () => runAction(name, key), schema.actions[name].danger)))],
     { label: say('Actions') });
     pop.node.querySelector('button').focus();
   }
+
+  /* Putting rows in order */
+
+  let ordering = null;
+  let wasDragged = false;
+  let moveNote = null;
+
+  const neighbours = (row) => rows().filter((other) => other.dataset.group === row.dataset.group);
+
+  window.addEventListener('desk:moved', (event) => {
+    const { message, key, back } = event.detail;
+    moveNote?.remove();
+    moveNote = toast(message, 'success', [], () => call('move', key, back));
+    if (document.activeElement?.matches('[data-dk-move]')) rows().find((row) => row.dataset.key === key)?.querySelector('[data-dk-move]')?.focus({ preventScroll: true });
+    savedKey = key;
+    setTimeout(() => { if (savedKey === key) savedKey = null; }, 3000);
+  });
+
+  function openMoves(button) {
+    const row = button.closest('[data-key]');
+    const { key } = row.dataset;
+    const { title } = row.querySelector('[data-dk-move]').dataset;
+    const item = (icon, label, run) => el('button', { type: 'button', class: 'dk-option', onclick: () => { closePop(); run(); } }, el('i', { icon }).firstChild, el('span', {}, label));
+    openPop(button, [el('div', { class: 'dk-pop__list' },
+      item('arrow-up', say('Move to the top'), () => call('place', key, 'first')),
+      item('arrow-down', say('Move to the bottom'), () => call('place', key, 'last')),
+      item('order', say('Move to a position…'), () => {
+        ask({
+          title: say('Move :title', { title }), icon: 'order', button: say('Move'), field: say('Position'),
+          text: row.dataset.group ? say('The first row of the group has position 1.') : say('The first row has position 1.'), attributes: { type: 'number', min: '1', step: '1', inputmode: 'numeric' },
+        }).then((place) => place && call('place', key, place));
+      }))], { label: say('Move :title', { title }) });
+    pop.node.querySelector('button').focus();
+  }
+
+  /** Show a row in another place. The server moves it for real, and its answer counts the rows as it left them. */
+  function showOrder(group, from, to) {
+    const heights = group.map((row) => row.offsetHeight);
+    const past = to < from ? heights.slice(to, from) : heights.slice(from + 1, to + 1);
+    const travel = past.reduce((sum, height) => sum + height, 0) * Math.sign(to - from);
+    group.forEach((row, index) => {
+      const shift = index === from ? travel : index > from && index <= to ? -heights[from] : index < from && index >= to ? heights[from] : 0;
+      row.style.transform = shift ? `translateY(${shift}px)` : '';
+    });
+  }
+
+  /** Move with the keyboard. Several steps in a row are sent as one move. */
+  function stepRow(row, way) {
+    if (!row?.querySelector('[data-dk-move]')) return;
+    const { key } = row.dataset;
+    if (ordering && !ordering.isSent && ordering.group[ordering.from] !== row) sendOrder();
+    if (ordering?.isSent) {
+      ordering.steps.push([key, way]);
+      return;
+    }
+    const group = ordering?.group ?? neighbours(row);
+    const from = group.indexOf(row);
+    const to = (ordering?.to ?? from) + way;
+    focusedKey = key;
+    if (!group[to]) {
+      const all = rows();
+      const isEdge = way < 0 ? group[0] === all[0] : group.at(-1) === all.at(-1);
+      if (!sendOrder() && isEdge && !part(way < 0 ? 'previous' : 'next').disabled) call('nudge', key, String(way));
+      return;
+    }
+    clearTimeout(ordering?.timer);
+    ordering = { group, from, to, steps: [], timer: setTimeout(sendOrder, 450) };
+    showOrder(group, from, to);
+    paintSelection();
+    row.scrollIntoView({ block: 'nearest' });
+  }
+
+  function sendOrder() {
+    if (!ordering || ordering.isSent) return false;
+    const { group, from, to, timer } = ordering;
+    clearTimeout(timer);
+    if (from === to || !group[from].isConnected || !group[to].isConnected) {
+      endOrder();
+      return false;
+    }
+    ordering.isSent = true;
+    part('table').classList.add('is-saving');
+    call('move', group[from].dataset.key, group[to].dataset.key);
+    return true;
+  }
+
+  function endOrder() {
+    const { group, steps } = ordering;
+    ordering = null;
+    group.forEach((row) => { row.style.transform = ''; });
+    part('table')?.classList.remove('is-saving');
+    steps.forEach(([key, way]) => stepRow(rows().find((row) => row.dataset.key === key), way));
+  }
+
+  function startMove(event, handle) {
+    const row = handle.closest('tr');
+    event.preventDefault();
+    handle.focus({ preventScroll: true });
+    closePop();
+    sendOrder();
+    if (ordering) return;
+    const group = neighbours(row);
+    const table = part('table');
+    const scroller = table.scrollHeight > table.clientHeight + 1 ? table : document.scrollingElement;
+    const from = group.indexOf(row);
+    const boxes = group.map((item) => item.getBoundingClientRect());
+    const start = { y: event.clientY, scroll: scroller.scrollTop };
+    const height = boxes[from].height;
+    let y = start.y;
+    let to = from;
+    let isLifted = false;
+    let frame = 0;
+
+    const middle = (box) => box.top + box.height / 2;
+    const paint = () => {
+      const travel = y - start.y + scroller.scrollTop - start.scroll;
+      const shift = Math.max(boxes[0].top - boxes[from].top, Math.min(boxes.at(-1).bottom - boxes[from].bottom, travel));
+      const edge = shift < 0 ? boxes[from].top + shift : boxes[from].bottom + shift;
+      to = from;
+      while (to > 0 && edge < middle(boxes[to - 1])) to--;
+      while (to < group.length - 1 && edge > middle(boxes[to + 1])) to++;
+      group.forEach((item, index) => {
+        const moved = index === from ? shift : index > from && index <= to ? -height : index < from && index >= to ? height : 0;
+        item.style.transform = moved ? `translateY(${moved}px)` : '';
+      });
+    };
+    const scroll = () => {
+      const frameBox = scroller === table ? table.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+      const speed = y < frameBox.top + 72 ? (y - frameBox.top - 72) / 5 : y > frameBox.bottom - 56 ? (y - frameBox.bottom + 56) / 5 : 0;
+      if (speed) {
+        scroller.scrollTop += Math.max(-18, Math.min(18, speed));
+        paint();
+      }
+      frame = requestAnimationFrame(scroll);
+    };
+    const drag = (move) => {
+      y = move.clientY;
+      if (!isLifted) {
+        if (Math.abs(y - start.y) < 4) return;
+        isLifted = true;
+        table.classList.add('is-ordering');
+        row.classList.add('is-lifted');
+        frame = requestAnimationFrame(scroll);
+      }
+      paint();
+    };
+    const finish = (isDropped) => {
+      cancelAnimationFrame(frame);
+      stops.abort();
+      table.classList.remove('is-ordering');
+      row.classList.remove('is-lifted');
+      wasDragged = isLifted;
+      setTimeout(() => { wasDragged = false; });
+      if (isLifted) focusedKey = row.dataset.key;
+      ordering = { group, from, to: isDropped && isLifted ? to : from, steps: [] };
+      showOrder(group, from, ordering.to);
+      paintSelection();
+      sendOrder();
+    };
+    const stops = new AbortController();
+    const { signal } = stops;
+    handle.setPointerCapture(event.pointerId);
+    handle.addEventListener('pointermove', drag, { signal });
+    handle.addEventListener('pointerup', () => finish(true), { signal });
+    handle.addEventListener('pointercancel', () => finish(false), { signal });
+    document.addEventListener('keydown', (press) => {
+      if (press.key !== 'Escape') return;
+      press.preventDefault();
+      press.stopPropagation();
+      finish(false);
+    }, { signal, capture: true });
+  }
+
+  document.addEventListener('pointerdown', (event) => {
+    const handle = event.button === 0 && event.isPrimary ? event.target.closest?.('[data-dk-move]') : null;
+    if (handle) startMove(event, handle);
+  });
 
   /* Changing one value */
 
@@ -1791,7 +1972,7 @@
       return;
     }
     const sum = shown.reduce((all, name) => all + (widths[name] || 160), 110);
-    widthRules.textContent = `@media (min-width: 641px) { .dk-table table { table-layout: fixed; width: max(100%, ${sum}px); } .dk-table td .dk-cell { max-width: 100%; } .dk-table th.dk-check { width: 50px !important; } .dk-table th.dk-more { width: auto !important; }`
+    widthRules.textContent = `@media (min-width: 641px) { .dk-table table { table-layout: fixed; width: max(100%, ${sum}px); } .dk-table td .dk-cell { max-width: 100%; } .dk-table th.dk-check { width: 50px !important; } .dk-table th.dk-move { width: 30px !important; } .dk-table th.dk-more { width: auto !important; }`
       + `${shown.map((name) => `.dk-table th[data-col="${CSS.escape(name)}"] { width: ${widths[name] || 160}px !important; }`).join(' ')} }`;
   }
 
@@ -2057,7 +2238,7 @@
   function openKeys() {
     const keys = [
       [['/'], say('Search or type a filter')], [['F'], say('Add a filter')], [['Shift', 'F'], say('Open the advanced filter')], [['S'], say('Sort')], [['D'], say('Rows and columns')], [['J'], say('Next row')], [['K'], say('Previous row')],
-      [['Enter'], say('Open the row')], [['X'], say('Select the row')], [['E'], say('Change the first value of the row')], ...(grid().querySelector('[data-dk-open]') ? [[['Shift', 'E'], say('Edit the row')]] : []), ...(grid().querySelector('[data-dk-copy]:not([data-dk-copy=""])') ? [[['Shift', 'D'], say('Duplicate the row')]] : []), ...(grid().querySelector('[data-dk-new]') ? [[['N'], say('Create a new row')]] : []),
+      [['Enter'], say('Open the row')], [['X'], say('Select the row')], [['E'], say('Change the first value of the row')], ...(grid().querySelector('[data-dk-open]') ? [[['Shift', 'E'], say('Edit the row')]] : []), ...(grid().querySelector('[data-dk-copy]:not([data-dk-copy=""])') ? [[['Shift', 'D'], say('Duplicate the row')]] : []), ...(grid().querySelector('[data-dk-move]') ? [[['Alt', '↑ ↓'], say('Move the row')]] : []), ...(grid().querySelector('[data-dk-new]') ? [[['N'], say('Create a new row')]] : []),
       [['←', '→'], say('Previous or next page')], [[/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl', 'K'], say('Search everything or go to a page')], [['Esc'], say('Close or clear')],
     ];
     openModal({
@@ -2119,6 +2300,12 @@
       const next = stops[stops.indexOf(event.target) + (event.key === 'ArrowDown' ? 1 : -1)];
       next?.focus();
       event.preventDefault();
+      return;
+    }
+
+    if (event.altKey && !event.ctrlKey && !event.metaKey && ['ArrowUp', 'ArrowDown'].includes(event.key) && !pop && part('table')?.querySelector('[data-dk-move]') && !/^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) {
+      event.preventDefault();
+      stepRow(event.target.closest('tr[data-key]') || rows().find((item) => item.dataset.key === focusedKey), event.key === 'ArrowUp' ? -1 : 1);
       return;
     }
 
@@ -2192,7 +2379,8 @@
     else if (hit('[data-dk-save]')) {
       ask({ title: say('Save this view'), text: say('It becomes a tab that only you see. To share it, copy the address of the page.'), icon: 'bookmark', button: say('Save view'), field: say('Name') })
         .then((name) => name && call('saveView', name));
-    } else if ((target = hit('[data-dk-menu]'))) openActions(target);
+    } else if ((target = hit('[data-dk-move]'))) { if (!wasDragged) openMoves(target); }
+    else if ((target = hit('[data-dk-menu]'))) openActions(target);
     else if ((target = hit('[data-dk-timeline]'))) openHistory(target.closest('[data-key]').dataset.key);
     else if ((target = hit('[data-dk-edit]'))) openEditor(target);
     else if ((target = hit('[data-dk-run]'))) runAction(target.dataset.dkRun, target.closest('[data-key]')?.dataset.key ?? (everything ? '*' : [...selected].join(',')));
@@ -2280,6 +2468,7 @@
     paintSelection();
     paintCounts();
     paintWidths();
+    rows().forEach((row) => row.classList.toggle('is-apart', Boolean(row.previousElementSibling) && row.dataset.group !== row.previousElementSibling.dataset.group));
     if (!part('panel').hidden) focusedKey = part('panel').querySelector('[data-key]')?.dataset.key ?? focusedKey;
     rows().find((row) => row.dataset.key === savedKey)?.animate([{ backgroundColor: getComputedStyle(root).getPropertyValue('--brand-row') }, {}], { duration: 1600, easing: 'ease-in' });
     if (schema === page) memory.set(`desk-list:${schema.url}`, location.search);
@@ -2294,6 +2483,10 @@
     watch();
   });
   const watch = () => observer.observe(stage, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ripple-state', 'data-total'] });
+
+  new MutationObserver(() => {
+    if (ordering?.isSent && !grid()?.closest('[data-ripple]').hasAttribute('data-ripple-pending')) endOrder();
+  }).observe(stage, { subtree: true, attributes: true, attributeFilter: ['data-ripple-pending'] });
 
   /* The rows of another relation, on the page of a row */
 

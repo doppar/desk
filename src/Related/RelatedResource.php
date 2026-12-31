@@ -9,6 +9,7 @@ use Doppar\Desk\Form\InvalidForm;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Grid;
+use Doppar\Desk\Grid\Sequence;
 use Doppar\Desk\History\Recorder;
 use Doppar\Desk\Overview\Overview;
 use Doppar\Desk\Resource;
@@ -31,6 +32,11 @@ final class RelatedResource extends Resource
     private readonly string $localKey;
 
     private ?bool $canChangeParent = null;
+
+    /**
+     * @var array<string, Sequence|null>
+     */
+    private array $sequences = [];
 
     /**
      * @param Resource $child
@@ -260,6 +266,10 @@ final class RelatedResource extends Resource
         $grid = $this->child->grid($grid);
         $grid->perPage(min(self::PER_PAGE, $grid->getPerPage()));
 
+        if ($this->isPivot() || $this->definition->getOrder() !== null) {
+            $grid->reorderable($this->definition->getOrder() ?? false, $this->isPivot() ? [] : $this->foreignKey);
+        }
+
         foreach ($grid->getColumns() as $column) {
             if ($this->pointsBack($column)) {
                 $column->hidden();
@@ -303,6 +313,52 @@ final class RelatedResource extends Resource
         }
 
         return $this->definition->adjustForm($form);
+    }
+
+    /**
+     * Get the order of the rows, which the table between keeps when there is one
+     *
+     * @param Grid $grid
+     * @return Sequence|null
+     */
+    public function sequence(Grid $grid): ?Sequence
+    {
+        $order = $grid->getOrder();
+
+        if ($order === null || !$this->isPivot()) {
+            return parent::sequence($grid);
+        }
+
+        $this->relation();
+
+        return new Sequence($this->newEntity(), $order['column'], between: [
+            'table' => (string) $this->record->getLastPivotTable(),
+            'key' => (string) $this->record->getLastRelatedKey(),
+            'scope' => [$this->foreignKey => $this->record->getKey()],
+        ]);
+    }
+
+    /**
+     * Get the order that is kept in the rows themselves
+     *
+     * @return Sequence|null
+     */
+    public function ownSequence(): ?Sequence
+    {
+        return $this->sequences['own'] ??= $this->isPivot() ? $this->child->ownSequence() : parent::ownSequence();
+    }
+
+    /**
+     * Determine if the current user may move a row to another place
+     *
+     * @param Model $record
+     * @return bool
+     */
+    public function mayMove(Model $record): bool
+    {
+        return $this->isPivot()
+            ? !$this->definition->isReadOnly() && $this->canChangeParent()
+            : $this->access->allows($this, 'update', $record);
     }
 
     /**
@@ -442,17 +498,20 @@ final class RelatedResource extends Resource
             return;
         }
 
-        $keys = array_map(static fn(Model $row): ?string => $row->getKey(), array_values($this->query()->select([$this->keyName()])->get()->all()));
-        sort($keys, SORT_NATURAL);
+        $query = $this->query()->select([$this->keyName()]);
+        $this->sequence($this->getGrid())?->sort($query);
+        $keys = array_map(static fn(Model $row): ?string => $row->getKey(), array_values($query->orderBy($this->keyName())->get()->all()));
 
         foreach (array_chunk($keys, self::CHUNK) as $some) {
             $rows = array_filter(
-                array_values($this->child->query()->whereIn($this->keyName(), $some)->orderBy($this->keyName())->get()->all()),
+                array_values($this->child->query()->whereIn($this->keyName(), $some)->get()->all()),
                 fn(Model $row): bool => $this->access->allows($this->child, 'view', $row)
             );
 
+            usort($rows, static fn(Model $one, Model $other): int => array_search($one->getKey(), $some) <=> array_search($other->getKey(), $some));
+
             if ($this->isPivot()) {
-                $target->relation()->link(array_map(static fn(Model $row): ?string => $row->getKey(), array_values($rows)));
+                array_walk($rows, $target->connect(...));
 
                 continue;
             }
@@ -476,7 +535,8 @@ final class RelatedResource extends Resource
     private function connect(Model $record): void
     {
         if ($this->isPivot()) {
-            $this->relation()->link([$record->getKey()]);
+            $sequence = $this->sequences['rows'] ??= $this->sequence($this->getGrid());
+            $this->relation()->link([$record->getKey()], $sequence === null ? [] : [$sequence->column() => $sequence->next($sequence->scopeOf($record))]);
 
             return;
         }
@@ -539,6 +599,8 @@ final class RelatedResource extends Resource
      */
     private function save(Model $record): void
     {
+        $this->ownSequence()?->enter($record);
+
         if (!$record->save()) {
             throw new \RuntimeException(Words::of('This could not be saved.'));
         }

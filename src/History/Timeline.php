@@ -212,6 +212,7 @@ final class Timeline
             $change->event === Change::ERASED => Words::of('deleted this :name forever', $row),
             $change->action === 'Undo' => Words::of('put earlier values back'),
             $change->action === 'Import' => Words::of('changed this :name with an import', $row),
+            $change->action === 'Move' => Words::of('moved this :name', $row),
             $change->action !== '' => Words::of('ran ":action"', ['action' => Words::of((string) $change->action)]),
             default => Words::of('changed this :name', $row),
         };
