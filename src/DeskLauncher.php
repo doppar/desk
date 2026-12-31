@@ -6,6 +6,7 @@ use Doppar\Authorizer\Authorizer;
 use Doppar\Desk\Account\ForgetLanguage;
 use Doppar\Desk\Account\Users;
 use Doppar\Desk\Ask\Assistant;
+use Doppar\Desk\Console\GenerateCommand;
 use Doppar\Desk\Console\MakeAdministratorCommand;
 use Doppar\Desk\Console\MakeDashboardCommand;
 use Doppar\Desk\Console\MakeLanguageCommand;
@@ -89,7 +90,7 @@ class DeskLauncher extends ServiceLauncher
             __DIR__ . '/../config/desk.php' => config_path('desk.php'),
         ], 'config');
 
-        $this->commands([MakeResourceCommand::class, MakeDashboardCommand::class, MakePageCommand::class, MakeLanguageCommand::class, MakeAdministratorCommand::class]);
+        $this->commands([GenerateCommand::class, MakeResourceCommand::class, MakeDashboardCommand::class, MakePageCommand::class, MakeLanguageCommand::class, MakeAdministratorCommand::class]);
 
         $this->followUsers();
         $this->registerRoutes();

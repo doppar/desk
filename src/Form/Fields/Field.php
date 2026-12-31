@@ -21,6 +21,8 @@ abstract class Field implements Entry
 
     protected bool $unique = false;
 
+    protected bool $nullable = true;
+
     protected bool $half = false;
 
     protected bool $locked = false;
@@ -136,6 +138,18 @@ abstract class Field implements Entry
     protected function getPlaceholder(string $usual = ''): string
     {
         return Words::of($this->placeholder === '' ? $usual : $this->placeholder);
+    }
+
+    /**
+     * Store an empty text when nothing is filled in, for a column that cannot be null
+     *
+     * @return static
+     */
+    public function notNull(): static
+    {
+        $this->nullable = false;
+
+        return $this;
     }
 
     /**
@@ -431,7 +445,7 @@ abstract class Field implements Entry
      */
     public function fill(Model $record, string|array $value, bool $isNew): void
     {
-        $parsed = $this->parse(is_array($value) ? implode(',', $value) : $value);
+        $parsed = $this->parse(is_array($value) ? implode(',', $value) : $value) ?? ($this->nullable ? null : '');
 
         if ($parsed !== null || !$isNew) {
             $this->put($record, $this->name, $parsed);
