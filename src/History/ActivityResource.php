@@ -13,6 +13,7 @@ use Doppar\Desk\Pages\SettingsResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 
@@ -57,7 +58,7 @@ class ActivityResource extends Resource
             ->columns([
                 DateColumn::make('created_at')->label('When')->relative()->sortable()->filterable(static fn(Filter $filter): Filter => $filter->named('when')),
                 TextColumn::make('user_name')->label('Person')->avatar()->searchable()->filterable(static fn(Filter $filter): Filter => $filter->named('person')->pinned())
-                    ->using(static fn(Model $change): string => $change->user_name === '' ? 'Somebody' : (string) $change->user_name),
+                    ->using(static fn(Model $change): string => $change->user_name === '' ? Words::of('Somebody') : (string) $change->user_name),
                 BadgeColumn::make('event')->label('What')->filterable(static fn(Filter $filter): Filter => $filter->named('what')->pinned())
                     ->options([
                         Change::CREATED => 'Created',
@@ -77,7 +78,7 @@ class ActivityResource extends Resource
                 TextColumn::make('changes')->label('Fields')->using($this->fields(...)),
             ])
             ->details([
-                TextColumn::make('action')->label('Action'),
+                TextColumn::make('action')->label('Action')->using(static fn(Model $change): string => Words::of((string) $change->action)),
                 DifferenceColumn::make('difference')->label('Changes')->showing(function (Model $change): string {
                     ['timeline' => $timeline, 'record' => $record] = $this->about($change);
 
@@ -183,7 +184,7 @@ class ActivityResource extends Resource
             $isGone = $record === null && $isSameForAll;
             $found[$change] = $record !== null && $timeline->isOpen($record)
                 ? $this->entry($timeline, $resource->titleOf($record), $record, $desk->recordUrl($place, $record))
-                : $this->entry($timeline, $isGone ? Text::plain($change->title) : 'Hidden');
+                : $this->entry($timeline, $isGone ? Text::plain($change->title) : Words::of('Hidden'));
         }
     }
 
@@ -231,7 +232,7 @@ class ActivityResource extends Resource
             $this->prepare([$change]);
         }
 
-        return $this->found[$change] ?? ['timeline' => $this->timeline($this), 'record' => null, 'title' => 'Hidden', 'url' => null];
+        return $this->found[$change] ?? ['timeline' => $this->timeline($this), 'record' => null, 'title' => Words::of('Hidden'), 'url' => null];
     }
 
     /**
@@ -244,7 +245,7 @@ class ActivityResource extends Resource
     {
         ['timeline' => $timeline, 'record' => $record] = $this->about($change);
 
-        return $record === null || !$change instanceof Change ? '' : Text::plain(implode(', ', $timeline->labels($record, $change)));
+        return $record === null || !$change instanceof Change ? '' : Text::plain(Words::list($timeline->labels($record, $change)));
     }
 
     /**

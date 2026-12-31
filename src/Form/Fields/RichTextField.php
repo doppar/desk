@@ -7,6 +7,7 @@ use Doppar\Desk\Media\Media;
 use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Support\HtmlCleaner;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Support\Facades\Storage;
 use Phaseolies\Support\File;
@@ -159,7 +160,7 @@ class RichTextField extends Field implements TakesFiles
      */
     public function upload(File $file): array
     {
-        return $this->images?->upload($file) ?? throw new \InvalidArgumentException('This text has no pictures.');
+        return $this->images?->upload($file) ?? throw new \InvalidArgumentException(Words::of('This text has no pictures.'));
     }
 
     /**
@@ -174,14 +175,14 @@ class RichTextField extends Field implements TakesFiles
         $html = $this->line($value);
 
         if ($this->max !== null && mb_strlen(HtmlCleaner::text($html)) > $this->max) {
-            return "Use at most {$this->max} characters.";
+            return Words::count($this->max, 'Use at most :count character.', 'Use at most :count characters.');
         }
 
         foreach ($this->tokens($html) as $token) {
             $path = Uploads::find($token);
 
             if ($this->images === null || $path === null || $this->images->refuse($path, $path) !== null) {
-                return 'A picture in this text is gone. Remove it and add it again.';
+                return Words::of('A picture in this text is gone. Remove it and add it again.');
             }
         }
 
@@ -259,8 +260,8 @@ class RichTextField extends Field implements TakesFiles
     protected function hint(bool $isNew): ?string
     {
         return $this->isReduced && !$isNew
-            ? 'A part of this text, such as a video, cannot be shown here. It is removed when you change the text.'
-            : $this->help;
+            ? Words::of('A part of this text, such as a video, cannot be shown here. It is removed when you change the text.')
+            : parent::hint($isNew);
     }
 
     /**
@@ -278,7 +279,7 @@ class RichTextField extends Field implements TakesFiles
             'style' => "--rows:{$this->rows}",
             'data-tools' => implode(',', [...$this->tools, ...($this->images === null ? [] : ['image'])]),
             'data-value' => $this->line($value),
-            'data-placeholder' => $this->placeholder,
+            'data-placeholder' => $this->getPlaceholder(),
             'data-max' => $this->max,
             'data-locked' => $this->locked,
         ]) . ($library === null ? '' : ' data-library="' . $this->json($library) . '"') . "><div class=\"dk-prose\" role=\"textbox\" aria-multiline=\"true\" aria-labelledby=\"field-{$this->name}-label\"{$attributes}></div></div>";

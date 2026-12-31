@@ -12,6 +12,7 @@ use Doppar\Desk\Pages\Answers;
 use Doppar\Desk\Pages\Button;
 use Doppar\Desk\Pages\ButtonResource;
 use Doppar\Desk\Support\ChangesRecords;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Http\Exceptions\HttpException;
 use Phaseolies\Http\Request;
 use Phaseolies\Http\Response\JsonResponse;
@@ -86,10 +87,10 @@ class ButtonController extends Controller
     private function button(Page $page, string $name): Button
     {
         if (!isset($page->getButtons()[$name])) {
-            throw HttpException::fromStatusCode(404, 'Page not found.');
+            throw HttpException::fromStatusCode(404, Words::of('Page not found.'));
         }
 
-        return $this->desk->buttons($page)[$name] ?? throw HttpException::fromStatusCode(403, 'You cannot do this.');
+        return $this->desk->buttons($page)[$name] ?? throw HttpException::fromStatusCode(403, Words::of('You cannot do this.'));
     }
 
     /**

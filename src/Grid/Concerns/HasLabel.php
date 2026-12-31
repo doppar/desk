@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Grid\Concerns;
 
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 
 trait HasLabel
 {
@@ -28,7 +29,7 @@ trait HasLabel
      */
     public function getLabel(): string
     {
-        return $this->label ?? Text::headline($this->name);
+        return Words::of($this->label ?? Text::headline($this->name));
     }
 
     /**

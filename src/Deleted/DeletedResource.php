@@ -8,6 +8,7 @@ use Doppar\Desk\Grid\Columns\DateColumn;
 use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 
@@ -111,7 +112,7 @@ final class DeletedResource extends Resource
      */
     public function label(): string
     {
-        return 'Deleted ' . lcfirst($this->source->label());
+        return Words::of('Deleted :names', ['names' => Words::inside($this->source->label())]);
     }
 
     /**
@@ -178,7 +179,7 @@ final class DeletedResource extends Resource
             ->actions([RestoreAction::make(), ForceDeleteAction::make()])
             ->sort("-{$deletedAt}")
             ->importable(false)
-            ->emptyText('There are no ' . lcfirst($this->label()));
+            ->emptyText(Words::of('There are no :names', ['names' => Words::inside($this->label())]));
     }
 
     /**

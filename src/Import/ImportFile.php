@@ -6,6 +6,7 @@ use Closure;
 use Doppar\Desk\Sheets\CsvWriter;
 use Doppar\Desk\Sheets\SheetReader;
 use Doppar\Desk\Support\Json;
+use Doppar\Desk\Support\Words;
 use InvalidArgumentException;
 use Phaseolies\Support\Facades\Storage;
 
@@ -38,7 +39,7 @@ final class ImportFile
     {
         self::sweep();
         $token = bin2hex(random_bytes(16));
-        $target = fopen(self::path($token, 'csv'), 'wb') ?: throw new \RuntimeException('The file could not be stored.');
+        $target = fopen(self::path($token, 'csv'), 'wb') ?: throw new \RuntimeException(Words::of('The file could not be stored.'));
         $headings = [];
         $samples = [];
         $rows = 0;
@@ -62,12 +63,12 @@ final class ImportFile
                 }
 
                 if (fputcsv($target, [(string) $line, ...$cells], escape: '') === false) {
-                    throw new \RuntimeException('The file could not be stored.');
+                    throw new \RuntimeException(Words::of('The file could not be stored.'));
                 }
             }
 
             if ($rows === 0) {
-                throw new InvalidArgumentException('This file has no rows. The first line has to hold the names of the columns.');
+                throw new InvalidArgumentException(Words::of('This file has no rows. The first line has to hold the names of the columns.'));
             }
         } catch (\Throwable $exception) {
             fclose($target);
@@ -162,7 +163,7 @@ final class ImportFile
     {
         $this->locked(function () use ($map, $by): void {
             if ($this->state['step'] === 'run') {
-                throw new InvalidArgumentException('This file was imported already. Choose it again to import it once more.');
+                throw new InvalidArgumentException(Words::of('This file was imported already. Choose it again to import it once more.'));
             }
 
             $this->state = [...$this->state, ...self::blank('check'), 'map' => $map, 'by' => $by];
@@ -183,7 +184,7 @@ final class ImportFile
             }
 
             if ($this->state['step'] !== 'check' || !$this->state['finished']) {
-                throw new InvalidArgumentException('Check the file first.');
+                throw new InvalidArgumentException(Words::of('Check the file first.'));
             }
 
             $this->state = [...$this->state, ...self::blank('run')];
@@ -211,7 +212,7 @@ final class ImportFile
             $problems = fopen(self::path($this->token, 'problems.csv'), 'cb');
 
             if ($source === false || $problems === false) {
-                throw new InvalidArgumentException('The file is gone. Choose it again.');
+                throw new InvalidArgumentException(Words::of('The file is gone. Choose it again.'));
             }
 
             fseek($source, $this->state['at']);
@@ -272,7 +273,7 @@ final class ImportFile
     public function writeProblems(mixed $stream): void
     {
         $writer = new CsvWriter($stream);
-        $writer->row(['Line', 'Problem', ...$this->columns()]);
+        $writer->row([Words::of('Line'), Words::of('Problem'), ...$this->columns()]);
         $problems = @fopen(self::path($this->token, 'problems.csv'), 'rb');
 
         while ($problems !== false && ($cells = fgetcsv($problems, escape: '')) !== false) {
@@ -314,7 +315,7 @@ final class ImportFile
         $lock = @fopen(self::path($this->token, 'json'), 'r+b');
 
         if ($lock === false || !flock($lock, LOCK_EX)) {
-            throw new InvalidArgumentException('The file is gone. Choose it again.');
+            throw new InvalidArgumentException(Words::of('The file is gone. Choose it again.'));
         }
 
         try {
@@ -340,7 +341,7 @@ final class ImportFile
         rewind($lock);
 
         if (fwrite($lock, $content) !== strlen($content)) {
-            throw new \RuntimeException('The progress could not be stored. The disk may be full.');
+            throw new \RuntimeException(Words::of('The progress could not be stored. The disk may be full.'));
         }
 
         ftruncate($lock, strlen($content));
@@ -377,7 +378,7 @@ final class ImportFile
         }
 
         return array_map(
-            static fn(string $cell, int $index): string => trim($cell) === '' ? 'Column ' . ($index + 1) : mb_substr(trim($cell), 0, 100),
+            static fn(string $cell, int $index): string => trim($cell) === '' ? Words::of('Column :number', ['number' => $index + 1]) : mb_substr(trim($cell), 0, 100),
             $cells,
             array_keys($cells)
         );

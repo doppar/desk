@@ -3,6 +3,8 @@
 namespace Doppar\Desk\Account;
 
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
+use Doppar\Desk\Support\Languages;
 use Phaseolies\Auth\Authable;
 use Phaseolies\Support\Facades\Log;
 use Phaseolies\Support\Facades\Mail;
@@ -22,13 +24,16 @@ final class LinkMail extends Mailable
     {
         $this->subject = $subject;
 
-        $this->text("Hello {$name},\n\n{$intro}\n\n{$button}: {$url}\n\n{$note}\n");
+        $hello = Words::of('Hello :name,', ['name' => $name]);
+        $direction = app(Languages::class)->isRightToLeft() ? 'rtl' : 'ltr';
+
+        $this->text("{$hello}\n\n{$intro}\n\n{$button}: {$url}\n\n{$note}\n");
         $this->html(sprintf(
-            '<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#171717">'
-                . '<p>Hello %s,</p><p>%s</p>'
+            '<div dir="%s" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#171717">'
+                . '<p>%s</p><p>%s</p>'
                 . '<p><a href="%s" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#4b4dd4;color:#ffffff;text-decoration:none">%s</a></p>'
                 . '<p style="color:#737373">%s</p></div>',
-            ...array_map(Text::escape(...), [$name, $intro, $url, $button, $note]),
+            ...array_map(Text::escape(...), [$direction, $hello, $intro, $url, $button, $note]),
         ));
     }
 

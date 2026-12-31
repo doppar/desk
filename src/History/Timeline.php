@@ -8,6 +8,7 @@ use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 final class Timeline
@@ -134,7 +135,7 @@ final class Timeline
             $label = $this->tracker()->label($name, $known['canUpdate']);
 
             if ($label === null && is_string($values['label'] ?? null) && in_array($name, $known['related'], true)) {
-                $label = $values['label'];
+                $label = Words::of($values['label']);
             }
 
             if ($label !== null) {
@@ -159,7 +160,7 @@ final class Timeline
 
         foreach ($this->labels($record, $change) as $name => $label) {
             $undo = $withButtons && $this->canPutBack($record, $change, $name)
-                ? '<button type="button" class="dk-round" data-undo="' . Undo::FIELD . '" data-field="' . Text::escape($name) . '" aria-label="Undo ' . Text::escape($label) . '" title="Undo">' . Icon::svg('undo') . '</button>'
+                ? '<button type="button" class="dk-round" data-undo="' . Undo::FIELD . '" data-field="' . Text::escape($name) . '" aria-label="' . Text::escape(Words::of('Undo :field', ['field' => $label])) . '" title="' . Text::escape(Words::of('Undo')) . '">' . Icon::svg('undo') . '</button>'
                 : '';
             $html .= '<div><dt>' . Text::escape($label) . '</dt><dd>' . $this->difference($name, $change->changes()[$name]) . "</dd>{$undo}</div>";
         }
@@ -177,12 +178,12 @@ final class Timeline
      */
     private function entry(Model $record, Change $change, bool $isLast): string
     {
-        $name = $change->user_name === '' ? 'Somebody' : (string) $change->user_name;
+        $name = $change->user_name === '' ? Words::of('Somebody') : (string) $change->user_name;
         $known = $this->about($record);
         $fields = array_filter(array_keys($this->labels($record, $change)), fn(string $field): bool => $this->canPutBack($record, $change, $field));
-        $buttons = count($fields) > 1 ? $this->button(Undo::CHANGE, 'undo', 'Undo this change') : '';
+        $buttons = count($fields) > 1 ? $this->button(Undo::CHANGE, 'undo', Words::of('Undo this change')) : '';
         $buttons .= $known['canUndo'] && !$isLast && in_array($change->event, [Change::CREATED, Change::UPDATED], true)
-            ? $this->button(Undo::ROW, 'clock', $change->event === Change::CREATED ? 'Go back to the first version' : 'Go back to before this')
+            ? $this->button(Undo::ROW, 'clock', $change->event === Change::CREATED ? Words::of('Go back to the first version') : Words::of('Go back to before this'))
             : '';
 
         return "<li data-change=\"{$change->id}\">"
@@ -201,17 +202,18 @@ final class Timeline
      */
     private function sentence(Change $change): string
     {
-        $one = 'this ' . lcfirst($this->resource->singular());
+        $row = ['name' => Words::inside($this->resource->singular())];
 
         return match (true) {
-            $change->event === Change::CREATED => "created {$one}" . ($change->action === 'Import' ? ' with an import' : ''),
-            $change->event === Change::DELETED => "deleted {$one}",
-            $change->event === Change::RESTORED => "restored {$one}",
-            $change->event === Change::ERASED => "deleted {$one} forever",
-            $change->action === 'Undo' => 'put earlier values back',
-            $change->action === 'Import' => "changed {$one} with an import",
-            $change->action !== '' => "ran \"{$change->action}\"",
-            default => "changed {$one}",
+            $change->event === Change::CREATED && $change->action === 'Import' => Words::of('created this :name with an import', $row),
+            $change->event === Change::CREATED => Words::of('created this :name', $row),
+            $change->event === Change::DELETED => Words::of('deleted this :name', $row),
+            $change->event === Change::RESTORED => Words::of('restored this :name', $row),
+            $change->event === Change::ERASED => Words::of('deleted this :name forever', $row),
+            $change->action === 'Undo' => Words::of('put earlier values back'),
+            $change->action === 'Import' => Words::of('changed this :name with an import', $row),
+            $change->action !== '' => Words::of('ran ":action"', ['action' => Words::of((string) $change->action)]),
+            default => Words::of('changed this :name', $row),
         };
     }
 
@@ -229,7 +231,7 @@ final class Timeline
         }
 
         if (!isset($values['from'], $values['to'])) {
-            return '<i class="dk-changes__note">Changed. The value is never shown.</i>';
+            return $this->note(Words::of('Changed. The value is never shown.'));
         }
 
         ['from' => $from, 'to' => $to] = $values;
@@ -239,7 +241,7 @@ final class Timeline
             $added = $this->tracker()->items($name, array_values(array_diff($to, $from)));
 
             if ($removed !== null && $added !== null) {
-                return $removed === [] && $added === [] ? '<i class="dk-changes__note">The order changed.</i>' : $this->tags($removed, $added);
+                return $removed === [] && $added === [] ? $this->note(Words::of('The order changed.')) : $this->tags($removed, $added);
             }
         }
 
@@ -248,13 +250,24 @@ final class Timeline
 
         if ($before !== '' && $after !== '' && (max(mb_strlen($before), mb_strlen($after)) > self::SHORT || str_contains($before . $after, "\n"))) {
             return $before === $after
-                ? '<i class="dk-changes__note">Only the formatting changed.</i>'
+                ? $this->note(Words::of('Only the formatting changed.'))
                 : '<div class="dk-diff">' . TextDiff::html($before, $after) . '</div>';
         }
 
         return '<span class="dk-changes__old">' . ($this->tracker()->badge($name, $from) ?? $this->short($before)) . '</span>'
-            . Icon::svg('arrow-right') . '<span class="dk-hidden">became</span>'
+            . Icon::svg('arrow-right') . '<span class="dk-hidden">' . Text::escape(Words::of('became')) . '</span>'
             . '<span class="dk-changes__new">' . ($this->tracker()->badge($name, $to) ?? $this->short($after)) . '</span>';
+    }
+
+    /**
+     * Get the HTML of a remark in place of a value
+     *
+     * @param string $text
+     * @return string
+     */
+    private function note(string $text): string
+    {
+        return '<i class="dk-changes__note">' . Text::escape($text) . '</i>';
     }
 
     /**
@@ -266,7 +279,7 @@ final class Timeline
     private function short(string $text): string
     {
         return match (true) {
-            $text === '' => '<i class="dk-changes__note">Empty</i>',
+            $text === '' => $this->note(Words::of('Empty')),
             mb_strlen($text) > self::SHORT * 5 => Text::escape(mb_substr($text, 0, self::SHORT * 5)) . '…',
             default => Text::escape($text),
         };
@@ -282,10 +295,10 @@ final class Timeline
      */
     private function tags(array $removed, array $added, int $more = 0): string
     {
-        $tag = static fn(string $kind, string $sign, string $word): \Closure => static fn(mixed $text): string => "<span class=\"dk-tag dk-tag--{$kind}\"><span class=\"dk-hidden\">{$word}</span><i aria-hidden=\"true\">{$sign}</i>" . Text::escape(Text::plain($text)) . '</span>';
+        $tag = static fn(string $kind, string $sign, string $word): \Closure => static fn(mixed $text): string => "<span class=\"dk-tag dk-tag--{$kind}\"><span class=\"dk-hidden\">" . Text::escape($word) . " </span><i aria-hidden=\"true\">{$sign}</i>" . Text::escape(Text::plain($text)) . '</span>';
 
-        return '<span class="dk-tags">' . implode('', array_map($tag('removed', '−', 'Removed '), $removed)) . implode('', array_map($tag('added', '+', 'Added '), $added))
-            . ($more > 0 ? "<span class=\"dk-tag dk-tag--more\">+{$more} more</span>" : '') . '</span>';
+        return '<span class="dk-tags">' . implode('', array_map($tag('removed', '−', Words::of('Removed')), $removed)) . implode('', array_map($tag('added', '+', Words::of('Added')), $added))
+            . ($more > 0 ? '<span class="dk-tag dk-tag--more">' . Text::escape(Words::of('+:count more', ['count' => Words::number($more)])) . '</span>' : '') . '</span>';
     }
 
     /**

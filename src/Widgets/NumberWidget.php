@@ -5,6 +5,7 @@ namespace Doppar\Desk\Widgets;
 use Doppar\Desk\Grid\Concerns\HasNumberFormat;
 use Doppar\Desk\Widgets\Concerns\Measures;
 use Doppar\Desk\Widgets\Concerns\ReadsRows;
+use Doppar\Desk\Support\Words;
 
 class NumberWidget extends Widget
 {
@@ -112,9 +113,9 @@ class NumberWidget extends Widget
 
         return [
             'text' => match (true) {
-                $direction === 0 => 'No change',
-                $percentage === null => 'New',
-                default => number_format($percentage, $percentage < 10 && round($percentage, 1) != round($percentage) ? 1 : 0) . '%',
+                $direction === 0 => Words::of('No change'),
+                $percentage === null => Words::of('New'),
+                default => Words::number($percentage, $percentage < 10 && round($percentage, 1) != round($percentage) ? 1 : 0) . '%',
             },
             'direction' => ['down', 'same', 'up'][$direction + 1],
             'tone' => $direction === 0 ? 'neutral' : (($direction > 0) === $this->lowerIsBetter ? 'danger' : 'success'),

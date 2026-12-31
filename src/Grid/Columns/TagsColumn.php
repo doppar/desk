@@ -5,6 +5,7 @@ namespace Doppar\Desk\Grid\Columns;
 use Doppar\Desk\Grid\Filters\Filter;
 use Doppar\Desk\Grid\Filters\RelationFilter;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class TagsColumn extends Column
@@ -82,7 +83,7 @@ class TagsColumn extends Column
         ));
 
         if ($more > 0) {
-            $html .= '<span class="dk-tag dk-tag--more" title="' . Text::escape(implode(', ', array_slice($tags, $this->limit))) . "\">+{$more}</span>";
+            $html .= '<span class="dk-tag dk-tag--more" title="' . Text::escape(Words::list(array_slice($tags, $this->limit))) . "\">+{$more}</span>";
         }
 
         return '<span class="dk-tags">' . $html . '</span>';

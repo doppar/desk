@@ -4,6 +4,7 @@ namespace Doppar\Desk\Widgets;
 
 use DateTimeImmutable;
 use Doppar\Desk\Support\Period;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Builder;
 
 final class Timeline
@@ -130,11 +131,11 @@ final class Timeline
         $range = $from->format('Y-m-d') . '..' . $last->format('Y-m-d');
 
         return match ($this->unit) {
-            'hour' => ['label' => $start->format('H:i'), 'title' => $start->format('j M Y, H:i'), 'term' => $start->format('Y-m-d')],
-            'week' => ['label' => $from->format('j M'), 'title' => $from->format('j M') . ' – ' . $last->format('j M Y'), 'term' => $range],
-            'month' => ['label' => $start->format('M'), 'title' => $start->format('F Y'), 'term' => $range],
+            'hour' => ['label' => $start->format('H:i'), 'title' => Words::date($start, 'j M Y, H:i'), 'term' => $start->format('Y-m-d')],
+            'week' => ['label' => Words::date($from, 'j M'), 'title' => Words::date($from, 'j M') . ' – ' . Words::date($last, 'j M Y'), 'term' => $range],
+            'month' => ['label' => Words::date($start, 'M'), 'title' => Words::date($start, 'F Y'), 'term' => $range],
             'year' => ['label' => $start->format('Y'), 'title' => $start->format('Y'), 'term' => $range],
-            default => ['label' => $start->format('j M'), 'title' => $start->format('l j F Y'), 'term' => $start->format('Y-m-d')],
+            default => ['label' => Words::date($start, 'j M'), 'title' => Words::date($start, 'l j F Y'), 'term' => $start->format('Y-m-d')],
         };
     }
 }

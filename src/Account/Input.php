@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Account;
 
 use Doppar\Desk\Form\FieldSanitizer;
+use Doppar\Desk\Support\Words;
 
 final class Input
 {
@@ -28,7 +29,7 @@ final class Input
             $values[$name] = str_contains($name, 'password') ? $value : trim($value);
         }
 
-        $problems = (new FieldSanitizer($values, $rules, self::LABELS))->problems();
+        $problems = (new FieldSanitizer($values, $rules, array_map(Words::of(...), self::LABELS)))->problems();
 
         if ($problems !== []) {
             throw new InvalidInput($problems);
@@ -48,7 +49,7 @@ final class Input
         $password = self::check($input, ['password' => 'required|min:8|max:255'])['password'];
 
         if (!hash_equals($password, is_string($input['password_confirmation'] ?? null) ? $input['password_confirmation'] : '')) {
-            throw new InvalidInput(['password_confirmation' => 'The two passwords are not the same.']);
+            throw new InvalidInput(['password_confirmation' => Words::of('The two passwords are not the same.')]);
         }
 
         return $password;

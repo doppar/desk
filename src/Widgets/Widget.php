@@ -7,6 +7,7 @@ use Doppar\Desk\DeskManager;
 use Doppar\Desk\Grid\Concerns\HasLabel;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 
 abstract class Widget
 {
@@ -148,7 +149,7 @@ abstract class Widget
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description === null ? null : Words::of($this->description);
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Http;
 
 use Doppar\Desk\Widgets\Board;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Http\Request;
 use Phaseolies\Http\Response\JsonResponse;
 
@@ -48,7 +49,7 @@ class WidgetController extends Controller
         $found = $board->find($widget) ?? $board->find(rawurldecode($widget));
 
         return $found === null
-            ? $this->json(['message' => 'This widget does not exist.'], 404)
+            ? $this->json(['message' => Words::of('This widget does not exist.')], 404)
             : $this->json($board->data($found, $board->period($this->text($request, 'period'))));
     }
 }

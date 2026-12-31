@@ -8,6 +8,7 @@ use Doppar\Desk\Grid\Filters\Facet;
 use Doppar\Desk\Grid\Filters\SelectFilter;
 use Doppar\Desk\Query\Related;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 
@@ -98,11 +99,11 @@ final class Breakdown
 
         return array_map(function (array $group) use ($titles): array {
             $key = $group['key'];
-            $label = $key === null ? 'None' : ($titles[$key] ?? ($this->related === null ? $key : 'Unknown'));
+            $label = $key === null ? Words::of('None') : ($titles[$key] ?? ($this->related === null ? $key : Words::of('Unknown')));
 
             return [
                 'key' => $key,
-                'label' => $label === '' ? 'Empty' : $label,
+                'label' => $label === '' ? Words::of('Empty') : $label,
                 'color' => $key !== null && $this->shown instanceof BadgeColumn ? $this->shown->colorOf($key) : null,
                 'term' => $this->term($key, $key === null || $this->related === null || isset($titles[$key]) ? $label : null),
                 'value' => $group['value'],

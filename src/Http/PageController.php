@@ -21,6 +21,7 @@ use Doppar\Desk\Roles\RoleResource;
 use Doppar\Desk\Roles\Roles;
 use Doppar\Desk\Widgets\Board;
 use Doppar\Desk\Widgets\Widget;
+use Doppar\Desk\Support\Words;
 use Doppar\Ripple\Facade\Ripple;
 use Phaseolies\Application;
 use Phaseolies\Http\Exceptions\HttpException;
@@ -44,7 +45,7 @@ class PageController extends Controller
         $period = $board->period($this->text($request, 'period'));
 
         return $this->page('desk::dashboard', [
-            'title' => 'Dashboard',
+            'title' => Words::of('Dashboard'),
             'isHome' => true,
             'widgets' => $widgets,
             'periods' => array_any($widgets, static fn(Widget $widget): bool => $widget->isDated()) ? $board->periods() : [],
@@ -75,7 +76,7 @@ class PageController extends Controller
         $source = $this->resource($resource);
 
         if ($source instanceof SettingsResource) {
-            abort(404, 'Page not found.');
+            abort(404, Words::of('Page not found.'));
         }
 
         if ($source instanceof MediaResource) {
@@ -111,7 +112,7 @@ class PageController extends Controller
     public function grid(string $resource, string $name): JsonResponse
     {
         ['grid' => $grid, 'resource' => $source] = $this->desk->grids($this->ownPage($resource))[$name]
-            ?? throw HttpException::fromStatusCode(404, 'Page not found.');
+            ?? throw HttpException::fromStatusCode(404, Words::of('Page not found.'));
 
         return $this->json([
             'html' => Ripple::mount(GridComponent::class, $this->gridState($grid, $source)),
@@ -249,6 +250,6 @@ class PageController extends Controller
         $version = $isInstalled ? ltrim((string) InstalledVersions::getPrettyVersion('doppar/desk'), 'v') : '';
         $framework = 'Doppar v' . Application::VERSION;
 
-        return preg_match('/^\d+\.\d/', $version) === 1 ? "v{$version} on {$framework}" : "Runs on {$framework}";
+        return preg_match('/^\d+\.\d/', $version) === 1 ? Words::of(':version on :framework', ['version' => "v{$version}", 'framework' => $framework]) : Words::of('Runs on :framework', ['framework' => $framework]);
     }
 }

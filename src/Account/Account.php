@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Account;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Auth\Authable;
 use Phaseolies\Support\Facades\Hash;
 
@@ -33,7 +34,7 @@ final class Account
             PasswordCheck::confirm($this->user, $input['current_password'] ?? null, 'current_password');
 
             if (Users::isTaken($data['email'], $this->user)) {
-                throw new InvalidInput(['email' => self::TAKEN]);
+                throw new InvalidInput(['email' => Words::of(self::TAKEN)]);
             }
         }
 
@@ -63,7 +64,7 @@ final class Account
      */
     private function explain(\Throwable $exception, string $email): \Throwable
     {
-        return Users::isTaken($email, $this->user) ? new InvalidInput(['email' => self::TAKEN]) : $exception;
+        return Users::isTaken($email, $this->user) ? new InvalidInput(['email' => Words::of(self::TAKEN)]) : $exception;
     }
 
     /**
@@ -81,7 +82,7 @@ final class Account
         $this->user->{$this->user->getAuthPasswordName()} = Hash::make($password);
 
         if (!app('auth')->logoutOtherDevices($password)) {
-            throw new \RuntimeException('The password could not be saved.');
+            throw new \RuntimeException(Words::of('The password could not be saved.'));
         }
     }
 

@@ -8,6 +8,7 @@ use Doppar\Desk\Import\ImportFile;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Sheets\CsvWriter;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Http\Exceptions\HttpException;
 use Phaseolies\Http\Request;
 use Phaseolies\Http\Response;
@@ -32,7 +33,7 @@ class ImportController extends Controller
             $titles[] = $field->getLabel();
         }
 
-        return $this->csv(Text::slug($source->label()) . '-example', static fn(mixed $stream) => (new CsvWriter($stream))->row($titles));
+        return $this->csv((Text::slug(Words::untranslated($source->label(...))) ?: 'rows') . '-example', static fn(mixed $stream) => (new CsvWriter($stream))->row($titles));
     }
 
     /**
@@ -48,11 +49,11 @@ class ImportController extends Controller
         $file = $request->file('file');
 
         if (!$file instanceof File || !$file->isValid()) {
-            return $this->json(['message' => 'The file did not arrive. It may be too large for this server.'], 422);
+            return $this->json(['message' => Words::of('The file did not arrive. It may be too large for this server.')], 422);
         }
 
         if ($file->getClientOriginalSize() > Uploads::limit() * 1048576) {
-            return $this->json(['message' => 'Choose a file of at most ' . Uploads::limit() . ' MB.'], 422);
+            return $this->json(['message' => Words::of('Choose a file of at most :size.', ['size' => Words::of(':number MB', ['number' => Words::number(Uploads::limit())])])], 422);
         }
 
         return $this->attempt(function () use ($source, $file): array {
@@ -108,9 +109,9 @@ class ImportController extends Controller
     {
         $source = $this->importable($resource);
         $file = ImportFile::open($token, (string) $this->access->userId(), $source->path())
-            ?? throw HttpException::fromStatusCode(404, 'Page not found.');
+            ?? throw HttpException::fromStatusCode(404, Words::of('Page not found.'));
 
-        return $this->csv(Text::slug($source->label()) . '-problems', $file->writeProblems(...));
+        return $this->csv((Text::slug(Words::untranslated($source->label(...))) ?: 'rows') . '-problems', $file->writeProblems(...));
     }
 
     /**
@@ -124,7 +125,7 @@ class ImportController extends Controller
         $source = $this->resource($slug);
 
         if (!Importer::isOffered($source, $this->access)) {
-            abort(403, 'You do not have access to this page.');
+            abort(403, Words::of('You do not have access to this page.'));
         }
 
         return $source;
@@ -140,7 +141,7 @@ class ImportController extends Controller
     private function open(Resource $source, string $token): ImportFile
     {
         return ImportFile::open($token, (string) $this->access->userId(), $source->path())
-            ?? throw new \InvalidArgumentException('The file is gone. Choose it again.');
+            ?? throw new \InvalidArgumentException(Words::of('The file is gone. Choose it again.'));
     }
 
     /**
@@ -163,15 +164,15 @@ class ImportController extends Controller
         );
 
         if (!isset($importer->ways()[$by])) {
-            throw new \InvalidArgumentException('Choose what happens with rows that are here already.');
+            throw new \InvalidArgumentException(Words::of('Choose what happens with rows that are here already.'));
         }
 
         if ($by !== '' && !isset($map[$by])) {
-            throw new \InvalidArgumentException('Choose the column that finds the rows to update.');
+            throw new \InvalidArgumentException(Words::of('Choose the column that finds the rows to update.'));
         }
 
         if (array_diff_key($map, [Importer::KEY => true]) === []) {
-            throw new \InvalidArgumentException('Choose at least one column to import.');
+            throw new \InvalidArgumentException(Words::of('Choose at least one column to import.'));
         }
 
         return [$map, $by];
@@ -202,7 +203,7 @@ class ImportController extends Controller
     private function csv(string $name, \Closure $write): Response
     {
         return new StreamedResponse(static function () use ($write): void {
-            $write(fopen('php://output', 'wb') ?: throw new \RuntimeException('The file could not be sent.'));
+            $write(fopen('php://output', 'wb') ?: throw new \RuntimeException(Words::of('The file could not be sent.')));
         }, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="' . preg_replace('/[^a-z0-9\-]+/', '-', $name) . '.csv"',

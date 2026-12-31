@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Account;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Cache\RateLimiter;
 
 final class Throttle
@@ -57,7 +58,7 @@ final class Throttle
             return;
         }
 
-        throw new InvalidInput([$this->field => "Too many attempts. Try again in {$seconds} seconds."]);
+        throw new InvalidInput([$this->field => Words::count($seconds, 'Too many attempts. Try again in :count second.', 'Too many attempts. Try again in :count seconds.')]);
     }
 
     /**

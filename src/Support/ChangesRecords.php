@@ -68,7 +68,7 @@ trait ChangesRecords
             if ($wasAdministrator) {
                 $roles->keepAdministrator();
             }
-        }, $action->getLabel());
+        }, Words::untranslated($action->getLabel(...)));
 
         $source = $resource instanceof DeletedResource ? $resource->source() : $resource;
         $fields = array_filter($source->getForm()->getFields(), static fn(object $field): bool => $field instanceof TakesFiles);
@@ -96,7 +96,7 @@ trait ChangesRecords
 
         Log::error($exception->getMessage());
 
-        return 'The database refused the change.';
+        return Words::of('The database refused the change.');
     }
 
     /**

@@ -6,6 +6,8 @@ use Phaseolies\DI\Container;
 
 class TestContainer extends Container
 {
+    public ?string $locale = null;
+
     public function basePath(string $path = ''): string
     {
         $base = sys_get_temp_dir() . '/doppar_desk_test_' . getmypid();
@@ -22,6 +24,16 @@ class TestContainer extends Container
     public function storagePath(string $path = ''): string
     {
         return $this->basePath('storage') . ($path ? DIRECTORY_SEPARATOR . $path : '');
+    }
+
+    public function langPath(string $path = ''): string
+    {
+        return $this->basePath('templates/lang') . ($path ? DIRECTORY_SEPARATOR . $path : '');
+    }
+
+    public function setLocale(string $locale): void
+    {
+        $this->locale = $locale;
     }
 
     public function runningInConsole(): bool

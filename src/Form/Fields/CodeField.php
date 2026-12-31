@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Form\Fields;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class CodeField extends TextareaField
@@ -61,7 +62,7 @@ class CodeField extends TextareaField
     {
         $text = $this->line($value);
 
-        return $this->json && $text !== '' && !json_validate($text) ? 'This is not valid JSON.' : parent::problem($value, $record);
+        return $this->json && $text !== '' && !json_validate($text) ? Words::of('This is not valid JSON.') : parent::problem($value, $record);
     }
 
     /**

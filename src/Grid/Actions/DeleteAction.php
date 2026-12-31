@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Grid\Actions;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class DeleteAction extends Action
@@ -29,15 +30,15 @@ class DeleteAction extends Action
         $this->icon('trash')
             ->danger()
             ->ability('delete')
-            ->confirm(fn(int $count): string => ($count === 1 ? 'Delete this row? ' : 'Delete ' . number_format($count) . ' rows? ')
+            ->confirm(fn(int $count): string => Words::count($count, 'Delete this row?', 'Delete :count rows?') . ' '
                 . match (true) {
-                    !$this->recoverable => 'This cannot be undone.',
-                    $count === 1 => 'It can be restored later.',
-                    default => 'They can be restored later.',
+                    !$this->recoverable => Words::of('This cannot be undone.'),
+                    $count === 1 => Words::of('It can be restored later.'),
+                    default => Words::of('They can be restored later.'),
                 })
             ->using(static function (Model $record): void {
                 if ($record->delete() === false) {
-                    throw new \RuntimeException('The row could not be deleted.');
+                    throw new \RuntimeException(Words::of('The row could not be deleted.'));
                 }
             });
     }
@@ -63,6 +64,6 @@ class DeleteAction extends Action
      */
     public function message(int $count): string
     {
-        return $this->success ?? number_format($count) . ($count === 1 ? ' row' : ' rows') . ' deleted.';
+        return $this->success !== null ? Words::of($this->success) : Words::count($count, ':count row deleted.', ':count rows deleted.');
     }
 }

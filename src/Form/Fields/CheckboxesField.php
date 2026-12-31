@@ -42,7 +42,7 @@ class CheckboxesField extends MultiSelectField
     protected function control(string|array $value, string $attributes): string
     {
         $html = '';
-        $options = $this->options;
+        $options = $this->getOptions();
 
         foreach (array_diff((array) $value, array_map(strval(...), array_keys($options))) as $unknown) {
             $options[$unknown] = $unknown;

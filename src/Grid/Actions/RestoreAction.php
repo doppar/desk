@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Grid\Actions;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class RestoreAction extends Action
@@ -28,7 +29,7 @@ class RestoreAction extends Action
             ->ability('restore')
             ->using(static function (Model $record): void {
                 if (!$record->restore()) {
-                    throw new \RuntimeException('The row could not be restored.');
+                    throw new \RuntimeException(Words::of('The row could not be restored.'));
                 }
             });
     }
@@ -41,6 +42,6 @@ class RestoreAction extends Action
      */
     public function message(int $count): string
     {
-        return $this->success ?? number_format($count) . ($count === 1 ? ' row' : ' rows') . ' restored.';
+        return $this->success !== null ? Words::of($this->success) : Words::count($count, ':count row restored.', ':count rows restored.');
     }
 }

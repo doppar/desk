@@ -13,8 +13,8 @@
             </div>
             <div class="dk-own__buttons">
                 #if ($periods !== [])
-                    <label class="dk-period">Period
-                        <select data-dk-period aria-label="Period">
+                    <label class="dk-period">[[ \Doppar\Desk\Support\Words::of('Period') ]]
+                        <select data-dk-period aria-label="[[ \Doppar\Desk\Support\Words::of('Period') ]]">
                             #foreach ($periods as $value => $name)
                                 <option value="[[ $value ]]" [[! (string) $value === $period ? 'selected' : '' !]]>[[ $name ]]</option>
                             #endforeach
@@ -33,11 +33,11 @@
                 <div class="dk-record__tools" data-dk-tools>
                     <span class="dk-record__state" data-dk-state role="status"></span>
                     #if ($schema['history'])
-                        <button type="button" class="dk-button dk-button--icon" data-dk-history aria-label="History" title="History" aria-haspopup="dialog">[[! \Doppar\Desk\Support\Icon::svg('clock') !]]</button>
+                        <button type="button" class="dk-button dk-button--icon" data-dk-history aria-label="[[ \Doppar\Desk\Support\Words::of('History') ]]" title="[[ \Doppar\Desk\Support\Words::of('History') ]]" aria-haspopup="dialog">[[! \Doppar\Desk\Support\Icon::svg('clock') !]]</button>
                     #endif
                     #if ($canSave)
-                        <button type="button" class="dk-button" data-dk-discard hidden>Discard</button>
-                        <button type="submit" class="dk-button dk-button--main" data-dk-submit>Save changes</button>
+                        <button type="button" class="dk-button" data-dk-discard hidden>[[ \Doppar\Desk\Support\Words::of('Discard') ]]</button>
+                        <button type="submit" class="dk-button dk-button--main" data-dk-submit>[[ \Doppar\Desk\Support\Words::of('Save changes') ]]</button>
                     #endif
                 </div>
             #endif
@@ -49,8 +49,8 @@
             <section class="dk-section">
                 <div class="dk-blank">
                     [[! \Doppar\Desk\Support\Icon::svg('settings') !]]
-                    <h2>Settings need their table</h2>
-                    <p>Run this command once, then open this page again.</p>
+                    <h2>[[ \Doppar\Desk\Support\Words::of('Settings need their table') ]]</h2>
+                    <p>[[ \Doppar\Desk\Support\Words::of('Run this command once, then open this page again.') ]]</p>
                     <code>php pool migrate</code>
                 </div>
             </section>
@@ -74,14 +74,14 @@
     #endif
     #if ($grids !== [])
         <script type="application/json" id="desk-grid">[[! json_encode($gridSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) !]]</script>
-        <section class="dk-related dk-own__grids" aria-label="Rows">
+        <section class="dk-related dk-own__grids" aria-label="[[ \Doppar\Desk\Support\Words::of('Rows') ]]">
             <header class="dk-related__head">
-                <nav class="dk-tabs" aria-label="Rows">
+                <nav class="dk-tabs" aria-label="[[ \Doppar\Desk\Support\Words::of('Rows') ]]">
                     #foreach ($grids as $name => $item)
                         <a class="dk-tab" href="?grid=[[ rawurlencode($name) ]]" data-dk-related="[[ $schema['url'] ]]/grid/[[ rawurlencode($name) ]]" data-dk-full="[[ $desk->resourceUrl($item['resource']) ]][[ $item['grid']->getFilter() === '' ? '' : '?filter=' . rawurlencode($item['grid']->getFilter()) ]]" [[! $name === $opened ? 'aria-current="true"' : '' !]]>[[! \Doppar\Desk\Support\Icon::svg($item['resource']->icon()) !]]<span>[[ $item['grid']->getLabel() ?? $item['resource']->label() ]]</span></a>
                     #endforeach
                 </nav>
-                <a class="dk-round" href="[[ $desk->resourceUrl($grids[$opened]['resource']) ]][[ $grids[$opened]['grid']->getFilter() === '' ? '' : '?filter=' . rawurlencode($grids[$opened]['grid']->getFilter()) ]]" data-dk-whole aria-label="Open on a page of its own" title="Open on a page of its own">[[! \Doppar\Desk\Support\Icon::svg('external') !]]</a>
+                <a class="dk-round" href="[[ $desk->resourceUrl($grids[$opened]['resource']) ]][[ $grids[$opened]['grid']->getFilter() === '' ? '' : '?filter=' . rawurlencode($grids[$opened]['grid']->getFilter()) ]]" data-dk-whole aria-label="[[ \Doppar\Desk\Support\Words::of('Open on a page of its own') ]]" title="[[ \Doppar\Desk\Support\Words::of('Open on a page of its own') ]]">[[! \Doppar\Desk\Support\Icon::svg('external') !]]</a>
             </header>
             <div class="dk-related__body" data-dk-stage>[[! ripple(\Doppar\Desk\Components\GridComponent::class, $gridState) !]]</div>
         </section>

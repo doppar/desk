@@ -24,6 +24,8 @@ use Doppar\Desk\Resource;
 use Doppar\Desk\Sheets\XlsxWriter;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Languages;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Auth\Authable;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Http\Exceptions\HttpException;
@@ -51,6 +53,8 @@ abstract class Controller
      */
     protected function authorize(): void
     {
+        app(Languages::class)->current();
+
         if ($this->access->canOpen()) {
             return;
         }
@@ -63,7 +67,7 @@ abstract class Controller
             $this->sendTo('login');
         }
 
-        abort(403, 'You do not have access to this page.');
+        abort(403, Words::of('You do not have access to this page.'));
     }
 
     /**
@@ -78,12 +82,12 @@ abstract class Controller
         $isPage = $request->getMethod() === 'GET' && !str_contains((string) $request->headers->get('Accept'), 'application/json');
 
         if (!$isPage) {
-            throw new HttpResponseException('You are logged out.', 401, null, $this->json(['message' => 'You are logged out.'], 401));
+            throw new HttpResponseException(Words::of('You are logged out.'), 401, null, $this->json(['message' => Words::of('You are logged out.')], 401));
         }
 
         session()->put(Login::INTENDED, $request->getRequestUri());
 
-        throw new HttpResponseException('Log in first.', 302, null, redirect($this->desk->url($page)));
+        throw new HttpResponseException(Words::of('Log in first.'), 302, null, redirect($this->desk->url($page)));
     }
 
     /**
@@ -143,6 +147,8 @@ abstract class Controller
      */
     protected function attemptTo(\Closure $change): JsonResponse
     {
+        app(Languages::class)->current();
+
         try {
             return $this->json($change());
         } catch (InvalidForm $exception) {
@@ -162,7 +168,7 @@ abstract class Controller
         $resource = $this->desk->findOrAbort($slug);
 
         if (!$this->access->allows($resource, 'view')) {
-            abort(403, 'You do not have access to this page.');
+            abort(403, Words::of('You do not have access to this page.'));
         }
 
         return $resource;
@@ -177,10 +183,10 @@ abstract class Controller
     protected function ownPage(string $slug): Page
     {
         $this->authorize();
-        $page = $this->desk->allPages()[$slug] ?? throw HttpException::fromStatusCode(404, 'Page not found.');
+        $page = $this->desk->allPages()[$slug] ?? throw HttpException::fromStatusCode(404, Words::of('Page not found.'));
 
         if (!$this->access->allowsPage($page, 'view')) {
-            abort(403, 'You do not have access to this page.');
+            abort(403, Words::of('You do not have access to this page.'));
         }
 
         return $page;
@@ -213,10 +219,10 @@ abstract class Controller
      */
     protected function findOrAbort(Resource $source, string $key): Model
     {
-        $record = $this->find($source, $key) ?? throw HttpException::fromStatusCode(404, 'Page not found.');
+        $record = $this->find($source, $key) ?? throw HttpException::fromStatusCode(404, Words::of('Page not found.'));
 
         if (!$this->access->allows($source, 'view', $record)) {
-            abort(403, 'You do not have access to this page.');
+            abort(403, Words::of('You do not have access to this page.'));
         }
 
         return $record;
@@ -242,12 +248,31 @@ abstract class Controller
             'account' => $this->account(),
             'bell' => $this->bell(),
             'version' => AssetController::version(),
+            'language' => $this->language(),
             ...$data,
         ], [
             'Cache-Control' => 'no-store, private',
             'X-Frame-Options' => 'DENY',
             'X-Robots-Tag' => 'noindex, nofollow',
         ]);
+    }
+
+    /**
+     * Describe the language of the page
+     *
+     * @return array{current: string, direction: string, offered: array<string, string>, script: string}
+     */
+    private function language(): array
+    {
+        $languages = app(Languages::class);
+        $current = $languages->current();
+
+        return [
+            'current' => $current,
+            'direction' => $languages->isRightToLeft() ? 'rtl' : 'ltr',
+            'offered' => $languages->offered(),
+            'script' => $this->desk->url("assets/words-{$current}.js") . '?v=' . substr(md5(AssetController::words($current)), 0, 12),
+        ];
     }
 
     /**
@@ -265,7 +290,7 @@ abstract class Controller
             'pages' => $source->related() !== [],
             'url' => $this->desk->resourceUrl($source),
             'key' => $source->storageKey(),
-            'label' => lcfirst($source->label()),
+            'label' => Words::inside($source->label()),
             'excel' => XlsxWriter::isAvailable(),
             'upload' => Uploads::limit(),
             'searchable' => $grid->getSearchable() !== [],

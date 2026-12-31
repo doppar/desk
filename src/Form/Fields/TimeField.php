@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Form\Fields;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class TimeField extends PickerField
@@ -57,7 +58,7 @@ class TimeField extends PickerField
     {
         $time = $this->line($value);
 
-        return $time === '' || preg_match('/^([01]\d|2[0-3]):[0-5]\d$/D', $time) === 1 ? null : 'Write a time such as 18:30.';
+        return $time === '' || preg_match('/^([01]\d|2[0-3]):[0-5]\d$/D', $time) === 1 ? null : Words::of('Write a time such as 18:30.');
     }
 
     /**

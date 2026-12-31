@@ -7,6 +7,7 @@ use Doppar\Desk\Roles\Catalogue;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class PermissionsField extends ListField
@@ -57,7 +58,7 @@ class PermissionsField extends ListField
 
         return array_all(array_diff((array) $value, $before), app(Access::class)->isGranted(...))
             ? parent::problem($value, $record)
-            : 'You cannot allow something that you may not do yourself.';
+            : Words::of('You cannot allow something that you may not do yourself.');
     }
 
     /**
@@ -86,7 +87,7 @@ class PermissionsField extends ListField
             $html .= '<div class="dk-permits__row" role="group" aria-label="' . Text::escape($entry['label']) . '" data-row>'
                 . '<div class="dk-permits__name">' . Icon::svg($entry['icon']) . '<b>' . Text::escape($entry['label']) . '</b></div>'
                 . '<div class="dk-permits__ticks">' . $ticks . '</div>'
-                . '<button type="button" class="dk-text-button" data-row-all' . ($isOpen ? '' : ' disabled') . '>All</button></div>';
+                . '<button type="button" class="dk-text-button" data-row-all' . ($isOpen ? '' : ' disabled') . '>' . Text::escape(Words::of('All')) . '</button></div>';
         }
 
         return "<div class=\"dk-permits\" role=\"group\" data-control aria-labelledby=\"field-{$this->name}-label\" aria-describedby=\"field-{$this->name}-error\">{$html}</div>";

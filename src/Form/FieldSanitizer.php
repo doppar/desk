@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Form;
 
+use Doppar\Desk\Support\Languages;
 use Phaseolies\Support\Validation\Sanitizer;
 
 class FieldSanitizer extends Sanitizer
@@ -39,5 +40,32 @@ class FieldSanitizer extends Sanitizer
     protected function getAttributeName(string $fieldName): string
     {
         return $this->labels[$fieldName] ?? parent::getAttributeName($fieldName);
+    }
+
+    /**
+     * Get the message of a rule in the language of the panel, or the one of the application
+     *
+     * @param string $rule
+     * @param string $fieldName
+     * @param array<string, mixed> $replace
+     * @return string
+     */
+    protected function getErrorMessage(string $rule, string $fieldName, array $replace = [])
+    {
+        $languages = app(Languages::class);
+        $language = $languages->current();
+        $line = $language === 'en' ? null : $languages->lines($language)["validation.{$rule}"] ?? null;
+
+        if (!is_string($line)) {
+            return parent::getErrorMessage($rule, $fieldName, $replace);
+        }
+
+        $places = [':attribute' => $this->getAttributeName($fieldName)];
+
+        foreach ($replace as $name => $value) {
+            $places[':' . ltrim((string) $name, ':')] = (string) $value;
+        }
+
+        return strtr($line, $places);
     }
 }

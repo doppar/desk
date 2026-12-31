@@ -7,6 +7,7 @@ use Doppar\Desk\Grid\Filters\Filter;
 use Doppar\Desk\Grid\Filters\SelectFilter;
 use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class BadgeColumn extends Column
@@ -45,7 +46,7 @@ class BadgeColumn extends Column
         $stored = Text::plain($value);
 
         return '<span class="dk-badge dk-badge--' . Text::escape($this->colorOf($stored)) . '">'
-            . Icon::svg($this->iconOf($stored)) . Text::escape($this->options[$stored] ?? $stored) . '</span>';
+            . Icon::svg($this->iconOf($stored)) . Text::escape($this->labelOf($stored)) . '</span>';
     }
 
     /**
@@ -58,7 +59,7 @@ class BadgeColumn extends Column
     {
         $options = [];
 
-        foreach ($this->options as $value => $label) {
+        foreach ($this->getOptions() as $value => $label) {
             $options[] = ['value' => (string) $value, 'label' => $label, 'color' => $this->colorOf($value), 'icon' => $this->iconOf($value)];
         }
 
@@ -74,7 +75,7 @@ class BadgeColumn extends Column
     public function parse(string $value): mixed
     {
         if (!array_key_exists($value, $this->options)) {
-            throw new \InvalidArgumentException('Pick one of the options.');
+            throw new \InvalidArgumentException(Words::of('Pick one of the options.'));
         }
 
         return $value;
@@ -90,6 +91,6 @@ class BadgeColumn extends Column
     {
         $stored = Text::plain($value);
 
-        return $this->options[$stored] ?? $stored;
+        return $this->labelOf($stored);
     }
 }

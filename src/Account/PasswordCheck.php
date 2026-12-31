@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Account;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Auth\Authable;
 use Phaseolies\Support\Facades\Hash;
 
@@ -23,7 +24,7 @@ final class PasswordCheck
         $throttle->ensureAllowed();
 
         if (!Hash::check($password, (string) $user->getAuthPassword())) {
-            $throttle->fail('The password is not correct.');
+            $throttle->fail(Words::of('The password is not correct.'));
         }
 
         $throttle->clear();

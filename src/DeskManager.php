@@ -22,13 +22,14 @@ use Doppar\Desk\Roles\Roles;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Widgets\Board;
 use Doppar\Desk\Widgets\StarterDashboard;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Http\Exceptions\HttpException;
 
 class DeskManager
 {
     private const RESERVED = [
-        'account', 'assets', 'dashboard', 'forgot-password', 'inbox', 'login', 'logout',
+        'account', 'assets', 'dashboard', 'forgot-password', 'inbox', 'language', 'login', 'logout',
         'register', 'reset-password', 'search', 'two-factor', 'verify-email',
     ];
 
@@ -324,7 +325,7 @@ class DeskManager
      */
     public function findOrAbort(string $slug): Resource
     {
-        return $this->find($slug) ?? throw HttpException::fromStatusCode(404, 'Page not found.');
+        return $this->find($slug) ?? throw HttpException::fromStatusCode(404, Words::of('Page not found.'));
     }
 
     /**

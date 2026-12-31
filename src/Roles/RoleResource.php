@@ -11,6 +11,7 @@ use Doppar\Desk\Grid\Columns\CountColumn;
 use Doppar\Desk\Grid\Columns\TextColumn;
 use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\Resource;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class RoleResource extends Resource
@@ -49,14 +50,16 @@ class RoleResource extends Resource
                 TextColumn::make('name')->strong()->sortable()->searchable()->filterable(),
                 TextColumn::make('description')->searchable(),
                 TextColumn::make('permissions')->using(static fn(Model $role): string => $role instanceof Role && $role->isAdministrator()
-                    ? 'Everything'
+                    ? Words::of('Everything')
                     : (string) count($role instanceof Role ? $role->permissions() : [])),
                 CountColumn::make('people')->sortable(),
             ])
             ->actions([
-                DeleteAction::make()->confirm(static fn(int $count): string => $count === 1
-                    ? 'Delete this role? Everybody who has it loses what it allows.'
-                    : "Delete these {$count} roles? Everybody who has them loses what they allow."),
+                DeleteAction::make()->confirm(static fn(int $count): string => Words::count(
+                    $count,
+                    'Delete this role? Everybody who has it loses what it allows.',
+                    'Delete these :count roles? Everybody who has them loses what they allow.'
+                )),
             ])
             ->sort('name');
     }
@@ -87,7 +90,7 @@ class RoleResource extends Resource
      */
     public function abilities(): array
     {
-        return ['create' => 'Create', 'update' => 'Edit', 'delete' => 'Delete', 'assign' => 'Assign'] + $this->historyAbilities();
+        return ['create' => Words::of('Create'), 'update' => Words::of('Edit'), 'delete' => Words::of('Delete'), 'assign' => Words::of('Assign')] + $this->historyAbilities();
     }
 
     /**

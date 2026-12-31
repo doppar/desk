@@ -11,6 +11,7 @@ use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\History\History;
 use Doppar\Desk\Page;
 use Doppar\Desk\Resource;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 
@@ -193,7 +194,7 @@ class SettingsResource extends Resource
      */
     public function singular(): string
     {
-        return 'Page';
+        return Words::of('Page');
     }
 
     /**

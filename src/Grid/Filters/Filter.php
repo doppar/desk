@@ -8,6 +8,7 @@ use Doppar\Desk\Query\Nodes\Condition;
 use Doppar\Desk\Query\Operator;
 use Doppar\Desk\Query\Related;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Builder;
 
 abstract class Filter
@@ -146,7 +147,7 @@ abstract class Filter
     public function problem(Condition $condition): ?string
     {
         return $condition->operator->isComparison()
-            ? "\"{$this->name}\" cannot be compared with {$condition->operator->value}."
+            ? Words::of('":filter" cannot be compared with :sign.', ['filter' => $this->name, 'sign' => $condition->operator->value])
             : null;
     }
 

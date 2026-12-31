@@ -6,6 +6,7 @@ use DateTimeImmutable;
 use Doppar\Desk\Query\Nodes\Condition;
 use Doppar\Desk\Query\Operator;
 use Doppar\Desk\Support\Period;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Builder;
 
 class DateFilter extends Filter
@@ -58,7 +59,7 @@ class DateFilter extends Filter
 
         foreach ($condition->values() as $value) {
             if (Period::parse($value->text) === null) {
-                return "\"{$this->name}\" needs a date such as 2026-12-30, today or last-30-days, not \"{$value->text}\".";
+                return Words::of('":filter" needs a date such as 2026-12-30, today or last-30-days, not ":text".', ['filter' => $this->name, 'text' => $value->text]);
             }
         }
 
@@ -108,7 +109,7 @@ class DateFilter extends Filter
      */
     public function toArray(): array
     {
-        return [...parent::toArray(), 'periods' => Period::EXAMPLES];
+        return [...parent::toArray(), 'periods' => Period::EXAMPLES, 'names' => array_combine(Period::EXAMPLES, array_map(Period::label(...), Period::EXAMPLES))];
     }
 
     /**

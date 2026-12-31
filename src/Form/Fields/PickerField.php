@@ -3,6 +3,8 @@
 namespace Doppar\Desk\Form\Fields;
 
 use Doppar\Desk\Support\Icon;
+use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 
 abstract class PickerField extends Field
 {
@@ -21,10 +23,10 @@ abstract class PickerField extends Field
         return '<div class="dk-input"><input data-control' . $this->attributes([
             'type' => 'text',
             'value' => $this->line($value),
-            'placeholder' => $this->placeholder !== '' ? $this->placeholder : $placeholder,
+            'placeholder' => $this->placeholder !== '' ? $this->getPlaceholder() : $placeholder,
             'maxlength' => strlen($placeholder),
             'autocomplete' => 'off',
             'spellcheck' => 'false',
-        ] + $settings) . "{$attributes}><button type=\"button\" class=\"dk-input__button\" data-open aria-label=\"Open the list\" aria-haspopup=\"dialog\"" . ($this->locked ? ' disabled' : '') . '>' . Icon::svg($icon) . '</button></div>';
+        ] + $settings) . "{$attributes}><button type=\"button\" class=\"dk-input__button\" data-open aria-label=\"" . Text::escape(Words::of('Open the list')) . "\" aria-haspopup=\"dialog\"" . ($this->locked ? ' disabled' : '') . '>' . Icon::svg($icon) . '</button></div>';
     }
 }

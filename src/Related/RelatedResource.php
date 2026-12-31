@@ -12,6 +12,7 @@ use Doppar\Desk\Grid\Grid;
 use Doppar\Desk\History\Recorder;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Database;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
@@ -336,11 +337,11 @@ final class RelatedResource extends Resource
     public function picker(): Form
     {
         $title = $this->titleColumn() ?? throw new \LogicException('Set the title of ' . $this->origin()::class . ' to the column that names a row, so that people can pick one.');
-        $name = lcfirst($this->isSingle() ? $this->singular() : $this->label());
+        $name = $this->isSingle() ? $this->singular() : $this->label();
 
         return (new Form())->modal()->fields([
             $this->definition->adjustPicker(
-                AttachField::make('rows')->from($this)->label(ucfirst($name))->placeholder("Pick {$name}")->title($title)->required()
+                AttachField::make('rows')->from($this)->label($name)->placeholder(Words::of('Pick :name', ['name' => Words::inside($name)]))->title($title)->required()
             ),
         ]);
     }
@@ -359,8 +360,8 @@ final class RelatedResource extends Resource
         $field = $this->picker()->getFields()['rows'];
         $keys = $field->read($input);
         $problem = match (true) {
-            $keys === [] => 'Pick at least one.',
-            count($keys) > $limit => 'Pick ' . number_format($limit) . ' at most.',
+            $keys === [] => Words::of('Pick at least one.'),
+            count($keys) > $limit => Words::of('Pick :count at most.', ['count' => Words::number($limit)]),
             default => $field->problem($keys, $this->newEntity()),
         };
 
@@ -372,7 +373,7 @@ final class RelatedResource extends Resource
         $ability = $this->isPivot() ? 'view' : 'update';
 
         if (!array_all($records, fn(Model $record): bool => $this->access->allows($this->child, $ability, $record))) {
-            throw new InvalidForm(['rows' => 'You do not have access to one of these rows.']);
+            throw new InvalidForm(['rows' => Words::of('You do not have access to one of these rows.')]);
         }
 
         (new Database($this->record->getConnectionName()))->transaction(function () use ($records): void {
@@ -424,7 +425,7 @@ final class RelatedResource extends Resource
      */
     private function follow(array $records, bool $isAdded, \Closure $change): void
     {
-        $link = Recorder::link($this->label(), array_map($this->titleOf(...), $records), $isAdded);
+        $link = Recorder::link(Words::untranslated($this->label(...)), array_map($this->titleOf(...), $records), $isAdded);
 
         app(Recorder::class)->follow($this->parent, $this->record, $change, links: [$this->name() => $link]);
     }
@@ -436,17 +437,20 @@ final class RelatedResource extends Resource
      */
     private function detachAction(): Action
     {
-        $one = lcfirst($this->singular());
-        $many = lcfirst($this->label());
+        $one = Words::inside($this->singular());
+        $many = Words::inside($this->label());
         $owner = $this->parent->titleOf($this->record);
 
         return Action::make('detach-related')
             ->label('Detach')
             ->icon('unlink')
             ->ability($this->isPivot() ? 'view' : 'update')
-            ->confirm(static fn(int $count): string => $count === 1
-                ? "Detach this {$one} from \"{$owner}\"? The {$one} itself is kept."
-                : "Detach {$count} {$many} from \"{$owner}\"? They are not deleted.")
+            ->confirm(static fn(int $count): string => Words::count(
+                $count,
+                'Detach this :one from ":owner"? The :one itself is kept.',
+                'Detach :count :many from ":owner"? They are not deleted.',
+                ['one' => $one, 'many' => $many, 'owner' => $owner]
+            ))
             ->using(function (Model $record): void {
                 $this->follow([$record], false, fn() => $this->isPivot()
                     ? $this->relation()->unlink([$record->getKey()])
@@ -463,7 +467,7 @@ final class RelatedResource extends Resource
     private function save(Model $record): void
     {
         if (!$record->save()) {
-            throw new \RuntimeException('This could not be saved.');
+            throw new \RuntimeException(Words::of('This could not be saved.'));
         }
     }
 

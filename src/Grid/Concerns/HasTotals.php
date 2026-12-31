@@ -5,6 +5,7 @@ namespace Doppar\Desk\Grid\Concerns;
 use Closure;
 use Doppar\Desk\Grid\Total;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Builder;
 
 trait HasTotals
@@ -87,7 +88,7 @@ trait HasTotals
      */
     public function totalLabel(Total $total): string
     {
-        return $total === Total::Own ? $this->summaryLabel : $total->label();
+        return $total === Total::Own ? Words::of($this->summaryLabel) : $total->label();
     }
 
     /**
@@ -101,7 +102,7 @@ trait HasTotals
     {
         return match (true) {
             $value === null || $value === '' => '<span class="dk-empty">—</span>',
-            $total->isCount() => '<span class="dk-number">' . number_format((int) $value) . '</span>',
+            $total->isCount() => '<span class="dk-number">' . Words::number((int) $value) . '</span>',
             default => $this->formatTotal($total, $value),
         };
     }

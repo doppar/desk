@@ -6,6 +6,7 @@ use Doppar\Desk\Form\FormWriter;
 use Doppar\Desk\Form\InvalidForm;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Resource;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 final class Undo
@@ -103,7 +104,7 @@ final class Undo
         }
 
         if ($input === [] && $columns === []) {
-            throw new \RuntimeException('This cannot be put back any more.');
+            throw new \RuntimeException(Words::of('This cannot be put back any more.'));
         }
 
         $this->check($columns);

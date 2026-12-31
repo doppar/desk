@@ -7,6 +7,7 @@ use Doppar\Desk\Form\Fields\TakesFiles;
 use Doppar\Desk\Pages\Setting;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\ChangesRecords;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 final class FormWriter
@@ -198,7 +199,7 @@ final class FormWriter
         $this->form->beforeSave($record, $isNew);
 
         if (!$record->save()) {
-            throw new \RuntimeException('This could not be saved.');
+            throw new \RuntimeException(Words::of('This could not be saved.'));
         }
 
         foreach ($fields as $name => $field) {
@@ -230,11 +231,11 @@ final class FormWriter
         $errors = (new FieldSanitizer(
             array_map(static fn(string|array $value): string => is_array($value) ? implode(',', $value) : $value, $values),
             array_filter($rules, static fn(string $rule): bool => $rule !== ''),
-            array_map(static fn(Field $field): string => lcfirst($field->getLabel()), $shown)
+            array_map(static fn(Field $field): string => Words::inside($field->getLabel()), $shown)
         ))->problems();
 
         foreach ($changed as $name => $field) {
-            $errors[$name] ??= $field->problem($values[$name], $record) ?? ($this->isTaken($field, $values[$name], $record) ? 'This is already in use.' : null);
+            $errors[$name] ??= $field->problem($values[$name], $record) ?? ($this->isTaken($field, $values[$name], $record) ? Words::of('This is already in use.') : null);
         }
 
         $sorted = [];

@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Views;
 
 use Doppar\Desk\Grid\View;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Database;
 use Phaseolies\Database\Entity\Query\Builder;
 use Phaseolies\Support\Facades\Schema;
@@ -84,7 +85,7 @@ class ViewStore
     public function save(string $userId, string $resource, string $name, string $filter, string $sort): string
     {
         if ($this->owned($userId, $resource)->count() >= self::LIMIT) {
-            throw new \InvalidArgumentException('You can keep ' . self::LIMIT . ' views. Remove one first.');
+            throw new \InvalidArgumentException(Words::count(self::LIMIT, 'You can keep :count view. Remove one first.', 'You can keep :count views. Remove one first.'));
         }
 
         $id = $this->query()->insert([

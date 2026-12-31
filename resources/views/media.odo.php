@@ -11,7 +11,7 @@
             #endif
         </div>
         #if ($isReady && $schema['library']['can']['create'])
-            <button type="button" class="dk-button dk-button--main" data-dk-upload>[[! \Doppar\Desk\Support\Icon::svg('upload') !]]<span>Upload files</span></button>
+            <button type="button" class="dk-button dk-button--main" data-dk-upload>[[! \Doppar\Desk\Support\Icon::svg('upload') !]]<span>[[ \Doppar\Desk\Support\Words::of('Upload files') ]]</span></button>
         #endif
     </header>
     #if ($isReady)
@@ -20,8 +20,8 @@
         <div class="dk-card">
             <div class="dk-blank">
                 [[! \Doppar\Desk\Support\Icon::svg('image') !]]
-                <h2>The library needs its table</h2>
-                <p>Run this command once, then open this page again.</p>
+                <h2>[[ \Doppar\Desk\Support\Words::of('The library needs its table') ]]</h2>
+                <p>[[ \Doppar\Desk\Support\Words::of('Run this command once, then open this page again.') ]]</p>
                 <code>php pool migrate</code>
             </div>
         </div>

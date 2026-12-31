@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Form\Fields;
 
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class TextField extends Field
@@ -136,10 +137,10 @@ class TextField extends Field
 
         return match (true) {
             $text === '' => null,
-            $this->max !== null && mb_strlen($text) > $this->max => "Use at most {$this->max} characters.",
-            $this->kind === 'email' && filter_var($text, FILTER_VALIDATE_EMAIL) === false => 'Write an email address such as name@example.com.',
-            $this->kind === 'url' && (filter_var($text, FILTER_VALIDATE_URL) === false || preg_match('#^https?://#i', $text) !== 1) => 'Write an address that starts with https://.',
-            $this->kind === 'tel' && preg_match('#^\+?[\d\s().\-/]*\d[\d\s().\-/]*((x|ext\.?)\s*\d+)?$#iD', $text) !== 1 => 'Write a phone number such as +1 555 010 2030.',
+            $this->max !== null && mb_strlen($text) > $this->max => Words::count($this->max, 'Use at most :count character.', 'Use at most :count characters.'),
+            $this->kind === 'email' && filter_var($text, FILTER_VALIDATE_EMAIL) === false => Words::of('Write an email address such as name@example.com.'),
+            $this->kind === 'url' && (filter_var($text, FILTER_VALIDATE_URL) === false || preg_match('#^https?://#i', $text) !== 1) => Words::of('Write an address that starts with https://.'),
+            $this->kind === 'tel' && preg_match('#^\+?[\d\s().\-/]*\d[\d\s().\-/]*((x|ext\.?)\s*\d+)?$#iD', $text) !== 1 => Words::of('Write a phone number such as +1 555 010 2030.'),
             default => null,
         };
     }
@@ -159,7 +160,7 @@ class TextField extends Field
         return $this->box($this->attributes([
             'type' => $this->kind,
             'value' => $this->line($value),
-            'placeholder' => $this->placeholder,
+            'placeholder' => $this->getPlaceholder(),
             'maxlength' => $this->max,
             'data-slug' => $this->source,
             'list' => $list,

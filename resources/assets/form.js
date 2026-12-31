@@ -2,7 +2,7 @@
 
 /** Bring a form to life. In a modal, the caller hears when it is saved instead of the page being left. */
 window.Desk.mount = (form, schema, modal = null) => {
-  const { el, memory, toast, ask, openPop, closePop, monthView, dayOf, dayText, topDialog, post, sendFile, pickMedia } = window.Desk;
+  const { say, inside, number, el, memory, toast, ask, openPop, closePop, monthView, dayOf, dayText, topDialog, post, sendFile, pickMedia } = window.Desk;
   const load = (path, query, signal) => window.Desk.load(path, query, signal, schema.url);
   const alive = new AbortController();
   const { signal } = alive;
@@ -34,7 +34,7 @@ window.Desk.mount = (form, schema, modal = null) => {
       box.addEventListener('input', paint);
       paint();
     }
-    return { get: read, set: (value) => { box.value = value; }, focus: () => box.focus(), mark: box, problem: () => (box.validity.badInput ? 'Write a number.' : '') };
+    return { get: read, set: (value) => { box.value = value; }, focus: () => box.focus(), mark: box, problem: () => (box.validity.badInput ? say('Write a number.') : '') };
   }
 
   function toggleKind(entry) {
@@ -62,7 +62,7 @@ window.Desk.mount = (form, schema, modal = null) => {
       const option = options.find((item) => item.value === now);
       button.querySelector('span').replaceWith(option
         ? el('span', {}, face(option))
-        : el('span', { class: now === '' ? 'is-blank' : '' }, now || button.dataset.placeholder || 'Pick one'));
+        : el('span', { class: now === '' ? 'is-blank' : '' }, now || button.dataset.placeholder || say('Pick one')));
     };
     const pick = (value) => { closePop(); now = value; paint(); button.focus(); changed(); };
     button.addEventListener('click', () => {
@@ -70,11 +70,11 @@ window.Desk.mount = (form, schema, modal = null) => {
       const items = options.map((option) => el('button', {
         type: 'button', class: 'dk-option', role: 'radio', 'data-text': option.label.toLowerCase(), 'aria-checked': String(option.value === now), onclick: () => pick(option.value),
       }, el('span', {}, face(option)), el('i', { class: 'dk-option__tick', icon: 'check' })));
-      const finder = options.length > 8 ? searchBox('Search', (typed) => items.forEach((item) => { item.hidden = !item.dataset.text.includes(typed.toLowerCase()); })) : null;
+      const finder = options.length > 8 ? searchBox(say('Search'), (typed) => items.forEach((item) => { item.hidden = !item.dataset.text.includes(typed.toLowerCase()); })) : null;
       const pop = openPop(button, [
         finder,
         el('div', { class: 'dk-pop__list dk-form__list dk-pop__list--short' }, items),
-        isRequired || now === '' ? null : el('div', { class: 'dk-pop__foot' }, el('button', { type: 'button', class: 'dk-text-button', onclick: () => pick('') }, 'Clear')),
+        isRequired || now === '' ? null : el('div', { class: 'dk-pop__foot' }, el('button', { type: 'button', class: 'dk-text-button', onclick: () => pick('') }, say('Clear'))),
       ], { label: entry.dataset.label, width: button.offsetWidth });
       (finder?.querySelector('input') || pop.node.querySelector('[aria-checked="true"]') || pop.node.querySelector('button')).focus();
     });
@@ -97,14 +97,14 @@ window.Desk.mount = (form, schema, modal = null) => {
     const get = () => chosen.map((item) => item.value).sort();
     const paint = () => {
       const [first] = chosen;
-      const label = isMany ? `${chosen.length || 'None'} picked` : first?.label;
+      const label = isMany ? say(':count picked', { count: number.format(chosen.length) }) : first?.label;
       button.querySelector('span').replaceWith(chosen.length
         ? el('span', {}, label, !isMany && first.note ? el('small', {}, first.note) : null)
         : el('span', { class: 'is-blank' }, box.dataset.placeholder));
       if (!isMany) return;
       chips.hidden = chosen.length === 0;
       chips.replaceChildren(...chosen.map((item) => el('span', { class: 'dk-chosen' }, item.label, button.disabled ? null : el('button', {
-        type: 'button', icon: 'close', 'aria-label': `Remove ${item.label}`,
+        type: 'button', icon: 'close', 'aria-label': say('Remove :name', { name: item.label }),
         onclick: () => { chosen = chosen.filter((other) => other !== item); paint(); button.focus(); changed(); },
       }))));
     };
@@ -119,7 +119,7 @@ window.Desk.mount = (form, schema, modal = null) => {
 
     button.addEventListener('click', () => {
       if (button.classList.contains('is-open')) return void closePop();
-      const list = el('div', { class: 'dk-pop__list dk-form__list dk-pop__list--short' }, el('p', { class: 'dk-pop__note' }, 'Loading…'));
+      const list = el('div', { class: 'dk-pop__list dk-form__list dk-pop__list--short' }, el('p', { class: 'dk-pop__note' }, say('Loading…')));
       let timer;
       let turn = 0;
       let choices = [];
@@ -135,7 +135,7 @@ window.Desk.mount = (form, schema, modal = null) => {
             onclick: () => { toggle(item); if (isMany) show(); },
           }, isMany ? el('i', { class: 'dk-option__box', icon: 'check' }) : null,
           el('span', {}, item.label), item.note ? el('small', {}, item.note) : null, isMany ? null : el('i', { class: 'dk-option__tick', icon: 'check' }));
-        }), items.length ? '' : el('p', { class: 'dk-pop__note' }, typed ? `Nothing found for "${typed}"` : 'There is nothing to pick yet.'));
+        }), items.length ? '' : el('p', { class: 'dk-pop__note' }, typed ? say('Nothing found for ":text"', { text: typed }) : say('There is nothing to pick yet.')));
         if (focused != null) list.querySelector(`[data-value="${CSS.escape(focused)}"]`)?.focus();
         list.scrollTop = top;
       };
@@ -147,13 +147,13 @@ window.Desk.mount = (form, schema, modal = null) => {
           choices = data.choices;
           show();
         } catch (error) {
-          if (error.name !== 'AbortError' && mine === turn) list.replaceChildren(el('p', { class: 'dk-pop__note' }, 'The list could not be loaded.'));
+          if (error.name !== 'AbortError' && mine === turn) list.replaceChildren(el('p', { class: 'dk-pop__note' }, say('The list could not be loaded.')));
         }
       };
-      const finder = searchBox(`Search ${entry.dataset.label.toLowerCase()}`, (text) => { typed = text; clearTimeout(timer); timer = setTimeout(search, 160); });
+      const finder = searchBox(say('Search :names', { names: inside(entry.dataset.label) }), (text) => { typed = text; clearTimeout(timer); timer = setTimeout(search, 160); });
       const clear = isRequired || isMany || !chosen.length ? null : el('div', { class: 'dk-pop__foot' }, el('button', {
         type: 'button', class: 'dk-text-button', onclick: () => { chosen = []; paint(); closePop(); button.focus(); changed(); },
-      }, 'Clear'));
+      }, say('Clear')));
       const pop = openPop(button, [finder, list, clear], { label: entry.dataset.label, width: Math.max(260, button.offsetWidth) });
       finder.querySelector('input').focus();
       search();
@@ -176,7 +176,7 @@ window.Desk.mount = (form, schema, modal = null) => {
       if (box.parentElement.classList.contains('is-open')) return void closePop();
       const month = dayOf(day()) || new Date();
       month.setDate(1);
-      const time = hasTime ? el('input', { type: 'time', value: box.value.slice(11, 16) || '00:00', 'aria-label': 'Time', oninput: () => { if (day() && time.value) { box.value = `${day()} ${time.value}`; changed(); } } }) : null;
+      const time = hasTime ? el('input', { type: 'time', value: box.value.slice(11, 16) || '00:00', 'aria-label': say('Time'), oninput: () => { if (day() && time.value) { box.value = `${day()} ${time.value}`; changed(); } } }) : null;
       const choose = (text) => {
         box.value = hasTime ? `${text} ${time.value || '00:00'}` : text;
         changed();
@@ -193,8 +193,8 @@ window.Desk.mount = (form, schema, modal = null) => {
       const pop = openPop(box.parentElement, [
         el('div', { class: 'dk-date__calendar' }, calendar.head, calendar.days, time ? el('label', { class: 'dk-input dk-date__time' }, el('i', { icon: 'clock' }).firstChild, time) : null),
         el('div', { class: 'dk-pop__foot' },
-          el('button', { type: 'button', class: 'dk-text-button', onclick: now }, hasTime ? 'Now' : 'Today'),
-          el('button', { type: 'button', class: 'dk-text-button dk-text-button--quiet', onclick: () => { box.value = ''; closePop(); box.focus(); changed(); } }, 'Clear')),
+          el('button', { type: 'button', class: 'dk-text-button', onclick: now }, hasTime ? say('Now') : say('Today')),
+          el('button', { type: 'button', class: 'dk-text-button dk-text-button--quiet', onclick: () => { box.value = ''; closePop(); box.focus(); changed(); } }, say('Clear'))),
       ], { label: entry.dataset.label, width: 290, back: button });
       calendar.paint();
       pop.node.querySelector('.dk-days [tabindex="0"]').focus();
@@ -209,7 +209,7 @@ window.Desk.mount = (form, schema, modal = null) => {
   function fileKind(entry, changed) {
     const box = entry.querySelector('[data-control]');
     const pick = box.querySelector('.dk-file__pick');
-    const { types, limit, tooLarge, note } = box.dataset;
+    const { types, limit, tooLarge, wrongType, note } = box.dataset;
     const name = entry.dataset.field;
     const isLocked = pick.disabled;
     const library = JSON.parse(box.dataset.library || 'null');
@@ -227,26 +227,26 @@ window.Desk.mount = (form, schema, modal = null) => {
         sending.bar = bar;
         return void box.replaceChildren(chooser, el('div', { class: 'dk-file__item' },
           el('span', { class: 'dk-file__type', icon: 'file' }),
-          el('div', { class: 'dk-file__text' }, el('strong', {}, sending.name), el('div', { class: 'dk-file__bar', role: 'progressbar', 'aria-label': `Sending ${sending.name}` }, bar)),
-          el('button', { type: 'button', class: 'dk-round', icon: 'close', 'aria-label': 'Stop', onclick: stop })));
+          el('div', { class: 'dk-file__text' }, el('strong', {}, sending.name), el('div', { class: 'dk-file__bar', role: 'progressbar', 'aria-label': say('Sending :file', { file: sending.name }) }, bar)),
+          el('button', { type: 'button', class: 'dk-round', icon: 'close', 'aria-label': say('Stop'), onclick: stop })));
       }
       if (!state.value) {
-        pick.replaceChildren(el('i', { icon: 'upload' }).firstChild, el('span', {}, el('strong', {}, 'Choose a file'), ' or drop it here'), el('small', {}, note));
-        return void box.replaceChildren(...[chooser, pick, library && el('button', { type: 'button', class: 'dk-file__library', icon: 'image', onclick: browse }, 'Choose from the media library')].filter(Boolean));
+        pick.replaceChildren(el('i', { icon: 'upload' }).firstChild, el('span', {}, el('strong', {}, say('Choose a file')), ' ', say('or drop it here')), el('small', {}, note));
+        return void box.replaceChildren(...[chooser, pick, library && el('button', { type: 'button', class: 'dk-file__library', icon: 'image', onclick: browse }, say('Choose from the media library'))].filter(Boolean));
       }
       const url = address();
       const open = (...children) => (url ? el('a', { href: url, target: '_blank', rel: 'noopener' }, children) : el('span', {}, children));
       box.replaceChildren(chooser,
-        state.image && url ? el('a', { class: 'dk-file__picture', href: url, target: '_blank', rel: 'noopener', 'aria-label': `Open ${state.name}` }, el('img', { src: url, alt: '' })) : null,
+        state.image && url ? el('a', { class: 'dk-file__picture', href: url, target: '_blank', rel: 'noopener', 'aria-label': say('Open :name', { name: state.name }) }, el('img', { src: url, alt: '' })) : null,
         el('div', { class: 'dk-file__item' },
           state.image && url ? null : el('span', { class: 'dk-file__type', icon: state.image ? 'image' : 'file' }),
-          el('div', { class: 'dk-file__text' }, open(el('strong', {}, state.name)), el('small', {}, state.size || (state.web ? 'On another site' : 'This file is missing'))),
-          isLocked ? null : el('button', { type: 'button', class: 'dk-button', 'data-file-replace': true, 'aria-haspopup': library ? 'dialog' : null, onclick: replace }, 'Replace'),
-          isLocked ? null : el('button', { type: 'button', class: 'dk-round', icon: 'trash', 'aria-label': `Remove ${state.name}`, title: 'Remove', onclick: () => { forget(); state = { value: '' }; paint(); changed(); pick.focus(); } })));
+          el('div', { class: 'dk-file__text' }, open(el('strong', {}, state.name)), el('small', {}, state.size || (state.web ? say('On another site') : say('This file is missing')))),
+          isLocked ? null : el('button', { type: 'button', class: 'dk-button', 'data-file-replace': true, 'aria-haspopup': library ? 'dialog' : null, onclick: replace }, say('Replace')),
+          isLocked ? null : el('button', { type: 'button', class: 'dk-round', icon: 'trash', 'aria-label': say('Remove :name', { name: state.name }), title: say('Remove'), onclick: () => { forget(); state = { value: '' }; paint(); changed(); pick.focus(); } })));
     };
     const browse = async () => {
       closePop();
-      const [file] = await pickMedia(library, { types: types.split(','), title: `Choose ${entry.dataset.label.toLowerCase()}` });
+      const [file] = await pickMedia(library, { types: types.split(','), title: say('Choose :name', { name: inside(entry.dataset.label) }) });
       if (!file) return;
       if (file.bytes > Number(limit)) return void fail(tooLarge);
       sending?.abort.abort();
@@ -264,8 +264,8 @@ window.Desk.mount = (form, schema, modal = null) => {
       if (button.classList.contains('is-open')) return void closePop();
       const option = (icon, label, onclick) => el('button', { type: 'button', class: 'dk-option', onclick }, el('i', { icon }).firstChild, el('span', {}, label));
       openPop(button, el('div', { class: 'dk-pop__list' },
-        option('upload', 'Send another file', () => { closePop(); chooser.click(); }),
-        option('image', 'Media library', browse)), { label: 'Replace' }).node.querySelector('button').focus();
+        option('upload', say('Send another file'), () => { closePop(); chooser.click(); }),
+        option('image', say('Media library'), browse)), { label: say('Replace') }).node.querySelector('button').focus();
     };
     const stop = () => {
       sending?.abort.abort();
@@ -276,7 +276,7 @@ window.Desk.mount = (form, schema, modal = null) => {
     };
     const fail = (message) => { changed(); setError(fields.get(name), message); };
     const send = async (file) => {
-      if (!types.split(',').includes(typeOf(file.name))) return void fail(`Choose a file of the type ${note.replace(/, up to .*/, '')}.`);
+      if (!types.split(',').includes(typeOf(file.name))) return void fail(wrongType);
       if (file.size > Number(limit)) return void fail(tooLarge);
       sending?.abort.abort();
       const mine = sending = { name: file.name, part: 0, abort: new AbortController() };
@@ -321,7 +321,7 @@ window.Desk.mount = (form, schema, modal = null) => {
       settle: (saved, isTouched) => { if (!isTouched) { state = saved; paint(); } return saved.value; },
       focus: () => (box.querySelector('[data-file-replace]') || pick).focus(),
       mark: pick,
-      problem: () => (sending ? 'Wait until the file is sent.' : ''),
+      problem: () => (sending ? say('Wait until the file is sent.') : ''),
     };
   }
 
@@ -351,7 +351,7 @@ window.Desk.mount = (form, schema, modal = null) => {
     fields.forEach((field) => { field.entry.hidden = !isShown(field); });
     const dirty = isDirty();
     if (find('state')) {
-      find('state').textContent = isSaving ? 'Saving…' : dirty && !isNew ? 'Unsaved changes' : '';
+      find('state').textContent = isSaving ? say('Saving…') : dirty && !isNew ? say('Unsaved changes') : '';
       find('state').classList.toggle('is-dirty', dirty && !isNew && !isSaving);
     }
     form.querySelectorAll('[data-dk-submit]').forEach((button) => { button.disabled = isSaving || (!isNew && !dirty); });
@@ -416,7 +416,7 @@ window.Desk.mount = (form, schema, modal = null) => {
     closePop();
     const shown = [...fields].filter(([, field]) => isShown(field));
     const wrong = Object.fromEntries(shown.map(([name, field]) => [name, field.problem?.() || '']).filter(([, problem]) => problem));
-    if (Object.keys(wrong).length) return void showErrors(wrong, 'One field needs your attention.');
+    if (Object.keys(wrong).length) return void showErrors(wrong, say('One field needs your attention.'));
 
     const sent = read();
     const focused = document.activeElement;
@@ -427,7 +427,7 @@ window.Desk.mount = (form, schema, modal = null) => {
     try {
       answer = await post(schema.submit, { values: Object.fromEntries(shown.map(([name]) => [name, sent[name]])), versions, force });
     } catch {
-      answer = { status: 0, data: { message: 'There is no connection. Nothing was saved.' } };
+      answer = { status: 0, data: { message: say('There is no connection. Nothing was saved.') } };
     }
     isSaving = false;
     hold(false);
@@ -436,7 +436,7 @@ window.Desk.mount = (form, schema, modal = null) => {
     const { status, data } = answer;
 
     if (status === 409) {
-      if (await ask({ title: 'Changed by somebody else', text: `${data.message} Do you want to replace it with what you wrote?`, button: 'Replace it' })) save(again, true);
+      if (await ask({ title: say('Changed by somebody else'), text: `${data.message} ${say('Do you want to replace it with what you wrote?')}`, button: say('Replace it') })) save(again, true);
       return;
     }
     if (data.errors) return void showErrors(data.errors, data.message);
@@ -464,15 +464,15 @@ window.Desk.mount = (form, schema, modal = null) => {
 
   async function runAction(name) {
     const action = schema.actions[name];
-    if (isDirty()) return void toast('Save or discard your changes first.', 'danger');
+    if (isDirty()) return void toast(say('Save or discard your changes first.'), 'danger');
     if (action.question != null && !(await ask({ title: action.label, text: action.question, button: action.label, danger: action.danger }))) return;
-    const { status, data } = await post(`${schema.submit}/run`, { name }).catch(() => ({ status: 0, data: { message: 'There is no connection. Nothing was changed.' } }));
+    const { status, data } = await post(`${schema.submit}/run`, { name }).catch(() => ({ status: 0, data: { message: say('There is no connection. Nothing was changed.') } }));
     if (status === 200) leave(data.url, data.message, data.undo);
     else toast(data.message, 'danger');
   }
 
   async function discard() {
-    if (!(await ask({ title: 'Discard your changes?', text: 'The form goes back to what was saved last.', button: 'Discard', danger: true }))) return;
+    if (!(await ask({ title: say('Discard your changes?'), text: say('The form goes back to what was saved last.'), button: say('Discard'), danger: true }))) return;
     leave(location.href);
   }
 
@@ -489,7 +489,7 @@ window.Desk.mount = (form, schema, modal = null) => {
     if (button.classList.contains('is-open')) return void closePop();
     const pop = openPop(button, [el('div', { class: 'dk-pop__list' }, Object.entries(schema.actions).map(([name, action]) => el('button', {
       type: 'button', class: `dk-option${action.danger ? ' is-danger' : ''}`, onclick: () => { closePop(); runAction(name); },
-    }, el('i', { icon: action.icon || 'right' }).firstChild, el('span', {}, action.label))))], { label: 'Actions' });
+    }, el('i', { icon: action.icon || 'right' }).firstChild, el('span', {}, action.label))))], { label: say('Actions') });
     pop.node.querySelector('button')?.focus();
   });
   if (find('actions')) find('actions').hidden = Object.keys(schema.actions).length === 0;
@@ -509,7 +509,7 @@ window.Desk.mount = (form, schema, modal = null) => {
     const isOpen = box.type === 'password';
     box.type = isOpen ? 'text' : 'password';
     button.setAttribute('aria-pressed', String(isOpen));
-    button.setAttribute('aria-label', isOpen ? 'Hide the password' : 'Show the password');
+    button.setAttribute('aria-label', isOpen ? say('Hide the password') : say('Show the password'));
   }, { signal });
   document.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' && topDialog() === form.closest('dialog')) {

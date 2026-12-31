@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Grid\Actions;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class ForceDeleteAction extends Action
@@ -28,12 +29,10 @@ class ForceDeleteAction extends Action
             ->icon('trash')
             ->danger()
             ->ability('forceDelete')
-            ->confirm(static fn(int $count): string => $count === 1
-                ? 'Delete this row forever? This cannot be undone.'
-                : 'Delete ' . number_format($count) . ' rows forever? This cannot be undone.')
+            ->confirm(static fn(int $count): string => Words::count($count, 'Delete this row forever? This cannot be undone.', 'Delete :count rows forever? This cannot be undone.'))
             ->using(static function (Model $record): void {
                 if (!$record->forceDelete()) {
-                    throw new \RuntimeException('The row could not be deleted.');
+                    throw new \RuntimeException(Words::of('The row could not be deleted.'));
                 }
             });
     }
@@ -46,6 +45,6 @@ class ForceDeleteAction extends Action
      */
     public function message(int $count): string
     {
-        return $this->success ?? number_format($count) . ($count === 1 ? ' row' : ' rows') . ' deleted forever.';
+        return $this->success !== null ? Words::of($this->success) : Words::count($count, ':count row deleted forever.', ':count rows deleted forever.');
     }
 }

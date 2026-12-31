@@ -4,6 +4,7 @@ namespace Doppar\Desk\Form;
 
 use Doppar\Desk\Form\Fields\Field;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 
 class Section
 {
@@ -78,7 +79,7 @@ class Section
      */
     public function getTitle(): string
     {
-        return $this->title;
+        return Words::of($this->title);
     }
 
     /**
@@ -88,7 +89,7 @@ class Section
      */
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->description === null ? null : Words::of($this->description);
     }
 
     /**
@@ -132,8 +133,8 @@ class Section
             return '';
         }
 
-        $description = $this->description === null ? '' : '<p>' . Text::escape($this->description) . '</p>';
-        $header = $this->title === '' ? '' : '<header><h2>' . Text::escape($this->title) . "</h2>{$description}</header>";
+        $description = $this->description === null ? '' : '<p>' . Text::escape($this->getDescription()) . '</p>';
+        $header = $this->title === '' ? '' : '<header><h2>' . Text::escape($this->getTitle()) . "</h2>{$description}</header>";
 
         return "<section class=\"dk-section\">{$header}<div class=\"dk-section__fields\">{$fields}</div></section>";
     }

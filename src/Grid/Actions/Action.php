@@ -4,6 +4,7 @@ namespace Doppar\Desk\Grid\Actions;
 
 use Closure;
 use Doppar\Desk\Grid\Concerns\HasLabel;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class Action
@@ -197,7 +198,7 @@ class Action
      */
     public function question(int $count = 1): ?string
     {
-        return $this->confirm instanceof Closure ? ($this->confirm)($count) : $this->confirm;
+        return $this->confirm instanceof Closure ? ($this->confirm)($count) : ($this->confirm === null ? null : Words::of($this->confirm));
     }
 
     /**
@@ -208,7 +209,9 @@ class Action
      */
     public function message(int $count): string
     {
-        return $this->success ?? "{$this->getLabel()}: {$count} " . ($count === 1 ? 'row' : 'rows') . ' done.';
+        return $this->success !== null
+            ? Words::of($this->success)
+            : Words::count($count, ':action: :count row done.', ':action: :count rows done.', ['action' => $this->getLabel()]);
     }
 
     /**

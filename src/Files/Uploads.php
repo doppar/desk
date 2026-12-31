@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Files;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Support\Facades\Storage;
 use Phaseolies\Support\File;
 
@@ -43,7 +44,7 @@ final class Uploads
         $name = bin2hex(random_bytes(16)) . '-' . self::slug($file->getClientOriginalName()) . ".{$extension}";
 
         if (!Storage::disk('local')->store(self::DIRECTORY, $file, $name)) {
-            throw new \RuntimeException('The file could not be stored.');
+            throw new \RuntimeException(Words::of('The file could not be stored.'));
         }
 
         return self::PREFIX . $name;
@@ -72,7 +73,7 @@ final class Uploads
      */
     public static function publish(string $token, string $disk, string $directory): string
     {
-        $path = self::find($token) ?? throw new \RuntimeException('The file is gone. Choose it again.');
+        $path = self::find($token) ?? throw new \RuntimeException(Words::of('The file is gone. Choose it again.'));
 
         return self::store($path, substr(basename($path), 33), $disk, $directory);
     }
@@ -92,7 +93,7 @@ final class Uploads
         self::prepare($disk, $directory);
 
         if (!Storage::disk($disk)->store($directory, new File($source), $name)) {
-            throw new \RuntimeException('The file could not be stored.');
+            throw new \RuntimeException(Words::of('The file could not be stored.'));
         }
 
         return ltrim("{$directory}/{$name}", '/');

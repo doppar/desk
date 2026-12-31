@@ -4,6 +4,7 @@ namespace Doppar\Desk\Form\Fields;
 
 use Doppar\Desk\Support\Json;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 abstract class ListField extends Field
@@ -99,7 +100,7 @@ abstract class ListField extends Field
      */
     public function problem(string|array $value, Model $record): ?string
     {
-        return $this->most !== null && count((array) $value) > $this->most ? "Use at most {$this->most}." : null;
+        return $this->most !== null && count((array) $value) > $this->most ? Words::of('Use at most :count.', ['count' => $this->most]) : null;
     }
 
     /**

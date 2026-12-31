@@ -2,6 +2,8 @@
 
 namespace Doppar\Desk\Grid;
 
+use Doppar\Desk\Support\Words;
+
 enum Total: string
 {
     case Sum = 'sum';
@@ -22,7 +24,18 @@ enum Total: string
      */
     public function label(): string
     {
-        return ucfirst($this->value);
+        return match ($this) {
+            self::Sum => Words::of('Sum'),
+            self::Average => Words::of('Average'),
+            self::Lowest => Words::of('Lowest'),
+            self::Highest => Words::of('Highest'),
+            self::Earliest => Words::of('Earliest'),
+            self::Latest => Words::of('Latest'),
+            self::Filled => Words::of('Filled'),
+            self::Missing => Words::of('Empty'),
+            self::Different => Words::of('Different'),
+            self::Own => Words::of('Own'),
+        };
     }
 
     /**

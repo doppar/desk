@@ -3,6 +3,7 @@
 namespace Doppar\Desk\Grid\Concerns;
 
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 
 trait HasOptions
 {
@@ -77,7 +78,18 @@ trait HasOptions
      */
     public function getOptions(): array
     {
-        return $this->options;
+        return array_map(Words::of(...), $this->options);
+    }
+
+    /**
+     * Get the text of a stored value, or the value itself when it is not an option
+     *
+     * @param int|string $value
+     * @return string
+     */
+    public function labelOf(int|string $value): string
+    {
+        return isset($this->options[$value]) ? Words::of($this->options[$value]) : (string) $value;
     }
 
     /**
@@ -123,6 +135,6 @@ trait HasOptions
 
         $name = mb_strtolower($text);
 
-        return (string) (array_find_key($this->options, static fn(string $label): bool => mb_strtolower($label) === $name) ?? $text);
+        return (string) (array_find_key($this->options, static fn(string $label): bool => in_array($name, [mb_strtolower($label), mb_strtolower(Words::of($label))], true)) ?? $text);
     }
 }

@@ -7,6 +7,7 @@ use Doppar\Desk\Sheets\CsvWriter;
 use Doppar\Desk\Sheets\Exporter;
 use Doppar\Desk\Sheets\XlsxWriter;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Http\Request;
 use Phaseolies\Http\Response;
 use Phaseolies\Http\Response\Stream\StreamedResponse;
@@ -27,11 +28,11 @@ class ExportController extends Controller
         $grid = $source->getGrid();
 
         if (!$grid->isExportable()) {
-            abort(404, 'Page not found.');
+            abort(404, Words::of('Page not found.'));
         }
 
         if (!$this->access->allows($source, 'export')) {
-            abort(403, 'You do not have access to this page.');
+            abort(403, Words::of('You do not have access to this page.'));
         }
 
         $query = new GridQuery($source, $grid, $this->sent($request, 'filter'));
@@ -53,11 +54,11 @@ class ExportController extends Controller
         $isExcel = $this->sent($request, 'format') === 'xlsx' && XlsxWriter::isAvailable();
         set_time_limit(0);
         $keys = $query->keys($sort, array_values(array_unique($picked)));
-        $name = (Text::slug($source->label()) ?: 'rows') . '-' . date('Y-m-d') . ($isExcel ? '.xlsx' : '.csv');
+        $name = (Text::slug(Words::untranslated($source->label(...))) ?: 'rows') . '-' . date('Y-m-d') . ($isExcel ? '.xlsx' : '.csv');
         $safe = trim((string) preg_replace('/[^a-z0-9.\-]+/', '-', $name), '-');
 
         return new StreamedResponse(static function () use ($query, $chosen, $columns, $keys, $isExcel, $source): void {
-            $stream = fopen('php://output', 'wb') ?: throw new \RuntimeException('The file could not be sent.');
+            $stream = fopen('php://output', 'wb') ?: throw new \RuntimeException(Words::of('The file could not be sent.'));
             $writer = $isExcel ? new XlsxWriter($stream, $source->label()) : new CsvWriter($stream);
 
             try {
@@ -69,7 +70,7 @@ class ExportController extends Controller
                     throw $exception;
                 }
 
-                $writer->row(['The export stopped here because of an error. This file is not complete.']);
+                $writer->row([Words::of('The export stopped here because of an error. This file is not complete.')]);
             }
         }, 200, [
             'Content-Type' => $isExcel ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv; charset=UTF-8',

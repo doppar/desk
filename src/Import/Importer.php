@@ -12,6 +12,7 @@ use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\ChangesRecords;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Support\Facades\Log;
 
@@ -84,9 +85,9 @@ final class Importer
         $unique = $this->mayUpdate ? array_filter($this->fields(), static fn(Field $field): bool => $field->isUnique()) : [];
 
         return [
-            ...($this->mayAdd ? ['' => 'Add every line as a new row'] : []),
-            ...($this->mayUpdate ? [self::KEY => "Update the row with the same {$this->keyLabel()}"] : []),
-            ...array_map(static fn(Field $field): string => 'Update the row with the same ' . lcfirst($field->getLabel()), $unique),
+            ...($this->mayAdd ? ['' => Words::of('Add every line as a new row')] : []),
+            ...($this->mayUpdate ? [self::KEY => Words::of('Update the row with the same :field', ['field' => $this->keyLabel()])] : []),
+            ...array_map(static fn(Field $field): string => Words::of('Update the row with the same :field', ['field' => Words::inside($field->getLabel())]), $unique),
         ];
     }
 
@@ -163,15 +164,15 @@ final class Importer
             $record = $this->find($by, trim($cells[$map[$by] ?? -1] ?? ''), $input);
 
             if ($record === null && !$this->mayAdd) {
-                throw new InvalidLine($by === self::KEY ? "There is no {$this->keyLabel()} in this line." : 'There is no row to update.');
+                throw new InvalidLine($by === self::KEY ? Words::of('There is no :field in this line.', ['field' => $this->keyLabel()]) : Words::of('There is no row to update.'));
             }
 
             if ($record !== null && !$this->access->allows($this->resource, 'update', $record)) {
-                throw new InvalidLine('You may not change this row.');
+                throw new InvalidLine(Words::of('You may not change this row.'));
             }
 
             if ($input === [] && $problems === []) {
-                throw new InvalidLine('There is nothing to import in this line.');
+                throw new InvalidLine(Words::of('There is nothing to import in this line.'));
             }
 
             $isNew = $record === null;
@@ -193,7 +194,7 @@ final class Importer
         } catch (\Throwable $exception) {
             Log::error($exception->getMessage());
 
-            throw new InvalidLine('This line could not be saved.', 0, $exception);
+            throw new InvalidLine(Words::of('This line could not be saved.'), 0, $exception);
         }
     }
 
@@ -221,7 +222,7 @@ final class Importer
                 $record = null;
             }
 
-            return $record instanceof Model ? $record : throw new InvalidLine("There is no row with the {$this->keyLabel()} {$text}.");
+            return $record instanceof Model ? $record : throw new InvalidLine(Words::of('There is no row with the :field :value.', ['field' => $this->keyLabel(), 'value' => $text]));
         }
 
         $field = $this->fields()[$by];
@@ -264,7 +265,8 @@ final class Importer
 
         foreach ($this->fields() as $name => $field) {
             $shown = array_filter($columns, static fn(Column $column): bool => $column->counts() === null && in_array($name, [$column->getName(), $column->relation()], true));
-            $names[$name] = [$name, $field->getLabel(), ...array_values(array_map(static fn(Column $column): string => $column->getLabel(), $shown))];
+            $labels = array_map(static fn(Field|Column $part): \Closure => $part->getLabel(...), [$field, ...array_values($shown)]);
+            $names[$name] = [$name, ...array_map(static fn(\Closure $label): string => $label(), $labels), ...array_map(Words::untranslated(...), $labels)];
         }
 
         return $names;

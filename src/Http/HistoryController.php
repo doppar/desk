@@ -11,6 +11,7 @@ use Doppar\Desk\History\Undo;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\ChangesRecords;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Http\Exceptions\HttpException;
 use Phaseolies\Http\Request;
@@ -67,13 +68,13 @@ class HistoryController extends Controller
         $field = is_string($input['field'] ?? null) ? $input['field'] : '';
 
         if (!$this->timeline($source, $record)->isUndoable($record)) {
-            throw HttpException::fromStatusCode(403, 'You may not undo changes of this row.');
+            throw HttpException::fromStatusCode(403, Words::of('You may not undo changes of this row.'));
         }
 
         $change = is_numeric($input['change'] ?? null) ? $this->log->find($source->origin(), $record, (int) $input['change']) : null;
 
         if ($change === null || !in_array($scope, [Undo::FIELD, Undo::CHANGE, Undo::ROW], true)) {
-            throw HttpException::fromStatusCode(404, 'This change does not exist any more.');
+            throw HttpException::fromStatusCode(404, Words::of('This change does not exist any more.'));
         }
 
         return $this->putBack(new Undo($this->log, $source->origin()), $record, $change, $scope, $field, ($input['force'] ?? false) === true);
@@ -96,11 +97,11 @@ class HistoryController extends Controller
         $again = $isForced || $scope === Undo::ROW ? [] : $undo->changedAgain($record, $change, $values);
 
         if ($values === []) {
-            return $this->json(['message' => 'There is nothing to put back.'], 422);
+            return $this->json(['message' => Words::of('There is nothing to put back.')], 422);
         }
 
         if ($again !== []) {
-            return $this->json(['message' => $this->listed($again) . ' changed again after this. Undo it anyway?'], 409);
+            return $this->json(['message' => Words::of(':fields changed again after this. Undo it anyway?', ['fields' => $this->listed($again)])], 409);
         }
 
         try {
@@ -112,7 +113,8 @@ class HistoryController extends Controller
         }
 
         return $this->json([
-            'message' => trim(($done === [] ? '' : $this->listed($done) . ' put back.') . ($left === [] ? '' : ' ' . $this->listed($left) . ' could not be put back completely.')),
+            'message' => trim(($done === [] ? '' : Words::of(':fields put back.', ['fields' => $this->listed($done)]) . ' ')
+                . ($left === [] ? '' : Words::of(':fields could not be put back completely.', ['fields' => $this->listed($left)]))),
         ]);
     }
 
@@ -127,7 +129,7 @@ class HistoryController extends Controller
     {
         $timeline = new Timeline($source, $this->desk, $this->access, $this->log);
 
-        return $timeline->isOpen($record) ? $timeline : throw HttpException::fromStatusCode(403, 'You may not see the history of this row.');
+        return $timeline->isOpen($record) ? $timeline : throw HttpException::fromStatusCode(403, Words::of('You may not see the history of this row.'));
     }
 
     /**
@@ -140,6 +142,6 @@ class HistoryController extends Controller
     {
         $last = array_pop($names);
 
-        return $names === [] ? (string) $last : implode(', ', $names) . " and {$last}";
+        return $names === [] ? (string) $last : Words::of(':names and :last', ['names' => Words::list($names), 'last' => (string) $last]);
     }
 }

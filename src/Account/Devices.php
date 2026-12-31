@@ -2,7 +2,7 @@
 
 namespace Doppar\Desk\Account;
 
-use Carbon\Carbon;
+use Doppar\Desk\Support\Words;
 
 final class Devices
 {
@@ -55,11 +55,14 @@ final class Devices
     public static function describe(?string $agent, ?string $ip, ?int $seen = null): array
     {
         return [
-            'name' => (self::match(self::BROWSERS, (string) $agent) ?? 'Unknown browser') . ' on ' . (self::match(self::PLATFORMS, (string) $agent) ?? 'an unknown system'),
+            'name' => Words::of(':browser on :system', [
+                'browser' => self::match(self::BROWSERS, (string) $agent) ?? Words::of('Unknown browser'),
+                'system' => self::match(self::PLATFORMS, (string) $agent) ?? Words::of('an unknown system'),
+            ]),
             'isMobile' => preg_match('/iPhone|iPad|Android|Mobile/', (string) $agent) === 1,
-            'ip' => $ip ?? 'Unknown address',
+            'ip' => $ip ?? Words::of('Unknown address'),
             'isCurrent' => $seen === null,
-            'seen' => $seen === null ? 'Active now' : 'Active ' . Carbon::createFromTimestamp($seen)->diffForHumans(),
+            'seen' => $seen === null ? Words::of('active now') : Words::of('active :time', ['time' => Words::ago(new \DateTimeImmutable("@{$seen}"))]),
         ];
     }
 

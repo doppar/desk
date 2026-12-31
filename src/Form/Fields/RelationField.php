@@ -7,6 +7,7 @@ use Doppar\Desk\Query\Related;
 use Doppar\Desk\Support\Icon;
 use Doppar\Desk\Support\Like;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 
@@ -183,7 +184,7 @@ class RelationField extends Field
 
         $found = array_column($this->options($this->link()['related']->newQuery()->whereIn($this->link()['key'], $keys)), null, 'value');
 
-        return array_map(static fn(string $key): array => $found[$key] ?? ['value' => $key, 'label' => $key, 'note' => 'missing'], $keys);
+        return array_map(static fn(string $key): array => $found[$key] ?? ['value' => $key, 'label' => $key, 'note' => Words::of('missing')], $keys);
     }
 
     /**
@@ -223,7 +224,7 @@ class RelationField extends Field
         $keys = $this->read($value);
 
         if (!$this->isMany() && count($keys) > 1) {
-            return 'Pick one row.';
+            return Words::of('Pick one row.');
         }
 
         $added = array_values(array_diff($keys, $record->getKey() === null ? [] : $this->value($record)));
@@ -238,7 +239,7 @@ class RelationField extends Field
             $known += $this->offered()->whereIn($this->link()['key'], $some)->count();
         }
 
-        return $known === count($added) ? null : 'Pick from the list. A row that you picked is gone.';
+        return $known === count($added) ? null : Words::of('Pick from the list. A row that you picked is gone.');
     }
 
     /**
@@ -284,8 +285,8 @@ class RelationField extends Field
     {
         $chosen = $this->state($value);
         $isMany = $this->isMany();
-        $names = implode(', ', array_column($chosen, 'label'));
-        $empty = $this->placeholder !== '' ? $this->placeholder : 'Pick ' . lcfirst($this->getLabel());
+        $names = Words::list(array_column($chosen, 'label'));
+        $empty = $this->placeholder !== '' ? $this->getPlaceholder() : Words::of('Pick :name', ['name' => Words::inside($this->getLabel())]);
 
         return '<div class="dk-relation" data-control data-chosen="' . $this->json($chosen) . '"' . ($isMany ? ' data-many' : '') . ' data-placeholder="' . Text::escape($empty) . '">'
             . "<button type=\"button\" class=\"dk-select\" aria-haspopup=\"dialog\"{$attributes}><span" . ($names === '' ? ' class="is-blank"' : '') . '>'
@@ -407,7 +408,7 @@ class RelationField extends Field
         $rows = $this->offered()->where($this->title, $text)->limit(2)->get()->all();
 
         if (count($rows) > 1) {
-            throw new \InvalidArgumentException("More than one is called \"{$text}\". Write its {$key} instead.");
+            throw new \InvalidArgumentException(Words::of('More than one is called ":text". Write its :key instead.', ['text' => $text, 'key' => $key]));
         }
 
         if ($rows === [] && preg_match('/^(\d{1,18}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-z]{26})$/i', $text) === 1) {

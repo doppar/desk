@@ -3,10 +3,41 @@
 
   const root = document.documentElement;
   const readJson = (id) => JSON.parse(document.getElementById(id)?.textContent || 'null');
-  const page = readJson('desk-schema');
+  const page = readJson('desk-schema') || {};
   let schema = readJson('desk-grid') || page;
   const icons = readJson('desk-icons') || {};
-  const number = new Intl.NumberFormat();
+
+  /* Words */
+
+  const language = root.lang || 'en';
+  const isMirrored = root.dir === 'rtl';
+  const locale = `${language}-u-ca-gregory-nu-latn`;
+  const lines = window.DeskWords || {};
+  const plurals = new Intl.PluralRules(language);
+  const fill = (line, values) => line.replace(/:([a-z]+)/gi, (place, name) => (Object.hasOwn(values, name) ? values[name] : place));
+
+  /** Get a text in the language of the page. A text without a translation stays the way it is written here. */
+  function say(text, values = {}) {
+    const line = lines[text] ?? text;
+    return fill(typeof line === 'string' ? line : line.other, values);
+  }
+
+  const [, comma = '', point = '.'] = /^1(\D*)234(\D+)5$/.exec(say('1,234.5')) || [];
+  const number = {
+    format: (value, decimals = 0) => new Intl.NumberFormat('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value).replace(/[,.]/g, (mark) => (mark === ',' ? comma : point)),
+    short: (value) => new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 2 }).format(value),
+  };
+
+  /** Get the text that goes with a number. */
+  function sayMany(count, one, many, values = {}) {
+    const line = lines[many] ?? (count === 1 ? one : many);
+    return fill(typeof line === 'string' ? line : line[plurals.select(count)] ?? line.other, { count: number.format(count), ...values });
+  }
+
+  /** Get a label the way it is written inside a sentence. */
+  const inside = (label) => (/^.\p{Lu}/u.test(label) || language.startsWith('de') ? label : label.charAt(0).toLowerCase() + label.slice(1));
+  const listed = (texts) => texts.join(say(', '));
+  const dateWords = (date, options) => date.toLocaleDateString(locale, options);
 
   const store = {
     get(key) { try { return localStorage.getItem(key); } catch { return null; } },
@@ -41,7 +72,7 @@
   function toast(message, tone = 'success', undo = []) {
     const box = document.getElementById('toasts');
     const note = el('div', { class: `dk-toast dk-toast--${tone}` }, el('span', {}, message),
-      undo.length ? el('button', { type: 'button', class: 'dk-toast__undo', onclick: () => { note.remove(); call('restore', undo.join(',')); } }, 'Undo') : null);
+      undo.length ? el('button', { type: 'button', class: 'dk-toast__undo', onclick: () => { note.remove(); call('restore', undo.join(',')); } }, say('Undo')) : null);
     box.append(note);
     while (box.children.length > 4) box.firstChild.remove();
     if (topDialog()) { box.hidePopover(); box.showPopover(); }
@@ -72,7 +103,7 @@
   function paintSidebar() {
     const button = document.querySelector('[data-sidebar-fold]');
     if (!button) return;
-    const label = isRail() ? 'Expand the menu' : 'Collapse the menu';
+    const label = isRail() ? say('Expand the menu') : say('Collapse the menu');
     button.setAttribute('aria-expanded', String(!isRail()));
     button.setAttribute('aria-label', label);
     button.title = label;
@@ -137,7 +168,7 @@
       latest = Math.max(latest, state.latest);
       count.textContent = unread > 99 ? '99+' : unread;
       count.hidden = unread === 0;
-      summary.setAttribute('aria-label', unread ? `Notifications, ${count.textContent} unread` : 'Notifications');
+      summary.setAttribute('aria-label', unread ? say('Notifications, :count unread', { count: count.textContent }) : say('Notifications'));
     }
 
     async function read(isNext = false) {
@@ -167,7 +198,7 @@
         if (status === 200) return know(data), true;
         toast(data.message, 'danger');
       } catch {
-        toast('There is no connection.', 'danger');
+        toast(say('There is no connection.'), 'danger');
       }
       return false;
     }
@@ -201,7 +232,7 @@
         el('small', {}, el('time', { title: item.date }, item.ago), item.url && item.link && el('em', {}, item.link)),
       ];
       const go = (event) => follow(event, item);
-      const toggle = item.isRead ? 'Mark as unread' : 'Mark as read';
+      const toggle = item.isRead ? say('Mark as unread') : say('Mark as read');
       return el('li', { class: `dk-note${item.isRead ? '' : ' is-unread'}` },
         el('i', { class: `dk-note__icon${item.tone ? ` dk-note__icon--${item.tone}` : ''}`, icon: item.icon }),
         item.url
@@ -209,14 +240,14 @@
           : el('div', { class: 'dk-note__text' }, words),
         el('div', { class: 'dk-note__tools' },
           el('button', { type: 'button', 'aria-label': `${toggle}: ${item.title}`, title: toggle, icon: item.isRead ? 'draft' : 'check', onclick: () => mark(item, !item.isRead) }),
-          el('button', { type: 'button', 'aria-label': `Delete: ${item.title}`, title: 'Delete', icon: 'trash', onclick: () => remove(item) })));
+          el('button', { type: 'button', 'aria-label': `${say('Delete')}: ${item.title}`, title: say('Delete'), icon: 'trash', onclick: () => remove(item) })));
     }
 
     function blank() {
-      if (isLoading) return el('p', { class: 'dk-inbox__blank' }, 'Loading…');
-      if (hasFailed) return el('p', { class: 'dk-inbox__blank' }, 'The notifications could not be loaded.', el('button', { type: 'button', class: 'dk-button', onclick: () => read() }, 'Try again'));
-      if (!isReady) return el('p', { class: 'dk-inbox__blank' }, 'The table for notifications is missing. Run this command to create it.', el('code', {}, 'php pool migrate'));
-      return el('div', { class: 'dk-inbox__blank' }, el('i', { icon: 'bell' }), el('b', {}, only === 'unread' ? 'You have read everything' : 'No notifications yet'));
+      if (isLoading) return el('p', { class: 'dk-inbox__blank' }, say('Loading…'));
+      if (hasFailed) return el('p', { class: 'dk-inbox__blank' }, say('The notifications could not be loaded.'), el('button', { type: 'button', class: 'dk-button', onclick: () => read() }, say('Try again')));
+      if (!isReady) return el('p', { class: 'dk-inbox__blank' }, say('The table for notifications is missing. Run this command to create it.'), el('code', {}, 'php pool migrate'));
+      return el('div', { class: 'dk-inbox__blank' }, el('i', { icon: 'bell' }), el('b', {}, only === 'unread' ? say('You have read everything') : say('No notifications yet')));
     }
 
     function paint() {
@@ -224,14 +255,14 @@
       const held = panel.contains(document.activeElement) ? [...panel.querySelectorAll('button, a')].indexOf(document.activeElement) : -1;
       const tab = (name, label) => el('button', { type: 'button', 'aria-pressed': String(only === name), onclick: () => { if (only !== name) { only = name; items = []; read(); } } }, label);
       const list = el('ul', { class: 'dk-inbox__list' }, items.map(row),
-        hasMore && items.length > 0 && el('li', { class: 'dk-inbox__more' }, el('button', { type: 'button', class: 'dk-button', disabled: isLoading, onclick: () => read(true) }, 'Show more')));
+        hasMore && items.length > 0 && el('li', { class: 'dk-inbox__more' }, el('button', { type: 'button', class: 'dk-button', disabled: isLoading, onclick: () => read(true) }, say('Show more'))));
       panel.replaceChildren(
-        el('header', { class: 'dk-inbox__head' }, el('b', {}, 'Notifications'),
-          el('button', { type: 'button', class: 'dk-inbox__link', hidden: unread === 0, onclick: async () => { if (await change('read')) read(); } }, 'Mark all as read')),
-        el('div', { class: 'dk-segments' }, tab('all', 'All'), tab('unread', 'Unread')),
+        el('header', { class: 'dk-inbox__head' }, el('b', {}, say('Notifications')),
+          el('button', { type: 'button', class: 'dk-inbox__link', hidden: unread === 0, onclick: async () => { if (await change('read')) read(); } }, say('Mark all as read'))),
+        el('div', { class: 'dk-segments' }, tab('all', say('All')), tab('unread', say('Unread'))),
         items.length ? list : blank(),
         ...(items.some((item) => item.isRead) ? [el('footer', { class: 'dk-inbox__foot' },
-          el('button', { type: 'button', class: 'dk-inbox__link', onclick: async () => { if (await change('clear')) read(); } }, 'Delete the ones you have read'))] : []));
+          el('button', { type: 'button', class: 'dk-inbox__link', onclick: async () => { if (await change('clear')) read(); } }, say('Delete the ones you have read')))] : []));
       list.scrollTop = top;
       if (held >= 0) ([...panel.querySelectorAll('button, a')][held] || summary).focus({ preventScroll: true });
     }
@@ -243,7 +274,7 @@
         const state = await load('state', { since: known }, undefined, url);
         know(state);
         if (!state.fresh.length) return;
-        toast(state.fresh.length > 1 ? 'You have new notifications.' : state.fresh[0].title, state.fresh.length > 1 ? 'info' : state.fresh[0].tone || 'info');
+        toast(state.fresh.length > 1 ? say('You have new notifications.') : state.fresh[0].title, state.fresh.length > 1 ? 'info' : state.fresh[0].tone || 'info');
         if (bell.open) read();
       } catch (error) {
         if (/ 40[134]$/.test(error.message)) clearInterval(timer);
@@ -259,7 +290,7 @@
     }
   }
 
-  async function copyText(text, message = 'Copied.') {
+  async function copyText(text, message = say('Copied.')) {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -280,11 +311,25 @@
       location.assign(data.url || button.dataset.logout.replace(/\/logout$/, ''));
     } catch {
       button.disabled = false;
-      toast('There is no connection.', 'danger');
+      toast(say('There is no connection.'), 'danger');
+    }
+  }
+
+  async function speak(button) {
+    if (button.getAttribute('aria-pressed') === 'true') return;
+    if (window.Desk?.form?.isDirty()) return void toast(say('Save or discard your changes first.'), 'danger');
+    try {
+      const { status, data } = await post(button.dataset.languageUrl, { language: button.dataset.languageChoice });
+      if (status === 200) location.reload();
+      else toast(data.message, 'danger');
+    } catch {
+      toast(say('There is no connection.'), 'danger');
     }
   }
 
   document.addEventListener('click', (event) => {
+    const spoken = event.target.closest('[data-language-choice]');
+    if (spoken) speak(spoken);
     const theme = event.target.closest('[data-theme-choice]');
     if (theme) {
       root.dataset.theme = theme.dataset.themeChoice;
@@ -329,8 +374,6 @@
   paintTheme();
   paintSidebar();
   startBell();
-
-  if (!schema) return;
 
   /* Page state */
 
@@ -408,10 +451,10 @@
     if (response.status === 419 && await renewToken()) response = await attempt();
     const isJson = (response.headers.get('content-type') || '').includes('json');
     if ([401, 419].includes(response.status) || response.redirected || (response.ok && !isJson)) {
-      return { status: 401, data: { message: 'You are logged out. Log in again in another tab, then come back and save.' } };
+      return { status: 401, data: { message: say('You are logged out. Log in again in another tab, then come back and save.') } };
     }
     const data = isJson ? await response.json() : {};
-    const fallback = { 403: 'You do not have access to do this.', 404: 'This does not exist any more.' }[response.status] || 'Something went wrong. Nothing was saved.';
+    const fallback = { 403: say('You do not have access to do this.'), 404: say('This does not exist any more.') }[response.status] || say('Something went wrong. Nothing was saved.');
     return { status: response.status, data: response.ok || data.errors || [409, 422].includes(response.status) ? data : { message: fallback } };
   }
 
@@ -426,7 +469,7 @@
       request.setRequestHeader('X-CSRF-TOKEN', document.querySelector('meta[name="csrf-token"]')?.content || '');
       request.upload.onprogress = (event) => { if (event.lengthComputable) onprogress(event.loaded / event.total); };
       request.onload = () => resolve(request);
-      request.onerror = () => reject(new Error('There is no connection. The file was not sent.'));
+      request.onerror = () => reject(new Error(say('There is no connection. The file was not sent.')));
       request.onabort = () => reject(new DOMException('Stopped', 'AbortError'));
       stops.forEach((stop) => stop?.addEventListener('abort', () => request.abort()));
       request.send(body);
@@ -440,8 +483,8 @@
     try { data = JSON.parse(request.responseText); } catch {}
     if (request.status === 200 && data) return data;
     throw new Error((request.status === 422 && data?.message)
-      || { 401: 'You are logged out. Log in again in another tab, then come back.', 403: 'You do not have access to do this.', 413: 'This file is too large for the server.', 419: 'You are logged out. Log in again in another tab, then come back.' }[request.status]
-      || 'The file could not be sent. Try it again.');
+      || { 401: say('You are logged out. Log in again in another tab, then come back.'), 403: say('You do not have access to do this.'), 413: say('This file is too large for the server.'), 419: say('You are logged out. Log in again in another tab, then come back.') }[request.status]
+      || say('The file could not be sent. Try it again.'));
   }
 
   /* Reading and changing the filter text, with the same rules as the server */
@@ -669,31 +712,33 @@
   }
 
   function wayLabel(filter, term, { way }) {
-    if (term.values.length > 1 && ['is', 'not'].includes(way) && filter.type !== 'text') return way === 'is' ? 'is any of' : 'is none of';
+    if (term.values.length > 1 && ['is', 'not'].includes(way) && filter.type !== 'text') return way === 'is' ? say('is any of') : say('is none of');
     return operators[filter.type].find(([key]) => key === way)[1];
   }
 
+  const nameOf = (filter, text) => filter.names?.[text] ?? filter.names?.[text.toLowerCase()] ?? (filter.type === 'select' ? words(text) : text);
+
   function valueLabel(filter, value) {
-    const show = (text) => (filter.type === 'date' && dayOf(text) ? dayOf(text).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : filter.type === 'number' ? `${filter.prefix || ''}${text}` : filter.type === 'select' || filter.periods?.includes(text) ? words(text) : text);
+    const show = (text) => (filter.type === 'date' && dayOf(text) ? dayOf(text).toLocaleDateString(language === 'en' ? 'en-GB' : locale, { day: 'numeric', month: 'short', year: 'numeric' }) : filter.type === 'number' ? `${filter.prefix || ''}${text}` : nameOf(filter, text));
     if (value.includes('..')) {
       const [from, to] = value.split('..');
-      return from && to ? `${show(from)} – ${show(to)}` : from ? `from ${show(from)}` : `up to ${show(to)}`;
+      return from && to ? `${show(from)} – ${show(to)}` : from ? say('from :value', { value: show(from) }) : say('up to :value', { value: show(to) });
     }
-    return value.split(', ').map(show).join(', ');
+    return listed(value.split(', ').map(show));
   }
 
   function chipOf(piece) {
-    const remove = (label) => el('button', { type: 'button', class: 'dk-chip__remove', 'aria-label': `Remove ${label}`, title: 'Remove', icon: 'close', onclick: () => splice(piece, '') });
+    const remove = (label) => el('button', { type: 'button', class: 'dk-chip__remove', 'aria-label': label, title: say('Remove'), icon: 'close', onclick: () => splice(piece, '') });
     if (piece.kind === 'group') {
       return el('div', { class: 'dk-chip' },
-        el('span', { class: 'dk-chip__name', icon: 'filter' }, 'Advanced'),
-        el('button', { type: 'button', class: 'dk-chip__value', title: piece.text, onclick: openBuilder }, piece.text), remove('the advanced filter'));
+        el('span', { class: 'dk-chip__name', icon: 'filter' }, say('Advanced')),
+        el('button', { type: 'button', class: 'dk-chip__value', title: piece.text, onclick: openBuilder }, piece.text), remove(say('Remove the advanced filter')));
     }
     const { term } = piece;
     const filter = filters.get(term.field);
     if (!filter) {
       return el('div', { class: 'dk-chip dk-chip--wrong' }, el('span', { class: 'dk-chip__name' }, term.field),
-        el('span', { class: 'dk-chip__value' }, term.values.map((value) => value.text).join(', ') || '…'), remove(term.field));
+        el('span', { class: 'dk-chip__value' }, term.values.map((value) => value.text).join(', ') || '…'), remove(say('Remove :name', { name: term.field })));
     }
     const state = wayOf(term.values.length ? term : { ...term, values: [{ text: '' }] }, filter.type);
     const value = el('button', { type: 'button', class: 'dk-chip__value', 'aria-haspopup': 'dialog', onclick: (event) => openFacet(filter.name, event.currentTarget) }, valueLabel(filter, state.value) || 'choose');
@@ -701,7 +746,7 @@
       el('span', { class: 'dk-chip__name', icon: glyphs[filter.type] }, filter.label),
       el('button', { type: 'button', class: 'dk-chip__way', 'aria-haspopup': 'dialog', onclick: (event) => openWays(piece, filter, state, event.currentTarget) }, wayLabel(filter, term, state)),
       ['any', 'none'].includes(state.way) ? null : value,
-      remove(filter.label));
+      remove(say('Remove :name', { name: filter.label })));
   }
 
   function openWays(piece, filter, state, anchor) {
@@ -716,7 +761,7 @@
     };
     openPop(anchor, [el('div', { class: 'dk-pop__list' }, operators[filter.type].map(([way, label]) => el('button', {
       type: 'button', class: 'dk-option dk-option--pick', role: 'radio', 'aria-checked': String(way === state.way), onclick: () => choose(way),
-    }, el('span', {}, label), el('i', { class: 'dk-option__tick', icon: 'check' }))))], { label: 'How to compare' });
+    }, el('span', {}, label), el('i', { class: 'dk-option__tick', icon: 'check' }))))], { label: say('How to compare') });
     (pop.node.querySelector('[aria-checked="true"]') || pop.node.querySelector('button')).focus();
   }
 
@@ -742,7 +787,7 @@
     box.replaceChildren(
       ...pieces.map(chipOf),
       ...pinned.map((filter) => el('button', { type: 'button', class: 'dk-chip dk-chip--empty', onclick: (event) => openFacet(filter.name, event.currentTarget) }, el('span', { class: 'dk-chip__name', icon: glyphs[filter.type] }, filter.label))),
-      el('button', { type: 'button', class: 'dk-round', 'aria-label': 'Add a filter', title: 'Add a filter', icon: 'plus', onclick: (event) => openFilters(event.currentTarget) }),
+      el('button', { type: 'button', class: 'dk-round', 'aria-label': say('Add a filter'), title: say('Add a filter'), icon: 'plus', onclick: (event) => openFilters(event.currentTarget) }),
     );
   }
 
@@ -753,23 +798,23 @@
     const paint = (typed = '') => {
       const found = ordered.filter((filter) => filter.label.toLowerCase().includes(typed.trim().toLowerCase()));
       list.replaceChildren(...found.map((filter) => item(glyphs[filter.type], filter.label, () => openFacet(filter.name, anchor))),
-        found.length ? '' : el('p', { class: 'dk-pop__note' }, 'Nothing found'));
+        found.length ? '' : el('p', { class: 'dk-pop__note' }, say('Nothing found')));
     };
     const isHidden = store.get('desk-rules') === 'hidden';
     const hasRules = piecesOf(input().value).some((piece) => piece.kind !== 'word');
     paint();
     openPop(anchor, [
       el('div', { class: 'dk-pop__search' }, field({
-        placeholder: 'Filter by', 'aria-label': 'Find a filter', oninput: (event) => paint(event.target.value),
+        placeholder: say('Filter by'), 'aria-label': say('Find a filter'), oninput: (event) => paint(event.target.value),
         onkeydown: (event) => { if (event.key === 'Enter') { event.preventDefault(); list.querySelector('button')?.click(); } },
       }, { icon: 'search' })),
       list,
       el('div', { class: 'dk-pop__list dk-pop__more' },
-        item('sliders', 'Advanced filter', () => { closePop(); openBuilder(); }),
-        item('code', 'Write it as text', () => { closePop(); setText(true); }),
-        hasRules ? item(isHidden ? 'eye' : 'eye-off', isHidden ? 'Show the filter row' : 'Hide the filter row', () => { closePop(); store.set('desk-rules', isHidden ? 'shown' : 'hidden'); isText = false; paintChips(); }) : null,
-        part('save') ? item('bookmark', 'Save as view', () => { closePop(); part('save').click(); }) : null),
-    ], { label: 'Filter', width: 260 });
+        item('sliders', say('Advanced filter'), () => { closePop(); openBuilder(); }),
+        item('code', say('Write it as text'), () => { closePop(); setText(true); }),
+        hasRules ? item(isHidden ? 'eye' : 'eye-off', isHidden ? say('Show the filter row') : say('Hide the filter row'), () => { closePop(); store.set('desk-rules', isHidden ? 'shown' : 'hidden'); isText = false; paintChips(); }) : null,
+        part('save') ? item('bookmark', say('Save as view'), () => { closePop(); part('save').click(); }) : null),
+    ], { label: say('Filter'), width: 260 });
     pop.node.querySelector('input').focus();
   }
 
@@ -813,7 +858,8 @@
     const below = innerHeight - box.bottom - 12;
     const top = height <= below || below > box.top ? box.bottom + 4 : box.top - height - 4;
     node.style.top = `${Math.max(8, Math.min(top, innerHeight - height - 8))}px`;
-    const left = box.left + node.offsetWidth > innerWidth - 8 ? box.right - node.offsetWidth : box.left;
+    const isStart = isMirrored ? box.right - node.offsetWidth < 8 : box.left + node.offsetWidth <= innerWidth - 8;
+    const left = isStart ? box.left : box.right - node.offsetWidth;
     node.style.left = `${Math.max(8, Math.min(left, innerWidth - node.offsetWidth - 8))}px`;
   }
 
@@ -835,7 +881,7 @@
 
   /* Modals */
 
-  function openModal({ title, text = '', icon = '', size = 'sm', isAlert = false, body, extra = null, submit = null, dismiss = 'Cancel', guard = null, onsubmit = () => {}, onclose = () => {} }) {
+  function openModal({ title, text = '', icon = '', size = 'sm', isAlert = false, body, extra = null, submit = null, dismiss = say('Cancel'), guard = null, onsubmit = () => {}, onclose = () => {} }) {
     const intro = text ? el('div', { class: 'dk-dialog__intro' }, el('p', {}, text)) : null;
     const content = el('div', { class: 'dk-dialog__body' }, body);
     const close = async () => { if (!guard || await guard()) dialog.close(''); };
@@ -845,7 +891,7 @@
         el('div', { class: 'dk-dialog__card' },
           el('div', { class: 'dk-dialog__head' },
             el('div', {}, el('h2', {}, icon ? el('i', { class: 'dk-dialog__icon', icon }) : null, title), intro),
-            submit ? null : el('button', { type: 'button', class: 'dk-dialog__close', icon: 'close', 'aria-label': 'Close', onclick: close })),
+            submit ? null : el('button', { type: 'button', class: 'dk-dialog__close', icon: 'close', 'aria-label': say('Close'), onclick: close })),
           content, extra),
         submit ? el('div', { class: 'dk-dialog__foot' }, el('button', { type: 'button', class: 'dk-button dk-button--quiet', onclick: close }, dismiss), submit) : null));
 
@@ -937,8 +983,8 @@
     };
     const isEmpty = () => ['any', 'none'].includes(form.state.way);
     const { nodes, side, ready, paint: paintBody, width } = { select: optionsForm, relation: optionsForm, date: dateForm, number: numberForm, text: textForm }[filter.type](form);
-    const clear = el('button', { type: 'button', class: 'dk-text-button dk-text-button--quiet', onclick: () => form.put({ way: firstWay[filter.type], value: '', values: [] }) }, 'Clear');
-    const presence = [['any', 'Has a value'], ['none', 'Is empty']].map(([way, label]) => el('button', {
+    const clear = el('button', { type: 'button', class: 'dk-text-button dk-text-button--quiet', onclick: () => form.put({ way: firstWay[filter.type], value: '', values: [] }) }, say('Clear'));
+    const presence = [['any', say('Has a value')], ['none', say('Is empty')]].map(([way, label]) => el('button', {
       type: 'button', class: 'dk-pill', 'data-way': way, onclick: () => form.put({ way: form.state.way === way ? firstWay[filter.type] : way, value: '', values: [] }),
     }, label));
     const paint = () => {
@@ -969,8 +1015,8 @@
 
   function optionsForm(form) {
     const { filter } = form;
-    const list = el('div', { class: 'dk-pop__list dk-form__list dk-pop__list--short' }, el('p', { class: 'dk-pop__note' }, 'Loading…'));
-    const side = segments('How to compare', [['is', 'Is'], ['not', 'Is not']], (way) => form.put({ way }));
+    const list = el('div', { class: 'dk-pop__list dk-form__list dk-pop__list--short' }, el('p', { class: 'dk-pop__note' }, say('Loading…')));
+    const side = segments(say('How to compare'), [['is', say('Is')], ['not', say('Is not')]], (way) => form.put({ way }));
     let choices = null;
     let typed = '';
     let turn = 0;
@@ -998,7 +1044,7 @@
         choice.color ? el('span', {}, el('i', { class: `dk-badge dk-badge--${choice.color}`, icon: choice.icon }, choice.label)) : el('span', {}, choice.label),
         choice.count == null ? null : el('i', { class: 'dk-meter' }, el('i', { style: `width:${(choice.count / most) * 100}%` })),
         choice.count == null ? null : el('small', {}, number.format(choice.count)))),
-        shown.length ? '' : el('p', { class: 'dk-pop__note' }, `Nothing found for "${typed}"`),
+        shown.length ? '' : el('p', { class: 'dk-pop__note' }, say('Nothing found for ":text"', { text: typed })),
       );
       if (focused != null) list.querySelector(`[data-value="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
       list.scrollTop = top;
@@ -1016,11 +1062,11 @@
         placePop();
         if (isFirst && finder.hidden) list.querySelector('button')?.focus();
       } catch (error) {
-        if (error.name !== 'AbortError') list.replaceChildren(el('p', { class: 'dk-pop__note' }, 'The options could not be loaded.'));
+        if (error.name !== 'AbortError') list.replaceChildren(el('p', { class: 'dk-pop__note' }, say('The options could not be loaded.')));
       }
     };
     const finder = el('div', { class: 'dk-form__row', hidden: filter.type === 'select' }, field({
-      'data-first': '', placeholder: `Search ${filter.label.toLowerCase()}`, 'aria-label': `Search ${filter.label}`,
+      'data-first': '', placeholder: say('Search :names', { names: inside(filter.label) }), 'aria-label': say('Search :names', { names: inside(filter.label) }),
       oninput: (event) => { typed = event.target.value.trim(); clearTimeout(timer); timer = setTimeout(fetchChoices, 160); },
     }, { icon: 'search' }));
 
@@ -1029,7 +1075,7 @@
 
   /** A field of a filter form waits for Enter, or for its button, before the grid is asked for rows. */
   function onEnter(apply) {
-    const button = el('button', { type: 'button', class: 'dk-go', hidden: true, 'aria-label': 'Apply', title: 'Apply', onclick: apply }, el('kbd', {}, '↵'));
+    const button = el('button', { type: 'button', class: 'dk-go', hidden: true, 'aria-label': say('Apply'), title: say('Apply'), onclick: apply }, el('kbd', {}, '↵'));
     const onkeydown = (event) => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
@@ -1043,7 +1089,7 @@
 
   function textForm(form) {
     const go = onEnter(() => form.put({ way: ['any', 'none'].includes(form.state.way) ? 'has' : form.state.way, value: box.value }));
-    const text = field({ 'data-first': '', 'aria-label': form.filter.label, placeholder: 'Type a word or a phrase', value: form.state.value, ...go.props }, { icon: 'search' });
+    const text = field({ 'data-first': '', 'aria-label': form.filter.label, placeholder: say('Type a word or a phrase'), value: form.state.value, ...go.props }, { icon: 'search' });
     const box = text.querySelector('input');
     text.append(go.button);
     const ways = operators.text.filter(([way]) => !['any', 'none'].includes(way)).map(([way, label]) => el('button', {
@@ -1058,7 +1104,7 @@
   }
 
   function numberForm(form) {
-    const modes = [['between', 'Between'], ['=', 'Exactly'], ['>', 'Above'], ['<', 'Below']];
+    const modes = [['between', say('Between')], ['=', say('Exactly')], ['>', say('Above')], ['<', say('Below')]];
     const isNot = form.state.way === 'not';
     const first = form.state.value.split('..');
     let mode = { '>=': 'between', '<=': 'between', not: first.length > 1 ? 'between' : '=', any: 'between', none: 'between' }[form.state.way] || form.state.way;
@@ -1073,14 +1119,14 @@
       type: 'number', step: 'any', value, placeholder: label, 'aria-label': label, 'data-first': isFirst ? '' : null,
       ...go.props,
     }, { before: form.filter.prefix });
-    const least = box('From', form.state.way === '<=' ? '' : first[0], true);
-    const most = box('To', form.state.way === '<=' ? first[0] : first[1] || '');
+    const least = box(say('From'), form.state.way === '<=' ? '' : first[0], true);
+    const most = box(say('To'), form.state.way === '<=' ? first[0] : first[1] || '');
     const dash = el('span', { class: 'dk-form__dash' }, '–');
-    const pick = segments('How to compare', modes, (way) => { mode = way; apply(); least.querySelector('input').focus(); });
+    const pick = segments(say('How to compare'), modes, (way) => { mode = way; apply(); least.querySelector('input').focus(); });
     const paint = () => {
       pick.show(mode);
       most.hidden = dash.hidden = mode !== 'between';
-      least.querySelector('input').placeholder = mode === 'between' ? 'From' : 'Number';
+      least.querySelector('input').placeholder = mode === 'between' ? say('From') : say('Number');
       if (form.state.value === '' && !pop?.node.contains(document.activeElement?.closest('.dk-input'))) [least, most].forEach((part) => { part.querySelector('input').value = ''; });
       go.button.hidden = true;
     };
@@ -1097,20 +1143,22 @@
   };
   const firstDay = (() => {
     try {
-      const locale = new Intl.Locale(navigator.language);
+      const locale = new Intl.Locale(navigator.language.split('-')[0] === language.split('-')[0] ? navigator.language : language);
       return (locale.getWeekInfo?.() || locale.weekInfo).firstDay % 7;
     } catch { return 1; }
   })();
+
+  const dayName = (date) => (language === 'en' ? dateWords(date, { weekday: 'short' }).slice(0, 2) : dateWords(date, { weekday: 'narrow' }));
 
   /** The days of a month. The caller owns the month and says which days are chosen. */
   function monthView({ month, range, choose, first = firstDay }) {
     const today = dayText(new Date());
     const title = el('strong', { 'aria-live': 'polite' });
     const days = el('div', { class: 'dk-days' });
-    const names = Array.from({ length: 7 }, (_, index) => el('span', {}, new Date(2023, 0, 1 + ((first + index) % 7)).toLocaleDateString('en', { weekday: 'short' }).slice(0, 2)));
+    const names = Array.from({ length: 7 }, (_, index) => el('span', {}, dayName(new Date(2023, 0, 1 + ((first + index) % 7)))));
 
     const paint = () => {
-      title.textContent = month.toLocaleDateString('en', { month: 'long', year: 'numeric' });
+      title.textContent = dateWords(month, { month: 'long', year: 'numeric' });
       const offset = (month.getDay() - first + 7) % 7;
       const [start, end] = range();
       const shown = dayText(month).slice(0, 7);
@@ -1122,7 +1170,7 @@
         const isEnd = text === start || text === end;
         const isIn = start && end && text > start && text < end;
         return el('button', {
-          type: 'button', 'data-day': text, 'aria-label': date.toLocaleDateString('en', { dateStyle: 'long' }), 'aria-pressed': String(isEnd), tabindex: text === stop ? '0' : '-1',
+          type: 'button', 'data-day': text, 'aria-label': dateWords(date, { dateStyle: 'long' }), 'aria-pressed': String(isEnd), tabindex: text === stop ? '0' : '-1',
           class: [date.getMonth() !== month.getMonth() && 'is-other', text === today && 'is-today', isIn && 'is-in', isEnd && start !== end && start && end && (text === start ? 'is-start' : 'is-end')].filter(Boolean).join(' '),
         }, date.getDate());
       }));
@@ -1132,7 +1180,7 @@
 
     days.addEventListener('click', (event) => { if (event.target.dataset.day) choose(event.target.dataset.day); });
     days.addEventListener('keydown', (event) => {
-      const move = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+      const move = { ArrowLeft: isMirrored ? 1 : -1, ArrowRight: isMirrored ? -1 : 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
       const date = dayOf(event.target.dataset.day || '');
       if (!move || !date) return;
       event.preventDefault();
@@ -1146,8 +1194,8 @@
     });
 
     const head = el('div', { class: 'dk-date__month' },
-      el('button', { type: 'button', class: 'dk-round', 'aria-label': 'Previous month', icon: 'left', onclick: () => step(-1) }), title,
-      el('button', { type: 'button', class: 'dk-round', 'aria-label': 'Next month', icon: 'right', onclick: () => step(1) }));
+      el('button', { type: 'button', class: 'dk-round', 'aria-label': say('Previous month'), icon: 'left', onclick: () => step(-1) }), title,
+      el('button', { type: 'button', class: 'dk-round', 'aria-label': say('Next month'), icon: 'right', onclick: () => step(1) }));
     return { head, days, paint };
   }
 
@@ -1203,8 +1251,8 @@
         apply();
       },
     }, { before: label });
-    const start = typed(isSingle ? 'Date' : 'From', (text) => { from = text; if (isSingle) to = text; });
-    const end = isSingle ? null : typed('To', (text) => { to = text; });
+    const start = typed(isSingle ? say('Date') : say('From'), (text) => { from = text; if (isSingle) to = text; });
+    const end = isSingle ? null : typed(say('To'), (text) => { to = text; });
     const presets = form.filter.periods.map((period) => el('button', {
       type: 'button', class: 'dk-option', role: 'radio', 'data-period': period,
       onclick: () => {
@@ -1212,7 +1260,7 @@
         month.setFullYear(new Date().getFullYear(), new Date().getMonth(), 1);
         form.put({ way: ['any', 'none'].includes(form.state.way) ? '=' : form.state.way, value: form.state.value === period ? '' : period, values: [] });
       },
-    }, el('span', {}, words(period))));
+    }, el('span', {}, nameOf(form.filter, period))));
     const paint = () => {
       if (!isPicking) read();
       presets.forEach((button) => button.setAttribute('aria-checked', String(button.dataset.period === form.state.value)));
@@ -1275,15 +1323,15 @@
         .filter((filter) => filter.name.includes(typed) || filter.label.toLowerCase().includes(typed))
         .slice(0, 8)
         .map((filter) => ({
-          group: 'Filter by', icon: glyphs[filter.type], label: filter.label, hint: hints[filter.type], pick: () => replaceTerm(term, `${term?.not ? '-' : ''}${filter.name}:`, true),
+          group: say('Filter by'), icon: glyphs[filter.type], label: filter.label, hint: hints[filter.type], pick: () => replaceTerm(term, `${term?.not ? '-' : ''}${filter.name}:`, true),
         }));
       if (typed.length > 1) {
         items.push(...schema.filters.filter((filter) => filter.type === 'text').slice(0, 3).map((filter) => ({
-          group: 'Search only in', icon: 'search', label: `${filter.label} contains "${term.text}"`, pick: () => replaceTerm(term, `${term.not ? '-' : ''}${filter.name}:${quote(term.text)}`, false),
+          group: say('Search only in'), icon: 'search', label: say(':field contains ":text"', { field: filter.label, text: term.text }), pick: () => replaceTerm(term, `${term.not ? '-' : ''}${filter.name}:${quote(term.text)}`, false),
         })));
       } else if (field.value === '') {
         items.unshift(...recent().filter((text) => text !== input().value).slice(0, 3).map((text) => ({
-          group: 'Recent', icon: 'clock', label: text, pick: () => { draft = null; commit(text); settle(); closeSuggest(); field.blur(); },
+          group: say('Recent'), icon: 'clock', label: text, pick: () => { draft = null; commit(text); settle(); closeSuggest(); field.blur(); },
         })));
       }
     }
@@ -1312,7 +1360,7 @@
       replaceTerm(term, kept + value, more);
     };
     if (filter.type === 'date') {
-      return filter.periods.filter((period) => period.includes(typing) && period !== typing).map((period) => ({ group: filter.label, icon: 'calendar', label: words(period), pick: put(period) }));
+      return filter.periods.filter((period) => (period.includes(typing) || nameOf(filter, period).toLowerCase().includes(typing.toLowerCase())) && period !== typing).map((period) => ({ group: filter.label, icon: 'calendar', label: nameOf(filter, period), pick: put(period) }));
     }
     if (filter.type === 'number' || filter.type === 'text') return [];
     const data = await load('options', { name: filter.name, filter: input().value, search: typing });
@@ -1359,9 +1407,9 @@
       el('span', {}, item.badge?.color ? el('i', { class: `dk-badge dk-badge--${item.badge.color}`, icon: item.badge.icon }, item.label) : item.label),
       item.hint ? el('small', {}, item.hint) : null, item.count == null ? null : el('small', {}, number.format(item.count))),
     ]).filter(Boolean));
-    const keys = el('div', { class: 'dk-pop__keys' }, el('span', {}, el('kbd', {}, '↑'), el('kbd', {}, '↓'), 'move'), el('span', {}, el('kbd', {}, 'Enter'), 'search'), el('span', {}, el('kbd', {}, 'Esc'), 'close'));
+    const keys = el('div', { class: 'dk-pop__keys' }, el('span', {}, el('kbd', {}, '↑'), el('kbd', {}, '↓'), say('move')), el('span', {}, el('kbd', {}, 'Enter'), say('search')), el('span', {}, el('kbd', {}, 'Esc'), say('close')));
     const box = editor().closest('[data-dk-box]');
-    openPop(box, [list, keys], { label: 'Suggestions', kind: 'suggest', back: editor(), width: Math.min(innerWidth - 16, Math.max(340, Math.min(440, box.offsetWidth))) });
+    openPop(box, [list, keys], { label: say('Suggestions'), kind: 'suggest', back: editor(), width: Math.min(innerWidth - 16, Math.max(340, Math.min(440, box.offsetWidth))) });
     pop.items = items;
     pop.active = -1;
     editor().setAttribute('aria-expanded', 'true');
@@ -1410,11 +1458,11 @@
 
     const count = everything ? total() : selected.size;
     part('selection').hidden = !everything && selected.size === 0;
-    part('selected').textContent = everything && count == null ? 'All rows that match' : `${number.format(count || 0)} selected`;
+    part('selected').textContent = everything && count == null ? say('All rows that match') : say(':count selected', { count: number.format(count || 0) });
     const more = part('everything');
     const full = total();
     more.hidden = everything || chosen !== page.length || (full != null && full <= selected.size);
-    more.textContent = full == null ? 'Select every row that matches' : `Select all ${number.format(full)}`;
+    more.textContent = full == null ? say('Select every row that matches') : say('Select all :count', { count: number.format(full) });
   }
 
   function ask({ title, text, button, icon = '', danger = false, field = null }) {
@@ -1422,7 +1470,7 @@
       const submit = el('button', { type: 'submit', class: `dk-button dk-button--main${danger ? ' dk-button--danger' : ''}` }, button);
       if (!field) return void openModal({ title, isAlert: true, body: el('p', {}, text), submit, onclose: resolve });
 
-      const error = el('p', { class: 'dk-field__error', id: 'desk-field-error', hidden: true }, `${field} is required.`);
+      const error = el('p', { class: 'dk-field__error', id: 'desk-field-error', hidden: true }, say(':field is required.', { field }));
       const typed = el('input', {
         type: 'text', maxlength: '60', autocomplete: 'off', autofocus: true, 'aria-describedby': 'desk-field-error',
         oninput: () => { error.hidden = true; typed.removeAttribute('aria-invalid'); },
@@ -1460,7 +1508,7 @@
       const data = await loadForm();
       const isNew = data.schema.record === '';
       const body = el('div', { class: 'dk-modal' });
-      const again = isNew && data.again !== false ? el('button', { type: 'button', class: 'dk-button', 'data-dk-submit': 'again' }, el('span', {}, 'Create ', el('span', { class: 'dk-dialog__more' }, 'and add '), 'another')) : null;
+      const again = isNew && data.again !== false ? el('button', { type: 'button', class: 'dk-button', 'data-dk-submit': 'again' }, el('span', { class: 'dk-dialog__more' }, say('Create and add another')), el('span', { class: 'dk-dialog__less' }, say('Create another'))) : null;
       const submit = el('div', { class: 'dk-dialog__end' }, again, el('button', { type: 'submit', class: 'dk-button dk-button--main', 'data-dk-submit': '' }, data.submit));
       let form = null;
 
@@ -1482,7 +1530,7 @@
 
       const dialog = openModal({
         title: data.title, size: data.size, body, submit,
-        guard: async () => !form.isSaving() && (!form.isDirty() || Boolean(await ask({ title: 'Leave without saving?', text: 'What you wrote in this form will be lost.', button: 'Leave', danger: true }))),
+        guard: async () => !form.isSaving() && (!form.isDirty() || Boolean(await ask({ title: say('Leave without saving?'), text: say('What you wrote in this form will be lost.'), button: say('Leave'), danger: true }))),
         onsubmit: () => false,
         onclose: () => form.stop(),
       });
@@ -1498,7 +1546,7 @@
     const action = schema.actions[name];
     const count = keys === '*' ? total() : keys.split(',').length;
     if (count > schema.limit) {
-      toast(`An action can run on ${number.format(schema.limit)} rows at once. Narrow the filter down.`, 'danger');
+      toast(sayMany(schema.limit, 'An action can run on :count row at once. Narrow the filter down.', 'An action can run on :count rows at once. Narrow the filter down.'), 'danger');
       return;
     }
     let question = action.one;
@@ -1515,7 +1563,7 @@
     loadCounts();
   });
 
-  const exportRows = () => total() === 0 ? toast('There is nothing to export.', 'info') : window.Desk.openExport({
+  const exportRows = () => total() === 0 ? toast(say('There is nothing to export.'), 'info') : window.Desk.openExport({
     url: schema.url, label: schema.label, excel: schema.excel, total: total(), sort: grid().dataset.sort,
     filter: input().value.trim(), shown: shownColumns(), all: schema.columns.length,
     keys: everything ? '' : [...selected].join(','), selected: everything ? 0 : selected.size,
@@ -1534,11 +1582,11 @@
     const names = button.dataset.dkMenu.split(',').filter(Boolean);
     const page = button.parentElement.querySelector('[data-dk-open]');
     openPop(button, [el('div', { class: 'dk-pop__list' },
-      item('eye', 'Open', () => call('open', key)),
-      page ? item('pencil', 'Edit', () => page.click()) : null,
-      button.hasAttribute('data-dk-past') ? item('clock', 'History', () => openHistory(key)) : null,
+      item('eye', say('Open'), () => call('open', key)),
+      page ? item('pencil', say('Edit'), () => page.click()) : null,
+      button.hasAttribute('data-dk-past') ? item('clock', say('History'), () => openHistory(key)) : null,
       names.map((name) => item(schema.actions[name].danger ? 'trash' : 'right', schema.actions[name].label, () => runAction(name, key), schema.actions[name].danger)))],
-    { label: 'Actions' });
+    { label: say('Actions') });
     pop.node.querySelector('button').focus();
   }
 
@@ -1556,14 +1604,14 @@
     if (editor.type === 'select') {
       openPop(button, [el('div', { class: 'dk-pop__list dk-pop__list--short' }, editor.options.map((option) => el('button', {
         type: 'button', class: 'dk-option', role: 'radio', 'aria-checked': String(option.value === editor.value), onclick: () => save(option.value),
-      }, el('span', {}, el('i', { class: `dk-badge dk-badge--${option.color}`, icon: option.icon }, option.label)))))], { label: 'Change' });
+      }, el('span', {}, el('i', { class: `dk-badge dk-badge--${option.color}`, icon: option.icon }, option.label)))))], { label: say('Change') });
       pop.node.querySelector('button').focus();
       return;
     }
 
-    const field = el('input', { type: editor.type, step: 'any', value: editor.value, 'aria-label': 'New value' });
+    const field = el('input', { type: editor.type, step: 'any', value: editor.value, 'aria-label': say('New value') });
     openPop(button, [el('form', { class: 'dk-pop__form', onsubmit: (event) => { event.preventDefault(); save(field.value); } },
-      field, el('button', { type: 'submit', class: 'dk-button dk-button--main', style: 'height:34px' }, 'Save'))], { label: 'Change', width: 320 });
+      field, el('button', { type: 'submit', class: 'dk-button dk-button--main', style: 'height:34px' }, say('Save')))], { label: say('Change'), width: 320 });
     field.select();
   }
 
@@ -1575,15 +1623,15 @@
   function openSort(button) {
     const now = grid().dataset.sort;
     const way = (name, value, icon, label) => el('button', {
-      type: 'button', class: 'dk-round', 'aria-pressed': String(now === value), 'aria-label': `${label} by ${columns.get(name).label}`, title: label, icon,
+      type: 'button', class: 'dk-round', 'aria-pressed': String(now === value), 'aria-label': `${columns.get(name).label}: ${label}`, title: label, icon,
       onclick: () => { closePop(); call('sortTo', value); },
     });
     openPop(button, [
-      el('div', { class: 'dk-pop__head' }, 'Sort by'),
+      el('div', { class: 'dk-pop__head' }, say('Sort by')),
       el('div', { class: 'dk-pop__list' }, schema.columns.filter((column) => column.sortable).map((column) => el('div', { class: `dk-option${now.replace(/^-/, '') === column.name ? ' is-on' : ''}` },
-        el('i', { icon: column.icon }).firstChild, el('span', {}, column.label), way(column.name, column.name, 'arrow-up', 'Ascending'), way(column.name, `-${column.name}`, 'arrow-down', 'Descending')))),
-      el('div', { class: 'dk-pop__foot' }, el('button', { type: 'button', class: 'dk-text-button', onclick: () => { closePop(); call('sortTo', ''); } }, 'Usual order')),
-    ], { label: 'Sort', width: 270 });
+        el('i', { icon: column.icon }).firstChild, el('span', {}, column.label), way(column.name, column.name, 'arrow-up', say('Ascending')), way(column.name, `-${column.name}`, 'arrow-down', say('Descending'))))),
+      el('div', { class: 'dk-pop__foot' }, el('button', { type: 'button', class: 'dk-text-button', onclick: () => { closePop(); call('sortTo', ''); } }, say('Usual order'))),
+    ], { label: say('Sort'), width: 270 });
     pop.node.querySelector('button').focus();
   }
 
@@ -1599,14 +1647,14 @@
     };
     const group = (...items) => (items.some(Boolean) ? el('div', { class: 'dk-pop__list dk-pop__more' }, items) : null);
     openPop(button, [
-      group(column.sortable ? item('arrow-up', 'Sort ascending', () => call('sortTo', name), now === name) : null,
-        column.sortable ? item('arrow-down', 'Sort descending', () => call('sortTo', `-${name}`), now === `-${name}`) : null),
-      group(column.filter ? item('filter', 'Filter by this', () => openFacet(column.filter, button)) : null,
-        at > 0 ? item('arrow-left', 'Move left', () => move(-1)) : null,
-        at < shown.length - 1 ? item('arrow-right', 'Move right', () => move(1)) : null),
-      group(column.totals.length ? item('sum', 'Total', () => openTotal(name, button)) : null),
-      group(shown.length > 1 ? item('eye-off', 'Hide column', () => showColumns(shown.filter((other) => other !== name))) : null,
-        shown.length > 1 ? item('columns', 'Hide all others', () => showColumns([name])) : null),
+      group(column.sortable ? item('arrow-up', say('Sort ascending'), () => call('sortTo', name), now === name) : null,
+        column.sortable ? item('arrow-down', say('Sort descending'), () => call('sortTo', `-${name}`), now === `-${name}`) : null),
+      group(column.filter ? item('filter', say('Filter by this'), () => openFacet(column.filter, button)) : null,
+        at > 0 ? item('arrow-left', isMirrored ? say('Move right') : say('Move left'), () => move(-1)) : null,
+        at < shown.length - 1 ? item('arrow-right', isMirrored ? say('Move left') : say('Move right'), () => move(1)) : null),
+      group(column.totals.length ? item('sum', say('Total'), () => openTotal(name, button)) : null),
+      group(shown.length > 1 ? item('eye-off', say('Hide column'), () => showColumns(shown.filter((other) => other !== name))) : null,
+        shown.length > 1 ? item('columns', say('Hide all others'), () => showColumns([name])) : null),
     ].filter(Boolean), { label: column.label });
     pop.node.querySelector('button').focus();
   }
@@ -1619,9 +1667,9 @@
       type: 'button', class: 'dk-option', role: 'radio', 'aria-checked': String(now === value), onclick: () => { closePop(); if (now !== value) call('totalBy', name, value); },
     }, el('span', {}, text), el('i', { class: 'dk-option__tick', icon: 'check' }));
     openPop(button, [
-      el('div', { class: 'dk-pop__head' }, `Total of ${label}`),
-      el('div', { class: 'dk-pop__list', role: 'radiogroup', 'aria-label': `Total of ${label}` }, pick('', 'None'), totals.map((total) => pick(total.name, total.label))),
-    ], { label: `Total of ${label}`, width: 220 });
+      el('div', { class: 'dk-pop__head' }, say('Total of :field', { field: label })),
+      el('div', { class: 'dk-pop__list', role: 'radiogroup', 'aria-label': say('Total of :field', { field: label }) }, pick('', say('None')), totals.map((total) => pick(total.name, total.label))),
+    ], { label: say('Total of :field', { field: label }), width: 220 });
     (pop.node.querySelector('[aria-checked="true"]') || pop.node.querySelector('button')).focus();
   }
 
@@ -1641,10 +1689,10 @@
         const row = el('div', { class: 'dk-option', draggable: 'true', 'data-name': name },
           el('i', { class: 'dk-option__grip', icon: 'grip' }), el('i', { icon: columns.get(name).icon }).firstChild, el('span', {}, columns.get(name).label),
           ...[[-1, 'up'], [1, 'down']].map(([step, way]) => el('button', {
-            type: 'button', class: 'dk-round dk-option__step', disabled: order[index + step] === undefined, 'aria-label': `Move ${columns.get(name).label} ${way}`, icon: way, onclick: () => move(name, index + step),
+            type: 'button', class: 'dk-round dk-option__step', disabled: order[index + step] === undefined, 'aria-label': step < 0 ? say('Move :field up', { field: columns.get(name).label }) : say('Move :field down', { field: columns.get(name).label }), icon: way, onclick: () => move(name, index + step),
           })),
           el('button', {
-            type: 'button', role: 'switch', class: 'dk-toggle', 'aria-checked': String(visible.has(name)), 'aria-label': columns.get(name).label, title: 'Alt and an arrow key moves the column',
+            type: 'button', role: 'switch', class: 'dk-toggle', 'aria-checked': String(visible.has(name)), 'aria-label': columns.get(name).label, title: say('Alt and an arrow key moves the column'),
             disabled: visible.has(name) && visible.size === 1,
             onclick: () => { visible.has(name) ? visible.delete(name) : visible.add(name); apply(); list.querySelector(`[data-name="${CSS.escape(name)}"] button`).focus(); },
             onkeydown: (event) => {
@@ -1662,13 +1710,13 @@
       everyColumn.disabled = visible.size === order.length;
       noColumn.disabled = visible.size === 1;
     };
-    const everyColumn = el('button', { type: 'button', class: 'dk-text-button', onclick: () => { order.forEach((name) => visible.add(name)); apply(); } }, 'Show all');
-    const noColumn = el('button', { type: 'button', class: 'dk-text-button', onclick: () => { const [first] = order.filter((name) => visible.has(name)); visible.clear(); visible.add(first); apply(); } }, 'Hide all');
+    const everyColumn = el('button', { type: 'button', class: 'dk-text-button', onclick: () => { order.forEach((name) => visible.add(name)); apply(); } }, say('Show all'));
+    const noColumn = el('button', { type: 'button', class: 'dk-text-button', onclick: () => { const [first] = order.filter((name) => visible.has(name)); visible.clear(); visible.add(first); apply(); } }, say('Hide all'));
     dragging(list, '[data-name]', (from, to, isAfter) => {
       const names = order.filter((name) => name !== from);
       move(from, names.indexOf(to) + (isAfter ? 1 : 0));
     }, 'data-name', true);
-    const density = el('div', { class: 'dk-segments', role: 'group', 'aria-label': 'Row height' }, [['compact', 'Compact'], ['cozy', 'Regular'], ['tall', 'Tall']].map(([key, label]) => el('button', {
+    const density = el('div', { class: 'dk-segments', role: 'group', 'aria-label': say('Row height') }, [['compact', say('Compact')], ['cozy', say('Regular')], ['tall', say('Tall')]].map(([key, label]) => el('button', {
       type: 'button', 'aria-pressed': String(root.dataset.density === key),
       onclick: (event) => {
         root.dataset.density = key;
@@ -1676,13 +1724,13 @@
         [...event.currentTarget.parentNode.children].forEach((other) => other.setAttribute('aria-pressed', String(other === event.currentTarget)));
       },
     }, label)));
-    const reset = el('button', { type: 'button', class: 'dk-text-button', onclick: () => { closePop(); setWidths({}); call('showColumns', ''); } }, 'Reset columns and widths');
+    const reset = el('button', { type: 'button', class: 'dk-text-button', onclick: () => { closePop(); setWidths({}); call('showColumns', ''); } }, say('Reset columns and widths'));
     paint();
     openPop(button, [
-      el('div', { class: 'dk-pop__head' }, 'Row height'), density,
-      el('div', { class: 'dk-pop__head dk-pop__head--links' }, el('span', {}, 'Columns'), everyColumn, noColumn),
+      el('div', { class: 'dk-pop__head' }, say('Row height')), density,
+      el('div', { class: 'dk-pop__head dk-pop__head--links' }, el('span', {}, say('Columns')), everyColumn, noColumn),
       list, el('div', { class: 'dk-pop__foot' }, reset),
-    ], { label: 'Display', width: 300 });
+    ], { label: say('Display'), width: 300 });
   }
 
   /** Let people drag the items of a box to another place. */
@@ -1692,7 +1740,7 @@
     const unmark = () => { mark?.classList.remove('is-before', 'is-after'); mark = null; };
     const isAfter = (event, target) => {
       const place = target.getBoundingClientRect();
-      return isVertical ? event.clientY > place.top + place.height / 2 : event.clientX > place.left + place.width / 2;
+      return isVertical ? event.clientY > place.top + place.height / 2 : (event.clientX > place.left + place.width / 2) !== isMirrored;
     };
     const targetOf = (event) => { const target = event.target.closest?.(selector); return target && box.contains(target) ? target : null; };
 
@@ -1760,7 +1808,7 @@
     grid().querySelectorAll('th[data-col]').forEach((cell) => { widths[cell.dataset.col] = cell.offsetWidth; });
     event.target.setPointerCapture(event.pointerId);
     event.target.classList.add('is-held');
-    const drag = (move) => { widths[name] = Math.round(Math.max(72, Math.min(900, width + move.clientX - from))); paintWidths(); };
+    const drag = (move) => { widths[name] = Math.round(Math.max(72, Math.min(900, width + (move.clientX - from) * (isMirrored ? -1 : 1)))); paintWidths(); };
     const stop = () => {
       event.target.removeEventListener('pointermove', drag);
       event.target.classList.remove('is-held');
@@ -1788,13 +1836,13 @@
 
   /* Filter builder */
 
-  const presence = [['any', 'has a value'], ['none', 'is empty']];
+  const presence = [['any', say('has a value')], ['none', say('is empty')]];
   const operators = {
-    select: [['is', 'is'], ['not', 'is not'], ...presence],
-    relation: [['is', 'is'], ['not', 'is not'], ...presence],
-    text: [['has', 'contains'], ['not', 'does not contain'], ['is', 'is exactly'], ['starts', 'starts with'], ['ends', 'ends with'], ...presence],
-    number: [['between', 'is between'], ['=', 'is'], ['not', 'is not'], ['>', 'is above'], ['>=', 'is at least'], ['<', 'is below'], ['<=', 'is at most'], ...presence],
-    date: [['=', 'is in'], ['not', 'is not in'], ['>', 'is after'], ['>=', 'is from'], ['<', 'is before'], ['<=', 'is until'], ...presence],
+    select: [['is', say('is')], ['not', say('is not')], ...presence],
+    relation: [['is', say('is')], ['not', say('is not')], ...presence],
+    text: [['has', say('contains')], ['not', say('does not contain')], ['is', say('is exactly')], ['starts', say('starts with')], ['ends', say('ends with')], ...presence],
+    number: [['between', say('is between')], ['=', say('is')], ['not', say('is not')], ['>', say('is above')], ['>=', say('is at least')], ['<', say('is below')], ['<=', say('is at most')], ...presence],
+    date: [['=', say('is in')], ['not', say('is not in')], ['>', say('is after')], ['>=', say('is from')], ['<', say('is before')], ['<=', say('is until')], ...presence],
   };
 
   /** Turn the tree of the server into groups of rules, or null when it has groups inside groups. */
@@ -1845,17 +1893,17 @@
     try {
       groups = toGroups((await load('tree', { filter: text })).tree);
     } catch {
-      toast('The filter could not be loaded.', 'danger');
+      toast(say('The filter could not be loaded.'), 'danger');
       return;
     }
     if (groups === null) {
       setText(true);
-      toast('This filter is too deep for the builder, so here it is as text.');
+      toast(say('This filter is too deep for the builder, so here it is as text.'));
       return;
     }
 
     const kindOf = (rule) => (rule.field === '' ? 'word' : filters.get(rule.field).type);
-    const waysOf = (rule) => (rule.field === '' ? [['has', 'contains'], ['not', 'does not contain']] : operators[kindOf(rule)]);
+    const waysOf = (rule) => (rule.field === '' ? [['has', say('contains')], ['not', say('does not contain')]] : operators[kindOf(rule)]);
     const blank = () => {
       const [first] = schema.filters;
       return { field: first?.name || '', way: first ? firstWay[first.type] : 'has', value: '', values: [] };
@@ -1863,7 +1911,7 @@
     if (!groups[0].length) groups = [[blank()]];
     const body = el('div', { class: 'dk-build' });
     const preview = el('code', { class: 'dk-dialog__code' });
-    const submit = el('button', { type: 'submit', class: 'dk-button dk-button--main' }, 'Show the rows');
+    const submit = el('button', { type: 'submit', class: 'dk-button dk-button--main' }, say('Show the rows'));
     let turn = 0;
     let timer;
 
@@ -1871,9 +1919,9 @@
       const written = fromGroups(groups);
       turn += 1;
       clearTimeout(timer);
-      preview.textContent = written || 'No rules yet, so every row is shown';
+      preview.textContent = written || say('No rules yet, so every row is shown');
       preview.title = written;
-      submit.textContent = 'Show the rows';
+      submit.textContent = say('Show the rows');
       return written;
     };
 
@@ -1884,7 +1932,7 @@
       if (!schema.counted) return;
       timer = setTimeout(async () => {
         const { count } = await load('count', { filter: written }).catch(() => ({ count: null }));
-        if (mine === turn) submit.textContent = count == null ? 'Show the rows' : `Show ${number.format(count)} ${count === 1 ? 'row' : 'rows'}`;
+        if (mine === turn) submit.textContent = count == null ? say('Show the rows') : sayMany(count, 'Show :count row', 'Show :count rows');
       }, 250);
     };
 
@@ -1903,7 +1951,7 @@
       const kind = kindOf(rule);
       if (['any', 'none'].includes(rule.way)) return el('span', { class: 'dk-build__nothing' });
       if (kind === 'word' || kind === 'text') {
-        return field({ value: rule.value, 'aria-label': 'Value', placeholder: 'Type a word or a phrase', oninput: (event) => { rule.value = event.target.value; write(); }, onchange: show });
+        return field({ value: rule.value, 'aria-label': say('Value'), placeholder: say('Type a word or a phrase'), oninput: (event) => { rule.value = event.target.value; write(); }, onchange: show });
       }
       const filter = filters.get(rule.field);
       if (kind === 'number') {
@@ -1912,9 +1960,9 @@
           type: 'number', step: 'any', value: ends[place] || '', 'aria-label': label, placeholder: label,
           oninput: (event) => { ends[place] = event.target.value; rule.value = ends.join('..'); write(); }, onchange: show,
         }, { before: filter.prefix });
-        if (rule.way !== 'between' && ends.length === 1) return box(0, 'Number');
+        if (rule.way !== 'between' && ends.length === 1) return box(0, say('Number'));
         ends[1] ??= '';
-        return el('div', { class: 'dk-form__pair' }, box(0, 'From'), box(1, 'To'));
+        return el('div', { class: 'dk-form__pair' }, box(0, say('From')), box(1, say('To')));
       }
       const button = el('button', { type: 'button', class: 'dk-select', 'aria-haspopup': 'dialog', onclick: () => openForm({
         filter,
@@ -1930,27 +1978,27 @@
         },
       }, button) });
       const name = () => button.replaceChildren(
-        el('span', { class: rule.value ? '' : 'is-blank' }, rule.value ? valueLabel(filter, rule.value) : kind === 'date' ? 'Pick a date' : `Pick ${filter.label.toLowerCase()}`),
+        el('span', { class: rule.value ? '' : 'is-blank' }, rule.value ? valueLabel(filter, rule.value) : kind === 'date' ? say('Pick a date') : say('Pick :name', { name: inside(filter.label) })),
         el('i', { icon: kind === 'date' ? 'calendar' : 'down' }).firstChild);
       name();
       return button;
     };
 
     const ruleRow = (rule, group, index) => {
-      const fields = [...(schema.searchable ? [['', 'Any text', 'search']] : []), ...schema.filters.map((filter) => [filter.name, filter.label, glyphs[filter.type]])];
+      const fields = [...(schema.searchable ? [['', say('Any text'), 'search']] : []), ...schema.filters.map((filter) => [filter.name, filter.label, glyphs[filter.type]])];
       return el('div', { class: 'dk-rule' },
-        el('span', { class: 'dk-rule__word' }, index ? 'and' : 'Where'),
-        chooser('Field', fields, rule.field, (name) => {
+        el('span', { class: 'dk-rule__word' }, index ? say('and') : say('Where')),
+        chooser(say('Field'), fields, rule.field, (name) => {
           Object.assign(rule, { field: name, way: name === '' ? 'has' : firstWay[filters.get(name).type], value: '', values: [] });
           paint([group, index, 1]);
         }),
-        chooser('Comparison', waysOf(rule), rule.way, (way) => {
+        chooser(say('Comparison'), waysOf(rule), rule.way, (way) => {
           Object.assign(rule, changeWay(rule, way, kindOf(rule)));
           paint([group, index, 2]);
         }),
         valueOf(rule),
         el('button', {
-          type: 'button', class: 'dk-round', 'aria-label': 'Remove this rule', title: 'Remove this rule', icon: 'close',
+          type: 'button', class: 'dk-round', 'aria-label': say('Remove this rule'), title: say('Remove this rule'), icon: 'close',
           onclick: () => {
             group.splice(index, 1);
             if (!group.length && groups.length > 1) groups.splice(groups.indexOf(group), 1);
@@ -1962,16 +2010,16 @@
     const adder = (label, run) => el('button', { type: 'button', class: 'dk-add', icon: 'plus', onclick: run }, label);
     const paint = (focus = null) => {
       body.replaceChildren(...groups.flatMap((group, index) => [
-        index ? el('div', { class: 'dk-build__or' }, el('span', {}, 'or')) : null,
+        index ? el('div', { class: 'dk-build__or' }, el('span', {}, say('or'))) : null,
         el('div', { class: 'dk-build__group' }, group.map((rule, place) => ruleRow(rule, group, place)),
-          adder('Add a rule', () => { group.push(blank()); paint([group, group.length - 1, 1]); })),
-      ]).filter(Boolean), adder('Add another group', () => { groups.push([blank()]); paint([groups.at(-1), 0, 1]); }));
+          adder(say('Add a rule'), () => { group.push(blank()); paint([group, group.length - 1, 1]); })),
+      ]).filter(Boolean), adder(say('Add another group'), () => { groups.push([blank()]); paint([groups.at(-1), 0, 1]); }));
       if (focus) body.querySelectorAll('.dk-build__group')[groups.indexOf(focus[0])]?.querySelectorAll('.dk-rule')[focus[1]]?.children[focus[2]]?.focus();
       show();
     };
     paint();
     openModal({
-      title: 'Advanced filter', text: 'A row is shown when it meets every rule of at least one group.', icon: 'filter', size: 'xl',
+      title: say('Advanced filter'), text: say('A row is shown when it meets every rule of at least one group.'), icon: 'filter', size: 'xl',
       body, extra: preview, submit, onsubmit: () => commit(fromGroups(groups)), onclose: () => clearTimeout(timer),
     });
   }
@@ -2005,12 +2053,12 @@
 
   function openKeys() {
     const keys = [
-      [['/'], 'Search or type a filter'], [['F'], 'Add a filter'], [['Shift', 'F'], 'Open the advanced filter'], [['S'], 'Sort'], [['D'], 'Rows and columns'], [['J'], 'Next row'], [['K'], 'Previous row'],
-      [['Enter'], 'Open the row'], [['X'], 'Select the row'], [['E'], 'Change the first value of the row'], ...(grid().querySelector('[data-dk-open]') ? [[['Shift', 'E'], 'Edit the row']] : []), ...(grid().querySelector('[data-dk-new]') ? [[['N'], 'Create a new row']] : []),
-      [['←', '→'], 'Previous or next page'], [[/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl', 'K'], 'Search everything or go to a page'], [['Esc'], 'Close or clear'],
+      [['/'], say('Search or type a filter')], [['F'], say('Add a filter')], [['Shift', 'F'], say('Open the advanced filter')], [['S'], say('Sort')], [['D'], say('Rows and columns')], [['J'], say('Next row')], [['K'], say('Previous row')],
+      [['Enter'], say('Open the row')], [['X'], say('Select the row')], [['E'], say('Change the first value of the row')], ...(grid().querySelector('[data-dk-open]') ? [[['Shift', 'E'], say('Edit the row')]] : []), ...(grid().querySelector('[data-dk-new]') ? [[['N'], say('Create a new row')]] : []),
+      [['←', '→'], say('Previous or next page')], [[/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl', 'K'], say('Search everything or go to a page')], [['Esc'], say('Close or clear')],
     ];
     openModal({
-      title: 'Keyboard shortcuts', icon: 'keyboard',
+      title: say('Keyboard shortcuts'), icon: 'keyboard',
       body: el('dl', { class: 'dk-keys' }, keys.flatMap(([names, label]) => [el('dt', {}, label), el('dd', {}, names.map((name) => el('kbd', {}, name)))])),
     });
   }
@@ -2084,8 +2132,8 @@
       k: () => focusRow(-1),
       ArrowDown: () => focusRow(1),
       ArrowUp: () => focusRow(-1),
-      ArrowLeft: () => part('previous').click(),
-      ArrowRight: () => part('next').click(),
+      ArrowLeft: () => part(isMirrored ? 'next' : 'previous').click(),
+      ArrowRight: () => part(isMirrored ? 'previous' : 'next').click(),
       x: () => row && toggleRow(row.dataset.key),
       n: () => grid().querySelector('[data-dk-new]')?.click(),
       E: () => row?.querySelector('[data-dk-open]')?.click(),
@@ -2138,7 +2186,7 @@
     else if (hit('[data-dk-keys]')) openKeys();
     else if ((target = hit('[data-dk-columns]'))) openColumns(target);
     else if (hit('[data-dk-save]')) {
-      ask({ title: 'Save this view', text: 'It becomes a tab that only you see. To share it, copy the address of the page.', icon: 'bookmark', button: 'Save view', field: 'Name' })
+      ask({ title: say('Save this view'), text: say('It becomes a tab that only you see. To share it, copy the address of the page.'), icon: 'bookmark', button: say('Save view'), field: say('Name') })
         .then((name) => name && call('saveView', name));
     } else if ((target = hit('[data-dk-menu]'))) openActions(target);
     else if ((target = hit('[data-dk-timeline]'))) openHistory(target.closest('[data-key]').dataset.key);
@@ -2290,7 +2338,7 @@
     if (!tab.hasAttribute('aria-current')) openRelated(tab);
   });
 
-  window.Desk = { store, el, icons, schema: page, memory, toast, copyText, ask, load, openPop, closePop, openModal, topDialog, monthView, dayOf, dayText, post, sendFile, renewToken };
+  window.Desk = { say, sayMany, inside, listed, number, dateWords, isMirrored, store, el, icons, schema: page, memory, toast, copyText, ask, load, openPop, closePop, openModal, topDialog, monthView, dayOf, dayText, post, sendFile, renewToken };
 
   if (!grid()) return;
   refresh();

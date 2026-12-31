@@ -11,6 +11,7 @@ use Doppar\Desk\Support\ChangesRecords;
 use Doppar\Desk\Support\Like;
 use Doppar\Desk\Support\Table;
 use Doppar\Desk\Support\Text;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
 use Phaseolies\Support\Facades\Storage;
@@ -378,7 +379,7 @@ class MediaLibrary
 
         try {
             if (!$this->follow($this->resource(), $media, $media->save(...))) {
-                throw new \RuntimeException('The file could not be added.');
+                throw new \RuntimeException(Words::of('The file could not be added.'));
             }
         } catch (\Throwable $exception) {
             Storage::disk($disk)->delete(array_values(array_filter([$path, $media->thumb])));

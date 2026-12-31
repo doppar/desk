@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Form\Fields;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Database\Entity\Model;
 
 class ColorField extends PickerField
@@ -64,7 +65,7 @@ class ColorField extends PickerField
     {
         $color = $this->line($value);
 
-        return $color === '' || preg_match('/^#[0-9a-f]{6}$/D', $color) === 1 ? null : 'Write a color such as #8486ff.';
+        return $color === '' || preg_match('/^#[0-9a-f]{6}$/D', $color) === 1 ? null : Words::of('Write a color such as #8486ff.');
     }
 
     /**

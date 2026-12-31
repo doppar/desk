@@ -2,6 +2,8 @@
 
 namespace Doppar\Desk\Http;
 
+use Doppar\Desk\Support\Languages;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Http\Response;
 
 class AssetController
@@ -30,15 +32,30 @@ class AssetController
      */
     public function show(string $file): Response
     {
-        if (!isset(self::FILES[$file])) {
-            abort(404, 'File not found.');
+        $language = preg_match('/^words-([A-Za-z0-9-]+)\.js$/', $file, $match) === 1 ? $match[1] : null;
+
+        if ($language === null ? !isset(self::FILES[$file]) : !isset(app(Languages::class)->offered()[$language])) {
+            abort(404, Words::of('File not found.'));
         }
 
-        return new Response((string) file_get_contents(self::path($file)), 200, [
-            'Content-Type' => self::FILES[$file],
+        return new Response($language === null ? (string) file_get_contents(self::path($file)) : self::words($language), 200, [
+            'Content-Type' => self::FILES[$file] ?? self::FILES['desk.js'],
             'Cache-Control' => 'private, max-age=31536000, immutable',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    /**
+     * Write the script with the translations that the other scripts use
+     *
+     * @param string $language
+     * @return string
+     */
+    public static function words(string $language): string
+    {
+        $words = (object) app(Languages::class)->scripts($language);
+
+        return 'window.DeskWords = ' . json_encode($words, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . ";\n";
     }
 
     /**

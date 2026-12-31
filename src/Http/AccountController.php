@@ -8,6 +8,7 @@ use Doppar\Desk\Account\Feature;
 use Doppar\Desk\Account\TwoFactor;
 use Doppar\Desk\History\Recorder;
 use Doppar\Desk\Resource;
+use Doppar\Desk\Support\Words;
 use Phaseolies\Auth\Authable;
 use Phaseolies\Http\Exceptions\HttpException;
 use Phaseolies\Http\Request;
@@ -28,17 +29,17 @@ class AccountController extends Controller
         $twoFactor = new TwoFactor($user);
 
         return $this->page('desk::account', [
-            'title' => 'Settings',
+            'title' => Words::of('Settings'),
             'schema' => ['url' => $this->desk->url('account'), 'email' => (string) $user->email],
             'profileFields' => [
-                ['name' => 'name', 'label' => 'Name', 'type' => 'text', 'complete' => 'name', 'value' => (string) $user->name],
-                ['name' => 'email', 'label' => 'Email address', 'type' => 'email', 'complete' => 'email', 'value' => (string) $user->email],
-                ['name' => 'current_password', 'label' => 'Current password', 'type' => 'password', 'complete' => 'current-password', 'help' => 'Needed to change your email address.', 'isHidden' => true],
+                ['name' => 'name', 'label' => Words::of('Name'), 'type' => 'text', 'complete' => 'name', 'value' => (string) $user->name],
+                ['name' => 'email', 'label' => Words::of('Email address'), 'type' => 'email', 'complete' => 'email', 'value' => (string) $user->email],
+                ['name' => 'current_password', 'label' => Words::of('Current password'), 'type' => 'password', 'complete' => 'current-password', 'help' => Words::of('Needed to change your email address.'), 'isHidden' => true],
             ],
             'passwordFields' => [
-                ['name' => 'current_password', 'label' => 'Current password', 'type' => 'password', 'complete' => 'current-password'],
-                ['name' => 'password', 'label' => 'New password', 'type' => 'password', 'complete' => 'new-password', 'help' => 'Use at least 8 characters.'],
-                ['name' => 'password_confirmation', 'label' => 'New password again', 'type' => 'password', 'complete' => 'new-password'],
+                ['name' => 'current_password', 'label' => Words::of('Current password'), 'type' => 'password', 'complete' => 'current-password'],
+                ['name' => 'password', 'label' => Words::of('New password'), 'type' => 'password', 'complete' => 'new-password', 'help' => Words::of('Use at least 8 characters.')],
+                ['name' => 'password_confirmation', 'label' => Words::of('New password again'), 'type' => 'password', 'complete' => 'new-password'],
             ],
             'twoFactor' => ['isAvailable' => $twoFactor->isAvailable(), 'isOn' => $twoFactor->isOn(), 'left' => $twoFactor->isOn() ? $twoFactor->codesLeft() : 0],
             'devices' => Devices::all(),
@@ -58,7 +59,7 @@ class AccountController extends Controller
         return $this->attemptTo(function () use ($user, $request): array {
             $this->follow($user, fn() => (new Account($user))->updateProfile($this->input($request)));
 
-            return ['message' => 'Your profile is saved.', 'url' => $this->desk->url('account')];
+            return ['message' => Words::of('Your profile is saved.'), 'url' => $this->desk->url('account')];
         });
     }
 
@@ -75,7 +76,7 @@ class AccountController extends Controller
         return $this->attemptTo(function () use ($user, $request): array {
             $this->follow($user, fn() => (new Account($user))->updatePassword($this->input($request)));
 
-            return ['message' => 'Your password is changed. Your other devices are logged out.', 'url' => $this->desk->url('account')];
+            return ['message' => Words::of('Your password is changed. Your other devices are logged out.'), 'url' => $this->desk->url('account')];
         });
     }
 
@@ -92,7 +93,7 @@ class AccountController extends Controller
         return $this->attemptTo(function () use ($user, $request): array {
             (new Account($user))->logoutOtherDevices($this->input($request)['password'] ?? null);
 
-            return ['message' => 'Your other devices are logged out.', 'url' => $this->desk->url('account')];
+            return ['message' => Words::of('Your other devices are logged out.'), 'url' => $this->desk->url('account')];
         });
     }
 
@@ -109,7 +110,7 @@ class AccountController extends Controller
         $input = $this->input($request);
 
         if (!$twoFactor->isAvailable() || !in_array($step, ['start', 'confirm', 'codes', 'disable'], true)) {
-            abort(404, 'This page does not exist.');
+            abort(404, Words::of('This page does not exist.'));
         }
 
         return $this->attemptTo(function () use ($twoFactor, $step, $input): array {
@@ -133,7 +134,7 @@ class AccountController extends Controller
     {
         $twoFactor->disable($password);
 
-        return ['message' => 'Two-factor authentication is off.', 'url' => $this->desk->url('account')];
+        return ['message' => Words::of('Two-factor authentication is off.'), 'url' => $this->desk->url('account')];
     }
 
     /**
@@ -164,6 +165,6 @@ class AccountController extends Controller
             return $user;
         }
 
-        throw new HttpException(404, 'This page does not exist.');
+        throw new HttpException(404, Words::of('This page does not exist.'));
     }
 }

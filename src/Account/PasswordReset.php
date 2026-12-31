@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Account;
 
+use Doppar\Desk\Support\Words;
 use Phaseolies\Auth\Authable;
 use Phaseolies\Cache\RateLimiter;
 use Phaseolies\Support\Facades\Hash;
@@ -32,7 +33,7 @@ final class PasswordReset
             }
         });
 
-        return 'If there is an account with this email address, we have sent a link to choose a new password. It works for one hour.';
+        return Words::of('If there is an account with this email address, we have sent a link to choose a new password. It works for one hour.');
     }
 
     /**
@@ -67,7 +68,7 @@ final class PasswordReset
         $user = self::user($id, $expires, $signature);
 
         if ($user === null) {
-            throw new InvalidInput(['password' => 'This link does not work any more. Ask for a new one.']);
+            throw new InvalidInput(['password' => Words::of('This link does not work any more. Ask for a new one.')]);
         }
 
         $changes = [$user->getAuthPasswordName() => Hash::make($password)];
@@ -90,11 +91,11 @@ final class PasswordReset
     {
         LinkMail::deliver(
             $user,
-            'Choose a new password for ' . config('app.name'),
-            'Someone asked for a new password for your account.',
-            'Choose new password',
+            Words::of('Choose a new password for :site', ['site' => (string) config('app.name')]),
+            Words::of('Someone asked for a new password for your account.'),
+            Words::of('Choose new password'),
             SignedLink::make(self::PAGE, $user, (string) $user->getAuthPassword(), self::MINUTES),
-            'This link works for one hour. If it was not you, ignore this email: nothing changes.',
+            Words::of('This link works for one hour. If it was not you, ignore this email: nothing changes.'),
         );
     }
 

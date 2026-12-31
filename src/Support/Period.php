@@ -64,6 +64,45 @@ final readonly class Period
     }
 
     /**
+     * Get the name people see of a written period
+     *
+     * @param string $text
+     * @return string
+     */
+    public static function label(string $text): string
+    {
+        $text = strtolower(trim($text));
+
+        if (preg_match('/^(last|next)-(\d{1,4})-(day|week|month|year)s?$/', $text, $match) === 1) {
+            $count = (int) $match[2];
+
+            return match ("{$match[1]} {$match[3]}") {
+                'last day' => Words::count($count, 'Last :count day', 'Last :count days'),
+                'last week' => Words::count($count, 'Last :count week', 'Last :count weeks'),
+                'last month' => Words::count($count, 'Last :count month', 'Last :count months'),
+                'last year' => Words::count($count, 'Last :count year', 'Last :count years'),
+                'next day' => Words::count($count, 'Next :count day', 'Next :count days'),
+                'next week' => Words::count($count, 'Next :count week', 'Next :count weeks'),
+                'next month' => Words::count($count, 'Next :count month', 'Next :count months'),
+                default => Words::count($count, 'Next :count year', 'Next :count years'),
+            };
+        }
+
+        return match ($text) {
+            'today' => Words::of('Today'),
+            'yesterday' => Words::of('Yesterday'),
+            'tomorrow' => Words::of('Tomorrow'),
+            'this-week' => Words::of('This week'),
+            'last-week' => Words::of('Last week'),
+            'this-month' => Words::of('This month'),
+            'last-month' => Words::of('Last month'),
+            'this-year' => Words::of('This year'),
+            'last-year' => Words::of('Last year'),
+            default => Text::headline($text),
+        };
+    }
+
+    /**
      * Get the period before a written one, just as long as the part of that one that has passed
      *
      * @param string $text

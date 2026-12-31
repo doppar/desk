@@ -2,6 +2,7 @@
 
 namespace Doppar\Desk\Sheets;
 
+use Doppar\Desk\Support\Words;
 use Generator;
 use InvalidArgumentException;
 use SimpleXMLElement;
@@ -31,7 +32,7 @@ final class SheetReader
 
         yield from match (true) {
             str_starts_with($start, "PK\x03\x04") => self::xlsx($path),
-            str_starts_with($start, "\xD0\xCF\x11\xE0") => throw new InvalidArgumentException('This is an old Excel file. Save it as .xlsx or CSV first.'),
+            str_starts_with($start, "\xD0\xCF\x11\xE0") => throw new InvalidArgumentException(Words::of('This is an old Excel file. Save it as .xlsx or CSV first.')),
             default => self::csv($path, $start),
         };
     }
@@ -52,13 +53,13 @@ final class SheetReader
         };
 
         if ($wide === null && str_contains($start, "\0")) {
-            throw new InvalidArgumentException('Choose a CSV or Excel file.');
+            throw new InvalidArgumentException(Words::of('Choose a CSV or Excel file.'));
         }
 
         $stream = $wide === null ? fopen($path, 'rb') : self::narrow($path, $wide);
 
         if ($stream === false) {
-            throw new InvalidArgumentException('This file could not be read.');
+            throw new InvalidArgumentException(Words::of('This file could not be read.'));
         }
 
         if (fread($stream, 3) !== "\xEF\xBB\xBF") {
@@ -141,13 +142,13 @@ final class SheetReader
     private static function xlsx(string $path): Generator
     {
         if (!class_exists(ZipArchive::class) || !class_exists(XMLReader::class)) {
-            throw new InvalidArgumentException('This server cannot read Excel files. Save the file as CSV first.');
+            throw new InvalidArgumentException(Words::of('This server cannot read Excel files. Save the file as CSV first.'));
         }
 
         $zip = new ZipArchive();
 
         if ($zip->open($path, ZipArchive::RDONLY) !== true) {
-            throw new InvalidArgumentException('This file could not be read. It may be damaged.');
+            throw new InvalidArgumentException(Words::of('This file could not be read. It may be damaged.'));
         }
 
         try {
@@ -215,7 +216,7 @@ final class SheetReader
         $sheet = $book?->sheets->sheet[0] ?? null;
 
         if ($book === null || $sheet === null) {
-            throw new InvalidArgumentException('This file has no sheet to read.');
+            throw new InvalidArgumentException(Words::of('This file has no sheet to read.'));
         }
 
         $id = (string) ($sheet->attributes(self::LINKS)['id'] ?? '');
@@ -383,7 +384,7 @@ final class SheetReader
     private static function limit(ZipArchive $zip, string $name, int $size): void
     {
         if (($zip->statName($name)['size'] ?? 0) > $size) {
-            throw new InvalidArgumentException('This Excel file is too large. Save it as CSV first.');
+            throw new InvalidArgumentException(Words::of('This Excel file is too large. Save it as CSV first.'));
         }
     }
 
@@ -399,7 +400,7 @@ final class SheetReader
         $reader = new XMLReader();
 
         if (!@$reader->open("zip://{$path}#{$name}", null, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
-            throw new InvalidArgumentException('This file could not be read. It may be damaged.');
+            throw new InvalidArgumentException(Words::of('This file could not be read. It may be damaged.'));
         }
 
         return $reader;

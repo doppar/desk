@@ -6,6 +6,7 @@ use Doppar\Desk\DeskManager;
 use Doppar\Desk\Page;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Widgets\Board;
+use Doppar\Desk\Support\Words;
 
 final class Catalogue
 {
@@ -36,14 +37,14 @@ final class Catalogue
             <=> [$groups[$b->group() ?? ''] ?? count($groups), $b->group() ?? '', $b->order(), $b->label()]);
 
         $widgets = $this->desk->board()->abilities();
-        $dashboard = $widgets === [] ? [] : [['slug' => Board::SLUG, 'label' => 'Dashboard', 'icon' => 'grid', 'group' => '', 'abilities' => $widgets]];
+        $dashboard = $widgets === [] ? [] : [['slug' => Board::SLUG, 'label' => Words::of('Dashboard'), 'icon' => 'grid', 'group' => '', 'abilities' => $widgets]];
 
         return $this->entries = [...$dashboard, ...array_map(static fn(Resource|Page $resource): array => [
             'slug' => $resource->slug(),
             'label' => $resource->label(),
             'icon' => $resource->icon(),
             'group' => $resource->group() ?? '',
-            'abilities' => ['view' => 'View'] + $resource->abilities(),
+            'abilities' => ['view' => Words::of('View')] + $resource->abilities(),
         ], $resources)];
     }
 
