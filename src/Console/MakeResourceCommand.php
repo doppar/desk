@@ -2,8 +2,13 @@
 
 namespace Doppar\Desk\Console;
 
+use Doppar\Desk\DeskManager;
+use Doppar\Desk\Generator\Planner;
+use Doppar\Desk\Generator\ResourceWriter;
+use Doppar\Desk\Generator\SchemaReader;
+use Doppar\Desk\Resource;
+use PDO;
 use Phaseolies\Console\Schedule\Command;
-use Phaseolies\Database\Database;
 use Phaseolies\Database\Entity\Model;
 
 class MakeResourceCommand extends Command
@@ -55,8 +60,11 @@ class MakeResourceCommand extends Command
             }
 
             $model = new $class();
-            $columns = array_values((new Database($model->getConnectionName()))->getTableColumns($model->getTable()));
-            file_put_contents($file, (new ResourceWriter())->write($model, $columns));
+            $pdo = $model->getConnection();
+            $driver = (string) $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            $resources = array_map(static fn(Resource $resource): string => $resource->entity(), array_values(app(DeskManager::class)->all()));
+            $planner = new Planner((new SchemaReader($pdo))->tables(), driver: $driver);
+            file_put_contents($file, (new ResourceWriter())->write($planner->existing($model), [...$resources, $class]));
 
             $this->displaySuccess('Resource created successfully');
             $this->line('<fg=yellow>File:</> <fg=white>' . $this->relativePath($file) . '</>');
