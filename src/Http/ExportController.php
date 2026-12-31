@@ -49,8 +49,7 @@ class ExportController extends Controller
             $chosen += isset($columns[$name]) ? [$name => $columns[$name]] : [];
         }
 
-        $sort = $this->sent($request, 'sort');
-        $sort = ($columns[ltrim($sort, '-')] ?? null)?->isSortable() ? $sort : $grid->getSort();
+        $sort = $query->order($this->sent($request, 'sort'));
         $picked = array_filter(explode(',', $this->sent($request, 'keys')), static fn(string $key): bool => $key !== '');
         $isExcel = $this->sent($request, 'format') === 'xlsx' && XlsxWriter::isAvailable();
         set_time_limit(0);

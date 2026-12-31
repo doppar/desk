@@ -44,6 +44,7 @@ class ProjectResource extends Resource
                 NumberColumn::make('budget')->sum()->filterable(),
             ])
             ->reorderable('position')
+            ->searchByMeaning(['name', 'company.name', 'country.name', 'owner.name', 'parent.name', 'partners.name'])
             ->actions([DeleteAction::make()]);
     }
 

@@ -109,6 +109,30 @@ final class Boundary
     }
 
     /**
+     * Determine if a related row may be named beside a row, whichever company is open
+     *
+     * @param Model $record
+     * @param Model $related
+     * @return bool
+     */
+    public function agree(Model $record, Model $related): bool
+    {
+        if (!$this->teams->isOn() || is_a($record, (string) $this->teams->entity()) || $this->isPerson($related)) {
+            return true;
+        }
+
+        $isKept = $related instanceof Media || $related instanceof Invitation || $related instanceof Change;
+
+        if (!$isKept && !is_a($related, (string) $this->teams->entity()) && !$this->hasPath($related, null)) {
+            return true;
+        }
+
+        $owner = $this->ownerOf($related);
+
+        return $owner !== null && $owner === $this->ownerOf($record);
+    }
+
+    /**
      * Put a row in the company that is open, or refuse one that belongs to no company or to another one
      *
      * @param Model $record
@@ -330,6 +354,47 @@ final class Boundary
         $above = $step['related']->newQuery()->withoutSoftDeleteScope()->where($step['key'], $value);
 
         return $this->follow($above, $rest)->exists();
+    }
+
+    /**
+     * Get the key of the company that a row belongs to, or nothing when it has none
+     *
+     * @param Model $record
+     * @return string|null
+     */
+    private function ownerOf(Model $record): ?string
+    {
+        if (is_a($record, (string) $this->teams->entity())) {
+            return (string) $record->getKey();
+        }
+
+        if ($record instanceof Media || $record instanceof Invitation || $record instanceof Change) {
+            return $record->getAttributes()['team_id'] ?? null;
+        }
+
+        if (!$this->hasPath($record, null)) {
+            return null;
+        }
+
+        foreach (explode('.', $this->pathOf($record, null)) as $relation) {
+            $step = $this->step(new $record(), $relation);
+            $value = $record->getAttributes()[$step['column']] ?? null;
+            $isLast = is_a($step['related'], (string) $this->teams->entity());
+
+            if ($value === null || ($isLast && $step['key'] === $step['related']->getKeyName())) {
+                return $value === null ? null : (string) $value;
+            }
+
+            $above = $step['related']->newQuery()->withoutSoftDeleteScope()->where($step['key'], $value)->first();
+
+            if (!$above instanceof Model) {
+                return null;
+            }
+
+            $record = $above;
+        }
+
+        return (string) $record->getKey();
     }
 
     /**

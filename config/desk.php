@@ -268,6 +268,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Search By Meaning
+    |--------------------------------------------------------------------------
+    |
+    | A grid with searchByMeaning() finds rows by what they are about, with
+    | Doppar Embeds on your own server. "model" is the name of a local model,
+    | or null for the usual one, which knows English best. "closeness" is how
+    | close a row has to be at least, from 0 to 1. Run "php pool desk:learn"
+    | after you change the model.
+    |
+    */
+
+    'meaning' => [
+        'model' => env('DESK_MEANING_MODEL'),
+        'closeness' => 0.2,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Selection Limit
     |--------------------------------------------------------------------------
     |

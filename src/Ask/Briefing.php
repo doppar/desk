@@ -89,6 +89,7 @@ final readonly class Briefing
             'number' => 'a number',
             'date' => 'a date',
             'relation' => 'a name, written as in the question',
+            'meaning' => 'what a row is about in a few words, such as "gift for a child", when no other filter says it',
             default => 'text that it contains, start* for its beginning, or =text for exactly this text',
         };
     }
