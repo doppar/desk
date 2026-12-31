@@ -1440,9 +1440,11 @@ td.dk-align-end > .dk-edit { inset-inline-end: auto; inset-inline-start: 4px; }
 
 .dk-sheet .dk-record.dk-own.dk-own--wide { max-width: 1480px; }
 .dk-own.dk-own--wide:has(~ *) { padding-bottom: 20px; }
+.dk-own.dk-own--wide:has(> .dk-record__head:last-child):has(~ .dk-own__grids) { padding-bottom: 0; }
 .dk-own--wide .dk-record__body { max-width: 1116px; }
 .dk-own--wide .dk-record__body:not(:has(.dk-record__aside .dk-section)) { max-width: 800px; }
 .dk-own .dk-widgets { margin: 6px 0 20px; }
+.dk-own > .dk-record__head { align-items: center; }
 .dk-own__about { margin-top: 2px; color: var(--subtle); }
 .dk-own__buttons { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .dk-own__buttons:not(:has(*)) { display: none; }
@@ -1453,7 +1455,12 @@ td.dk-align-end > .dk-edit { inset-inline-end: auto; inset-inline-start: 4px; }
 .dk-own__view:last-child { padding-bottom: 64px; }
 .dk-own__grids { max-width: 1480px; }
 
-.dk-related__head { display: flex; align-items: center; gap: 8px; margin-block: 0 8px; margin-inline: -4px 0; }
+.dk-related__head { display: flex; align-items: center; gap: 0; margin-block: 0 8px; margin-inline: -4px 0; }
+.dk-related__head .dk-tabs { flex: 0 1 auto; padding-inline-end: 10px; mask-image: linear-gradient(calc(90deg * var(--way)), #000 calc(100% - 10px), transparent); }
+.dk-related__head:has(.dk-own__buttons) { margin-bottom: 16px; }
+.dk-related__head .dk-own__buttons { flex-wrap: nowrap; margin-inline-start: 12px; }
+.dk-related__head .dk-round { flex: none; width: 32px; height: 32px; }
+.dk-related__head .dk-round .dk-icon { width: 15px; height: 15px; }
 .dk-related__head .dk-tab .dk-icon { width: 15px; height: 15px; }
 .dk-related__body { transition: opacity .12s; }
 .dk-related__body.is-loading { opacity: .5; pointer-events: none; }
@@ -1648,6 +1655,9 @@ a.dk-widget__value:focus-visible::after { box-shadow: var(--halo-in); }
   .dk-heading { margin-bottom: 18px; }
   .dk-button--slim { width: 38px; padding: 0; }
   .dk-button--slim span { display: none; }
+  .dk-related__head { flex-wrap: wrap; }
+  .dk-related__head .dk-tabs { flex-basis: auto; max-width: calc(100% - 32px); }
+  .dk-related__head .dk-own__buttons { flex: 1 0 100%; flex-wrap: wrap; justify-content: flex-start; order: -1; margin-inline: 4px 0; margin-bottom: 12px; }
   .dk-related { padding: 0 16px 96px; }
   .dk-own__view { padding: 0 16px 20px; }
   .dk-own__view:last-child { padding-bottom: 96px; }
