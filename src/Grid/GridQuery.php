@@ -87,6 +87,7 @@ final class GridQuery
 
         $rows = array_values($query->limit($perPage + 1)->offset(($page - 1) * $perPage)->get()->all());
         app(Roles::class)->load($rows);
+        $this->resource->prepare($rows);
 
         return $rows;
     }
@@ -133,6 +134,7 @@ final class GridQuery
 
         $rows = array_values(array_filter($rows));
         app(Roles::class)->load($rows);
+        $this->resource->prepare($rows);
 
         return $rows;
     }

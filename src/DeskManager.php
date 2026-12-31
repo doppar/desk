@@ -6,6 +6,8 @@ use Doppar\Desk\Account\UserResource;
 use Doppar\Desk\Account\Users;
 use Doppar\Desk\Deleted\DeletedResource;
 use Doppar\Desk\Grid\GridQuery;
+use Doppar\Desk\History\ActivityResource;
+use Doppar\Desk\History\ChangeLog;
 use Doppar\Desk\Media\MediaResource;
 use Doppar\Desk\Query\Related;
 use Doppar\Desk\Related\RelatedGrid;
@@ -291,6 +293,7 @@ class DeskManager
             $this->addUsers();
             $this->addRoles();
             $this->addMedia();
+            $this->addActivity();
         }
 
         return $this->resources;
@@ -334,7 +337,7 @@ class DeskManager
      */
     public function isOwn(Resource $resource): bool
     {
-        return !in_array($resource::class, [UserResource::class, RoleResource::class, MediaResource::class], true);
+        return !in_array($resource::class, [UserResource::class, RoleResource::class, MediaResource::class, ActivityResource::class], true);
     }
 
     /**
@@ -376,6 +379,20 @@ class DeskManager
 
         if (config('desk.media', true) && !$hasOwn) {
             $this->resources['media'] ??= new MediaResource();
+        }
+    }
+
+    /**
+     * Add the page with all changes, unless the panel keeps no history or the application has its own page for it
+     *
+     * @return void
+     */
+    protected function addActivity(): void
+    {
+        $hasOwn = array_any($this->resources, static fn(Resource $resource): bool => $resource instanceof ActivityResource);
+
+        if (app(ChangeLog::class)->isOn() && !$hasOwn) {
+            $this->resources['activity'] ??= new ActivityResource();
         }
     }
 

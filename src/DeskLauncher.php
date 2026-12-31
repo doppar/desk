@@ -7,12 +7,14 @@ use Doppar\Desk\Account\Users;
 use Doppar\Desk\Console\MakeAdministratorCommand;
 use Doppar\Desk\Console\MakeDashboardCommand;
 use Doppar\Desk\Console\MakeResourceCommand;
+use Doppar\Desk\History\ChangeLog;
 use Doppar\Desk\Http\AccountController;
 use Doppar\Desk\Http\AssetController;
 use Doppar\Desk\Http\ExportController;
 use Doppar\Desk\Http\GridController;
 use Doppar\Desk\Http\GuestController;
 use Doppar\Desk\Http\ImportController;
+use Doppar\Desk\Http\HistoryController;
 use Doppar\Desk\Http\InboxController;
 use Doppar\Desk\Http\MediaController;
 use Doppar\Desk\Http\PageController;
@@ -40,6 +42,7 @@ class DeskLauncher extends ServiceLauncher
         $this->mergeConfig(__DIR__ . '/../config/desk.php', 'desk');
 
         $this->app->singleton(Roles::class, static fn(): Roles => new Roles());
+        $this->app->singleton(ChangeLog::class, static fn(): ChangeLog => new ChangeLog());
         $this->app->singleton(ViewStore::class, static fn(): ViewStore => new ViewStore());
         $this->app->bind(Access::class, static function (): Access {
             /** @var Authorizer $guard */
@@ -166,6 +169,8 @@ class DeskLauncher extends ServiceLauncher
             ['post', '/{resource}/record/{key}', [RecordController::class, 'update']],
             ['get', '/{resource}/record/{key}/file', [RecordController::class, 'file']],
             ['post', '/{resource}/record/{key}/run', [RecordController::class, 'run']],
+            ['get', '/{resource}/record/{key}/history', [HistoryController::class, 'show']],
+            ['post', '/{resource}/record/{key}/undo', [HistoryController::class, 'undo']],
         ];
 
         $this->addRoutes($path, $routes, $middleware);

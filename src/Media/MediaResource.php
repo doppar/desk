@@ -5,6 +5,7 @@ namespace Doppar\Desk\Media;
 use Doppar\Desk\Files\FileType;
 use Doppar\Desk\Form\Fields\FileField;
 use Doppar\Desk\Grid\Grid;
+use Doppar\Desk\History\History;
 use Doppar\Desk\Resource;
 
 class MediaResource extends Resource
@@ -56,7 +57,18 @@ class MediaResource extends Resource
      */
     public function abilities(): array
     {
-        return ['create' => 'Create', 'update' => 'Edit', 'delete' => 'Delete'];
+        return ['create' => 'Create', 'update' => 'Edit', 'delete' => 'Delete'] + $this->historyAbilities();
+    }
+
+    /**
+     * Describe what is kept of the changes that people make
+     *
+     * @param History $history
+     * @return History
+     */
+    public function history(History $history): History
+    {
+        return $history->undoable(false)->also(['name' => 'Name', 'alt' => 'Description', 'folder' => 'Folder']);
     }
 
     /**

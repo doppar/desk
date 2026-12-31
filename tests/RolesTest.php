@@ -86,7 +86,7 @@ class RolesTest extends TestCase
         $this->actor = $this->person('root');
         $this->assertTrue($this->may('articles', 'delete'));
         $this->assertTrue($this->may('roles', 'create'));
-        $this->assertSame(['articles', 'users', 'roles', 'media'], array_keys($this->desk()->visible()));
+        $this->assertSame(['articles', 'users', 'roles', 'activity', 'media'], array_keys($this->desk()->visible()));
     }
 
     public function test_a_role_allows_what_it_holds_and_no_more(): void
@@ -391,6 +391,43 @@ class RolesTest extends TestCase
         $this->assertFalse($this->roles()->isActive());
         $this->assertNull($this->desk()->roles());
         $this->assertTrue($this->may('articles', 'delete'));
+    }
+
+    public function test_roles_and_the_people_who_get_them_have_a_history(): void
+    {
+        $this->roles()->promote($this->actor);
+        $editor = $this->role('Editor', ['articles.view']);
+        $bob = $this->person('bob');
+        $save = function (string $resource, Model $record, array $input): void {
+            $source = $this->desk()->find($resource);
+            (new FormWriter($source->getForm(), resource: $source))->save($record, $input);
+        };
+
+        $save('users', $bob, ['roles' => [(string) $editor->id]]);
+        $save('users', $this->person('bob'), ['roles' => []]);
+        $save('roles', $editor, ['permissions' => ['articles.view', 'articles.history']]);
+
+        $this->assertSame([
+            ['updated', '', ['roles' => ['from' => [], 'to' => [(string) $editor->id]]]],
+            ['updated', '', ['roles' => ['from' => [(string) $editor->id], 'to' => []]]],
+        ], $this->changesOf('users', $bob->id));
+        $this->assertSame([
+            ['updated', '', ['permissions' => ['from' => ['articles.view'], 'to' => ['articles.view', 'articles.history']]]],
+        ], $this->changesOf('roles', $editor->id));
+    }
+
+    public function test_a_role_has_to_allow_the_history(): void
+    {
+        $this->hire('bob', 'Editor', ['articles.view', 'articles.update']);
+        $this->hire('eve', 'Auditor', ['articles.view', 'articles.history', 'activity.view']);
+
+        $this->actor = $this->person('bob');
+        $this->assertFalse($this->may('articles', 'history', $this->article()));
+        $this->assertFalse($this->may('activity', 'view'));
+        $this->actor = $this->person('eve');
+        $this->assertTrue($this->may('articles', 'history', $this->article()));
+        $this->assertFalse($this->may('articles', 'undo', $this->article()));
+        $this->assertTrue($this->may('activity', 'view'));
     }
 
     public function test_the_panel_works_without_the_tables(): void

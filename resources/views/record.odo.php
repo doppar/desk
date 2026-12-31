@@ -13,6 +13,9 @@
                 #if ($fields !== [])
                     <span class="dk-record__state" data-dk-state role="status"></span>
                 #endif
+                #if ($schema['history'])
+                    <button type="button" class="dk-button dk-button--icon" data-dk-history aria-label="History" title="History" aria-haspopup="dialog">[[! \Doppar\Desk\Support\Icon::svg('clock') !]]</button>
+                #endif
                 #if ($source instanceof \Doppar\Desk\Deleted\DeletedResource)
                     #foreach (array_reverse((array) $schema['actions']) as $name => $action)
                         <button type="button" class="dk-button [[ $action['danger'] ? 'dk-button--danger' : 'dk-button--main' ]]" data-dk-do="[[ $name ]]">[[! \Doppar\Desk\Support\Icon::svg($action['icon']) !]]<span>[[ $action['label'] ]]</span></button>

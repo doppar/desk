@@ -96,6 +96,26 @@ final class MediaTest extends TestCase
         }
     }
 
+    public function test_files_have_a_history(): void
+    {
+        $id = $this->send('store', files: $this->image('Summer.png'))[1]['file']['id'];
+        $this->send('update', ['name' => 'Winter.png', 'alt' => 'Snow', 'folder' => ''], id: $id);
+        $this->send('move', ['ids' => [$id], 'folder' => 'Trips']);
+        $this->send('destroy', ['ids' => [$id]]);
+
+        $this->assertSame([
+            ['created', '', []],
+            ['updated', '', ['name' => ['from' => 'Summer.png', 'to' => 'Winter.png'], 'alt' => ['from' => '', 'to' => 'Snow']]],
+            ['updated', 'Move', ['folder' => ['from' => '', 'to' => 'Trips']]],
+            ['deleted', 'Delete', []],
+        ], $this->changesOf('media', $id));
+
+        $id = $this->add('mine.png');
+        $this->assertTrue($this->send('show', id: $id)[1]['can']['history']);
+        $this->guard->define('media.history', static fn(): bool => false);
+        $this->assertFalse($this->send('show', id: $id)[1]['can']['history']);
+    }
+
     public function test_files_that_do_not_fit_are_refused(): void
     {
         foreach ([['<?php echo 1;', 'shell.php'], ['<?php echo 1;', 'picture.png'], ['', 'empty.txt']] as [$content, $name]) {

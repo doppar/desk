@@ -255,4 +255,36 @@ class RepeaterField extends Field
     {
         return false;
     }
+
+    /**
+     * Get the text of a value for the history of a row, with a line for each part of an item
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    public function describe(string|array $value): string
+    {
+        $lines = [];
+
+        foreach (array_values(Json::decode($value)) as $index => $item) {
+            foreach ($this->fields as $name => $field) {
+                $text = $field->describe($field->read($item[$name] ?? ''));
+                $lines[] = "{$this->item} " . ($index + 1) . ", {$field->getLabel()}: {$text}";
+            }
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Get what to fill in so that a row has an earlier value again
+     *
+     * @param string|list<string> $value
+     * @param Model $record
+     * @return array<int|string, mixed>
+     */
+    public function revive(string|array $value, Model $record): array
+    {
+        return Json::decode($value);
+    }
 }

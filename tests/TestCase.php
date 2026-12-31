@@ -5,6 +5,8 @@ namespace Doppar\Desk\Tests;
 use Doppar\Authorizer\Authorizer;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Grid\GridQuery;
+use Doppar\Desk\History\Change;
+use Doppar\Desk\History\ChangeLog;
 use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Roles\Roles;
 use Doppar\Desk\Support\Access;
@@ -109,6 +111,7 @@ abstract class TestCase extends BaseTestCase
         $access = new Access($this->guard, app(Roles::class));
         $this->container->instance(Access::class, $access);
         $this->container->instance(ViewStore::class, new ViewStore());
+        $this->container->instance(ChangeLog::class, new ChangeLog());
         $desk = (new DeskManager($access))->resources([ArticleResource::class]);
         $this->container->instance(DeskManager::class, $desk);
         $this->container->instance(MediaLibrary::class, new MediaLibrary($desk, $access));
@@ -132,7 +135,7 @@ abstract class TestCase extends BaseTestCase
 
     protected function createTables(): void
     {
-        foreach (['desk_role_user', 'desk_roles', 'desk_media', 'article_label', 'articles', 'labels', 'authors', 'desk_views'] as $table) {
+        foreach (['desk_role_user', 'desk_roles', 'desk_media', 'desk_changes', 'article_label', 'articles', 'labels', 'authors', 'desk_views'] as $table) {
             $this->pdo->exec("DROP TABLE IF EXISTS {$table}");
         }
 
@@ -163,6 +166,16 @@ abstract class TestCase extends BaseTestCase
         foreach (glob(dirname(__DIR__) . '/database/migrations/*.php') ?: [] as $file) {
             (require $file)->up();
         }
+    }
+
+    /**
+     * @return list<array{0: string, 1: string, 2: array<string, array<string, mixed>>}>
+     */
+    protected function changesOf(string $resource, int|string $key): array
+    {
+        $changes = (new Change())->newQuery()->where('resource', $resource)->where('record_key', (string) $key)->orderBy('id')->get()->all();
+
+        return array_map(static fn(Change $change): array => [$change->event, $change->action, $change->changes()], array_values($changes));
     }
 
     protected function query(string $filter = ''): GridQuery

@@ -150,4 +150,27 @@ class RolesField extends MultiSelectField
     {
         return false;
     }
+
+    /**
+     * Get the text of each part of a value that is a list
+     *
+     * @param list<string> $values
+     * @return list<string>
+     */
+    public function items(array $values): array
+    {
+        return parent::items($this->read($values));
+    }
+
+    /**
+     * Get what to fill in so that a row has an earlier value again, without the roles that are gone
+     *
+     * @param string|list<string> $value
+     * @param Model $record
+     * @return list<string>
+     */
+    public function revive(string|array $value, Model $record): array
+    {
+        return array_values(array_intersect((array) $value, array_map(strval(...), array_keys(app(Roles::class)->all()))));
+    }
 }

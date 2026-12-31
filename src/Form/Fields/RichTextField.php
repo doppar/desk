@@ -304,4 +304,17 @@ class RichTextField extends Field implements TakesFiles
     {
         return preg_match_all(self::TOKEN, $html, $match) > 0 ? array_values(array_unique($match[0])) : [];
     }
+
+    /**
+     * Get the text of a value for the history of a row, with a line for each paragraph
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    public function describe(string|array $value): string
+    {
+        $html = (string) preg_replace(['#<img\b[^>]*>#i', '#<br\s*/?>|</(p|h[1-6]|li|blockquote|pre|tr|div)>#i'], ['[picture]', "$0\n"], $this->line($value));
+
+        return trim((string) preg_replace('/\n{2,}/', "\n", html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+    }
 }

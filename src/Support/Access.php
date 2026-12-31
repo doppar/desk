@@ -177,7 +177,7 @@ class Access
      * @param string $action
      * @return bool
      */
-    protected function needsRecord(Resource $resource, string $action): bool
+    public function needsRecord(Resource $resource, string $action): bool
     {
         $ability = "{$resource->slug()}.{$action}";
 

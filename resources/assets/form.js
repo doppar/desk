@@ -488,6 +488,12 @@ window.Desk.mount = (form, schema, modal = null) => {
   });
   if (find('actions')) find('actions').hidden = Object.keys(schema.actions).length === 0;
 
+  find('history')?.addEventListener('click', () => window.Desk.openHistory({
+    url: schema.submit,
+    isBusy: isDirty,
+    done: (message) => { leave(location.href, message); return false; },
+  }));
+
   form.querySelectorAll('[data-dk-do]').forEach((button) => button.addEventListener('click', () => runAction(button.dataset.dkDo)));
 
   form.addEventListener('click', (event) => {

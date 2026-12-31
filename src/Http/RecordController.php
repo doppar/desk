@@ -75,7 +75,7 @@ class RecordController extends Controller
         $form = $this->creatableForm($source);
 
         return $this->answer(function () use ($request, $source, $form): array {
-            $record = (new FormWriter($form))->save(
+            $record = (new FormWriter($form, resource: $source))->save(
                 $source->newRecord(),
                 $this->body($request)['values'],
                 created: $source instanceof RelatedResource ? $source->link(...) : null
@@ -155,7 +155,7 @@ class RecordController extends Controller
         return $this->answer(function () use ($request, $source, $record): array {
             $body = $this->body($request);
             $form = $source->getForm();
-            (new FormWriter($form))->save($record, $body['values'], $body['versions'], $body['force']);
+            (new FormWriter($form, resource: $source))->save($record, $body['values'], $body['versions'], $body['force']);
             $fresh = $this->find($source, (string) $record->getKey());
 
             if ($fresh === null || !$this->access->allows($source, 'view', $fresh)) {
@@ -376,38 +376,6 @@ class RecordController extends Controller
     }
 
     /**
-     * Find a row with what its page shows
-     *
-     * @param Resource $source
-     * @param string $key
-     * @return Model|null
-     */
-    private function find(Resource $source, string $key): ?Model
-    {
-        $grid = $source->getGrid();
-
-        return (new GridQuery($source, $grid))->find($key, array_values($grid->getDetails()));
-    }
-
-    /**
-     * Find a row that the current user may see
-     *
-     * @param Resource $source
-     * @param string $key
-     * @return Model
-     */
-    private function findOrAbort(Resource $source, string $key): Model
-    {
-        $record = $this->find($source, $key) ?? throw HttpException::fromStatusCode(404, 'Page not found.');
-
-        if (!$this->access->allows($source, 'view', $record)) {
-            abort(403, 'You do not have access to this page.');
-        }
-
-        return $record;
-    }
-
-    /**
      * Get the values of the grid that are not in the form
      *
      * @param Resource $source
@@ -438,6 +406,7 @@ class RecordController extends Controller
             'url' => $this->desk->resourceUrl($source),
             'submit' => $this->desk->recordUrl($source, $record),
             'actions' => $record === null ? (object) [] : $this->questions($source, $record),
+            'history' => $record !== null && $this->hasHistory($source, $record),
         ];
     }
 

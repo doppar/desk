@@ -38,7 +38,7 @@ final class Importer
         private readonly Access $access,
     ) {
         $this->form = $resource->getForm();
-        $this->writer = new FormWriter($this->form, onlySaved: true);
+        $this->writer = new FormWriter($this->form, true, $resource, 'Import');
         $this->mayAdd = $access->allows($resource, 'create');
         $this->mayUpdate = $access->allows($resource, 'update');
     }

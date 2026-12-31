@@ -109,4 +109,15 @@ class SelectField extends Field
     {
         return $this->optionOf($text);
     }
+
+    /**
+     * Get the text of a value for the history of a row
+     *
+     * @param string|list<string> $value
+     * @return string
+     */
+    public function describe(string|array $value): string
+    {
+        return $this->options[$this->line($value)] ?? $this->line($value);
+    }
 }

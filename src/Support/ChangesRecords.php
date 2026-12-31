@@ -6,6 +6,7 @@ use Closure;
 use Doppar\Desk\Deleted\DeletedResource;
 use Doppar\Desk\Form\Fields\TakesFiles;
 use Doppar\Desk\Grid\Actions\Action;
+use Doppar\Desk\History\Recorder;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Roles\Roles;
 use Phaseolies\Database\Database;
@@ -14,6 +15,8 @@ use Phaseolies\Support\Facades\Log;
 
 trait ChangesRecords
 {
+    private ?Recorder $recorder = null;
+
     /**
      * Change a row completely or not at all
      *
@@ -24,6 +27,26 @@ trait ChangesRecords
     protected function atomically(Model $record, Closure $change): mixed
     {
         return (new Database($record->getConnectionName()))->transaction($change);
+    }
+
+    /**
+     * Change a row completely or not at all, and keep the change in the history of the resource
+     *
+     * @param Resource|null $resource
+     * @param Model $record
+     * @param Closure(): mixed $change
+     * @param string $action
+     * @return mixed
+     */
+    protected function follow(?Resource $resource, Model $record, Closure $change, string $action = ''): mixed
+    {
+        if ($resource === null) {
+            return $this->atomically($record, $change);
+        }
+
+        $recorder = $this->recorder ??= app(Recorder::class);
+
+        return $this->atomically($record, static fn(): mixed => $recorder->follow($resource, $record, $change, $action));
     }
 
     /**
@@ -39,13 +62,13 @@ trait ChangesRecords
         $roles = app(Roles::class);
         $wasAdministrator = $roles->isAdministrator($record);
 
-        $this->atomically($record, static function () use ($action, $record, $roles, $wasAdministrator): void {
+        $this->follow($resource, $record, static function () use ($action, $record, $roles, $wasAdministrator): void {
             $action->run($record);
 
             if ($wasAdministrator) {
                 $roles->keepAdministrator();
             }
-        });
+        }, $action->getLabel());
 
         $source = $resource instanceof DeletedResource ? $resource->source() : $resource;
         $fields = array_filter($source->getForm()->getFields(), static fn(object $field): bool => $field instanceof TakesFiles);

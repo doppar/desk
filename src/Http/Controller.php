@@ -12,7 +12,10 @@ use Doppar\Desk\Form\InvalidForm;
 use Doppar\Desk\Grid\Actions\Action;
 use Doppar\Desk\Grid\Columns\Column;
 use Doppar\Desk\Grid\Filters\Filter;
+use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\Grid\Total;
+use Doppar\Desk\History\ChangeLog;
+use Doppar\Desk\History\Timeline;
 use Doppar\Desk\Notifications\Inbox;
 use Doppar\Desk\Related\RelatedResource;
 use Doppar\Desk\Resource;
@@ -20,6 +23,8 @@ use Doppar\Desk\Sheets\XlsxWriter;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Text;
 use Phaseolies\Auth\Authable;
+use Phaseolies\Database\Entity\Model;
+use Phaseolies\Http\Exceptions\HttpException;
 use Phaseolies\Http\Exceptions\HttpResponseException;
 use Phaseolies\Http\Request;
 use Phaseolies\Http\Response;
@@ -162,6 +167,38 @@ abstract class Controller
     }
 
     /**
+     * Find a row with what its page shows
+     *
+     * @param Resource $source
+     * @param string $key
+     * @return Model|null
+     */
+    protected function find(Resource $source, string $key): ?Model
+    {
+        $grid = $source->getGrid();
+
+        return (new GridQuery($source, $grid))->find($key, array_values($grid->getDetails()));
+    }
+
+    /**
+     * Find a row that the current user may see
+     *
+     * @param Resource $source
+     * @param string $key
+     * @return Model
+     */
+    protected function findOrAbort(Resource $source, string $key): Model
+    {
+        $record = $this->find($source, $key) ?? throw HttpException::fromStatusCode(404, 'Page not found.');
+
+        if (!$this->access->allows($source, 'view', $record)) {
+            abort(403, 'You do not have access to this page.');
+        }
+
+        return $record;
+    }
+
+    /**
      * Show a page of the panel
      *
      * @param string $view
@@ -272,5 +309,17 @@ abstract class Controller
     protected function json(array $data, int $status = 200): JsonResponse
     {
         return new JsonResponse($data, $status, ['Cache-Control' => 'no-store, private']);
+    }
+
+    /**
+     * Determine if the current user may see what happened to a row
+     *
+     * @param Resource $source
+     * @param Model $record
+     * @return bool
+     */
+    protected function hasHistory(Resource $source, Model $record): bool
+    {
+        return $source->permits('history') && (new Timeline($source, $this->desk, $this->access, app(ChangeLog::class)))->isOpen($record);
     }
 }

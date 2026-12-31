@@ -121,6 +121,28 @@ final class RelatedGridTest extends TestCase
         $this->assertSame(2, (int) $this->article(4)->author_id);
     }
 
+    public function test_rows_that_come_and_go_are_in_the_history_of_both(): void
+    {
+        $this->attach('journal:2:labels', ['2', '3']);
+        $this->detach('journal:2:labels', '2');
+        $this->attach('authors:2:articles', ['4']);
+        $this->detach('authors:2:articles', '4');
+
+        $this->assertSame([
+            ['updated', '', ['labels' => ['from' => ['1'], 'to' => ['1', '2', '3']]]],
+            ['updated', '', ['labels' => ['from' => ['1', '2', '3'], 'to' => ['1', '3']]]],
+        ], $this->changesOf('journal', 2));
+        $this->assertSame([], $this->changesOf('labels', 2));
+        $this->assertSame([
+            ['updated', '', ['articles' => ['label' => 'Articles', 'added' => ['Fourth "one"']]]],
+            ['updated', '', ['articles' => ['label' => 'Articles', 'removed' => ['Fourth "one"']]]],
+        ], $this->changesOf('authors', 2));
+        $this->assertSame([
+            ['updated', 'Attach', ['author' => ['from' => [], 'to' => ['2']]]],
+            ['updated', 'Detach', ['author' => ['from' => ['2'], 'to' => []]]],
+        ], $this->changesOf('articles', 4));
+    }
+
     public function test_it_refuses_what_cannot_be_attached(): void
     {
         $this->assertArrayHasKey('errors', $this->attach('journal:2:labels', []));

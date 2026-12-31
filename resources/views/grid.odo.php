@@ -137,7 +137,7 @@
                                     #foreach (array_slice(array_filter($actionsOf($row), fn($action) => $action->getIcon() !== null), 0, 2) as $action)
                                         <button type="button" class="dk-round[[ $action->isDanger() ? ' dk-round--danger' : '' ]]" data-dk-run="[[ $action->getName() ]]" data-ripple-key="quick-[[ $action->getName() ]]" aria-label="[[ $action->getLabel() ]]" title="[[ $action->getLabel() ]]">[[! \Doppar\Desk\Support\Icon::svg($action->getIcon()) !]]</button>
                                     #endforeach
-                                    <button type="button" class="dk-round" data-dk-menu="[[ implode(',', array_map(fn($action) => $action->getName(), $actionsOf($row))) ]]" aria-label="Actions for [[ $source->titleOf($row) ]]">[[! \Doppar\Desk\Support\Icon::svg('more') !]]</button>
+                                    <button type="button" class="dk-round" data-dk-menu="[[ implode(',', array_map(fn($action) => $action->getName(), $actionsOf($row))) ]]" [[! $hasHistory($row) ? 'data-dk-past' : '' !]] aria-label="Actions for [[ $source->titleOf($row) ]]">[[! \Doppar\Desk\Support\Icon::svg('more') !]]</button>
                                 </div>
                             </td>
                         </tr>
@@ -247,6 +247,9 @@
             <footer class="dk-panel__foot" data-key="[[ $opened->getKey() ]]">
                 #if ($editUrl($opened) !== null)
                     <a class="dk-button dk-button--main" href="[[ $editUrl($opened) ]]" data-dk-open data-ripple-key="run-open">[[! \Doppar\Desk\Support\Icon::svg('pencil') !]]<span>Edit</span></a>
+                #endif
+                #if ($hasHistory($opened))
+                    <button type="button" class="dk-button" data-dk-timeline data-ripple-key="run-history">[[! \Doppar\Desk\Support\Icon::svg('clock') !]]<span>History</span></button>
                 #endif
                 #foreach ($actionsOf($opened) as $action)
                     <button type="button" class="dk-button[[ $action->isDanger() ? ' dk-button--danger' : '' ]]" data-dk-run="[[ $action->getName() ]]" data-ripple-key="run-[[ $action->getName() ]]">[[! $action->getIcon() === null ? '' : \Doppar\Desk\Support\Icon::svg($action->getIcon()) !]]<span>[[ $action->getLabel() ]]</span></button>

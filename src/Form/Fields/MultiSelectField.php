@@ -81,4 +81,15 @@ class MultiSelectField extends ListField
     {
         return array_map($this->optionOf(...), parent::import($text));
     }
+
+    /**
+     * Get the text of each part of a value that is a list
+     *
+     * @param list<string> $values
+     * @return list<string>
+     */
+    public function items(array $values): array
+    {
+        return array_map(fn(string $value): string => $this->options[$value] ?? $value, $values);
+    }
 }

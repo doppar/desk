@@ -10,6 +10,7 @@
     [[! ripple_scripts() !]]
     <script src="[[ $desk->url('assets/desk.js') ]]?v=[[ $version ]]" defer></script>
     <script src="[[ $desk->url('assets/finder.js') ]]?v=[[ $version ]]" defer></script>
+    <script src="[[ $desk->url('assets/history.js') ]]?v=[[ $version ]]" defer></script>
 </head>
 <body>
     <div class="dk-shell">

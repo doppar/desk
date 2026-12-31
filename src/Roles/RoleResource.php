@@ -87,7 +87,7 @@ class RoleResource extends Resource
      */
     public function abilities(): array
     {
-        return ['create' => 'Create', 'update' => 'Edit', 'delete' => 'Delete', 'assign' => 'Assign'];
+        return ['create' => 'Create', 'update' => 'Edit', 'delete' => 'Delete', 'assign' => 'Assign'] + $this->historyAbilities();
     }
 
     /**

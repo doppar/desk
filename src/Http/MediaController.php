@@ -104,11 +104,16 @@ class MediaController extends Controller
     public function show(string $resource, string $id): JsonResponse
     {
         $media = $this->file($resource, $id);
+        $library = $this->desk->media();
 
         return $this->json([
             'file' => $this->describe($media),
             'uses' => $this->usage->of($media),
-            'can' => ['update' => $this->library->allows('update', $media), 'delete' => $this->library->allows('delete', $media)],
+            'can' => [
+                'update' => $this->library->allows('update', $media),
+                'delete' => $this->library->allows('delete', $media),
+                'history' => $library !== null && $this->hasHistory($library, $media),
+            ],
         ]);
     }
 
@@ -131,8 +136,7 @@ class MediaController extends Controller
             return $this->json(['message' => 'Give the file a name.', 'errors' => ['name' => 'Give the file a name.']], 422);
         }
 
-        $media->fill(['name' => $name, 'alt' => $this->line($body['alt'] ?? '', 255), 'folder' => $this->line($body['folder'] ?? '', 100)]);
-        $media->save();
+        $this->library->change($media, ['name' => $name, 'alt' => $this->line($body['alt'] ?? '', 255), 'folder' => $this->line($body['folder'] ?? '', 100)]);
 
         return $this->json(['message' => 'File saved.', 'file' => $this->describe($media)]);
     }
@@ -150,8 +154,7 @@ class MediaController extends Controller
         $folder = $this->line($this->body($request)['folder'] ?? '', 100);
 
         foreach ($files as $media) {
-            $media->fill(['folder' => $folder]);
-            $media->save();
+            $this->library->change($media, ['folder' => $folder], 'Move');
         }
 
         $count = count($files);

@@ -17,6 +17,7 @@ use Doppar\Desk\Account\UserResource;
 use Doppar\Desk\Account\Users;
 use Doppar\Desk\DeskManager;
 use Doppar\Desk\Form\FormWriter;
+use Doppar\Desk\Http\AccountController;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Tests\Support\Member;
 use Doppar\Desk\Tests\Support\PeopleResource;
@@ -26,6 +27,7 @@ use Phaseolies\Auth\Security\PasswordHashing;
 use Phaseolies\Cache\CacheStore;
 use Phaseolies\Cache\RateLimiter;
 use Phaseolies\Config\Config;
+use Phaseolies\Http\Request;
 use Phaseolies\Session\SessionManager;
 use Phaseolies\Session\Stores\ArrayStore;
 use Phaseolies\Support\CookieJar;
@@ -366,6 +368,23 @@ class AccountTest extends TestCase
         $this->assertSame('/desk', $this->login(password: 'new password'));
     }
 
+    public function test_people_who_change_their_own_account_are_in_the_history(): void
+    {
+        $member = $this->member();
+        $this->login();
+        $controller = new AccountController(app(DeskManager::class), app(Access::class));
+        $send = static fn(string $method, array $body): int => $controller->{$method}(new Request([], [], [], [], [], [], (string) json_encode($body)))->getStatusCode();
+
+        $this->assertSame(200, $send('update', ['name' => 'Sam Smith', 'email' => 'sam@example.com']));
+        $this->assertSame(422, $send('update', ['name' => '', 'email' => 'sam@example.com']));
+        $this->assertSame(200, $send('password', ['current_password' => self::PASSWORD, 'password' => 'new password', 'password_confirmation' => 'new password']));
+
+        $this->assertSame([
+            ['updated', '', ['name' => ['from' => 'Sam Jones', 'to' => 'Sam Smith']]],
+            ['updated', '', ['password' => ['secret' => true]]],
+        ], $this->changesOf('users', $member->id));
+    }
+
     public function test_features_are_switched_in_the_config_file(): void
     {
         $this->assertTrue(Feature::PasswordReset->isOn());
@@ -459,11 +478,11 @@ class AccountTest extends TestCase
         };
         $desk = (new DeskManager(app(Access::class)))->resources([$own::class]);
 
-        $this->assertSame(['team', 'roles', 'media'], array_keys($desk->all()));
+        $this->assertSame(['team', 'roles', 'media', 'activity'], array_keys($desk->all()));
         $this->assertTrue($desk->hasOwnResources());
 
         Config::set('desk.users', false);
-        $this->assertSame(['roles', 'media'], array_keys((new DeskManager(app(Access::class)))->all()));
+        $this->assertSame(['roles', 'media', 'activity'], array_keys((new DeskManager(app(Access::class)))->all()));
     }
 
     private function member(string $email = 'sam@example.com'): Member
