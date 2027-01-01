@@ -1,5 +1,13 @@
 # Release Notes
 
+## v4.0.1 - 2027-01-01
+
+### What's Changed
+
+* Hide actions for selected rows that the user may not run by [@techmahedy](https://github.com/techmahedy) in https://github.com/doppar/desk/pull/27
+
+**Full Changelog**: https://github.com/doppar/desk/compare/v4.0.0...v4.0.1
+
 ## v4.0.0 - 2026-12-31
 
 ### What's Changed
