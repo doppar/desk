@@ -713,7 +713,7 @@ class GridComponent extends Component
 
         $opened = $this->opened();
         $place = $opened === null ? null : array_find_key($rows, static fn(Model $row): bool => (string) $row->getKey() === (string) $opened->getKey());
-        $selectable = array_filter($grid->getActions(), static fn(Action $action): bool => $action->isOnSelection());
+        $selectable = $this->selectionActionsFor($this->access(), $this->source(), $grid->getActions());
         $deleted = $this->desk()->deleted($this->source());
         $timeline = new Timeline($this->source(), $this->desk(), $this->access(), app(ChangeLog::class));
         $canExport = $grid->isExportable() && $this->access()->allows($this->source(), 'export');
