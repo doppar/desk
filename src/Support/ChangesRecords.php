@@ -117,6 +117,22 @@ trait ChangesRecords
     }
 
     /**
+     * Get the actions that the current user may run on selected rows
+     *
+     * @param Access $access
+     * @param Resource $resource
+     * @param array<string, Action> $actions
+     * @return array<string, Action>
+     */
+    protected function selectionActionsFor(Access $access, Resource $resource, array $actions): array
+    {
+        return array_filter(
+            $actions,
+            static fn(Action $action): bool => $action->isOnSelection() && $access->allows($resource, $action->getAbility())
+        );
+    }
+
+    /**
      * Determine if an action can run on a row
      *
      * @param Access $access

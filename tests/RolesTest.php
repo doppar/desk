@@ -100,6 +100,17 @@ class RolesTest extends TestCase
         $this->assertSame(['articles'], array_keys($this->desk()->visible()));
     }
 
+    public function test_selected_rows_offer_only_what_a_role_allows(): void
+    {
+        $this->assertSame(['archive', 'delete'], $this->offered());
+
+        $this->hire('ann', 'Writer', ['articles.view', 'articles.update']);
+        $this->assertSame(['archive'], $this->offered());
+
+        $this->hire('ann', 'Cleaner', ['articles.view', 'articles.delete']);
+        $this->assertSame(['archive', 'delete'], $this->offered());
+    }
+
     public function test_roles_add_up(): void
     {
         $this->hire('ann', 'Writer', ['articles.view', 'articles.update']);
@@ -546,6 +557,28 @@ class RolesTest extends TestCase
         $source = $this->desk()->find($resource);
 
         return (new FormWriter($source->getForm()))->save($record ?? $source->newRecord(), $input);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function offered(): array
+    {
+        $actions = [Action::make('archive'), DeleteAction::make()];
+        $component = new class () {
+            use ChangesRecords;
+
+            /**
+             * @param list<Action> $actions
+             * @return array<Action>
+             */
+            public function offer(Access $access, Resource $resource, array $actions): array
+            {
+                return $this->selectionActionsFor($access, $resource, $actions);
+            }
+        };
+
+        return array_values(array_map(static fn(Action $action): string => $action->getName(), $component->offer(app(Access::class), $this->desk()->find('articles'), $actions)));
     }
 
     private function remove(Member $person): void
