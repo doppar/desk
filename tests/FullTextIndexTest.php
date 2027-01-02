@@ -7,7 +7,6 @@ use Doppar\Desk\DeskManager;
 use Doppar\Desk\Grid\GridQuery;
 use Doppar\Desk\Tests\Support\FoundArticle;
 use Doppar\Desk\Tests\Support\FoundResource;
-use PDO;
 use Phaseolies\Database\Entity\Builder;
 
 final class FullTextIndexTest extends TestCase
@@ -82,12 +81,8 @@ final class FullTextIndexTest extends TestCase
         $this->assertNull($this->search('tent')->note());
     }
 
-    public function test_the_columns_are_searched_until_the_index_is_there(): void
+    public function test_rows_are_found_before_the_index_is_there(): void
     {
-        if ($this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
-            $this->markTestSkipped('Only MySQL cannot search without an index.');
-        }
-
         $this->assertSame([1], $this->found('stove camping'));
     }
 }
