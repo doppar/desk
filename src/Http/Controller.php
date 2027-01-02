@@ -392,7 +392,7 @@ abstract class Controller
             'label' => Words::inside($source->label()),
             'excel' => XlsxWriter::isAvailable(),
             'upload' => Uploads::limit(),
-            'searchable' => $grid->getSearchable() !== [],
+            'searchable' => $grid->isSearchable(),
             'askable' => $grid->isAskable(),
             'counted' => $grid->isCounted(),
             'limit' => $this->desk->selectionLimit(),

@@ -967,6 +967,8 @@ return [
     'Search or type a filter' => 'ابحث أو اكتب عامل تصفية',
     'Search the library' => 'البحث في المكتبة',
     'Search to see more.' => 'ابحث لرؤية المزيد.',
+    'Searching does not work right now. Try it again later.' => 'البحث لا يعمل الآن. حاول مرة أخرى لاحقًا.',
+    'The search found too many rows and only looks at the best :count. Add another word.' => 'وجد البحث صفوفًا كثيرة جدًا ولا يعرض إلا من أفضل :count. أضف كلمة أخرى.',
     'Searching by meaning does not work right now. Search for a word.' => 'البحث بالمعنى لا يعمل الآن. ابحث عن كلمة.',
     'Searching the rest…' => 'جارٍ البحث في الباقي…',
     'Searching…' => 'جارٍ البحث…',

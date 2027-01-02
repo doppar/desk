@@ -265,7 +265,7 @@ final class RelatedResource extends Resource
     public function grid(Grid $grid): Grid
     {
         $grid = $this->child->grid($grid);
-        $grid->perPage(min(self::PER_PAGE, $grid->getPerPage()));
+        $grid->perPage(min(self::PER_PAGE, $grid->getPerPage()))->fullTextSearch($grid->isFullText() && $grid->getSearchable() === []);
 
         if ($this->isPivot() || $this->definition->getOrder() !== null) {
             $grid->reorderable($this->definition->getOrder() ?? false, $this->isPivot() ? [] : $this->foreignKey);

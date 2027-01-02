@@ -39,6 +39,7 @@ use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Pages\SettingStore;
 use Doppar\Desk\Roles\ForgetRoles;
 use Doppar\Desk\Roles\Roles;
+use Doppar\Desk\Search\FullText;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Languages;
 use Doppar\Desk\Teams\ForgetMembers;
@@ -65,6 +66,7 @@ class DeskLauncher extends ServiceLauncher
         $this->app->singleton(Teams::class, static fn(): Teams => new Teams());
         $this->app->singleton(ChangeLog::class, static fn(): ChangeLog => new ChangeLog());
         $this->app->singleton(Meaning::class, static fn(): Meaning => new Meaning(new Engine(), new Ledger()));
+        $this->app->singleton(FullText::class, static fn(): FullText => new FullText());
         $this->app->singleton(SettingStore::class, static fn(): SettingStore => new SettingStore());
         $this->app->singleton(ViewStore::class, static fn(): ViewStore => new ViewStore());
         $this->app->bind(Access::class, static function (): Access {

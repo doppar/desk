@@ -170,6 +170,20 @@ final class Boundary
     }
 
     /**
+     * Get the column and the value that the rows of the company that is open have, or nothing when they have none of their own
+     *
+     * @param Model $model
+     * @param Resource|null $resource
+     * @return array{column: string, value: mixed}|null
+     */
+    public function ownerFor(Model $model, ?Resource $resource = null): ?array
+    {
+        $column = $this->columnOf($model, $resource);
+
+        return $column === null ? null : ['column' => $column, 'value' => $this->currentValue($model, $resource)];
+    }
+
+    /**
      * Get the relation of a row that leads to its company, or nothing when it has none of its own
      *
      * @param Model $model

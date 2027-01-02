@@ -735,6 +735,7 @@ class GridComponent extends Component
             'steps' => $total === null ? [] : $this->steps($this->page, max(1, (int) ceil($total / $perPage))),
             'size' => $perPage,
             'problems' => $query->filter()->problems,
+            'note' => $query->note(),
             'tabs' => $this->views(),
             'canSave' => $this->canSaveViews() && $this->store()->isReady() && $this->filter !== '' && $this->view === '' && $isValid,
             'searchHint' => $grid->isAskable() ? Words::of('Search or ask') : Words::of('Search'),

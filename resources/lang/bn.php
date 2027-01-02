@@ -785,6 +785,8 @@ return [
     'Search or type a filter' => 'খুঁজুন বা ফিল্টার লিখুন',
     'Search the library' => 'লাইব্রেরিতে খুঁজুন',
     'Search to see more.' => 'আরও দেখতে খুঁজুন।',
+    'Searching does not work right now. Try it again later.' => 'খোঁজা এখন কাজ করছে না। পরে আবার চেষ্টা করুন।',
+    'The search found too many rows and only looks at the best :count. Add another word.' => 'অনেক বেশি সারি পাওয়া গেছে, তাই শুধু সেরা :count টি দেখা হচ্ছে। আরেকটি শব্দ যোগ করুন।',
     'Searching by meaning does not work right now. Search for a word.' => 'অর্থ দিয়ে খোঁজা এখন কাজ করছে না। একটি শব্দ দিয়ে খুঁজুন।',
     'Searching the rest…' => 'বাকিগুলোতে খোঁজা হচ্ছে…',
     'Searching…' => 'খোঁজা হচ্ছে…',
