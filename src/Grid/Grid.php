@@ -61,6 +61,8 @@ class Grid
      */
     protected array|bool|null $quickSearch = null;
 
+    protected bool $fullText = false;
+
     /**
      * @var list<string>
      */
@@ -288,6 +290,19 @@ class Grid
     }
 
     /**
+     * Search with Doppar Compass instead of looking in the searchable columns
+     *
+     * @param bool $fullText
+     * @return static
+     */
+    public function fullTextSearch(bool $fullText = true): static
+    {
+        $this->fullText = $fullText;
+
+        return $this;
+    }
+
+    /**
      * Let people find rows by what these columns mean, with a filter of this name
      *
      * @param list<string> $columns
@@ -385,6 +400,26 @@ class Grid
     public function getSearchable(): array
     {
         return array_keys(array_filter($this->columns, static fn(Column $column): bool => $column->isSearchable()));
+    }
+
+    /**
+     * Determine if rows are searched with Doppar Compass
+     *
+     * @return bool
+     */
+    public function isFullText(): bool
+    {
+        return $this->fullText;
+    }
+
+    /**
+     * Determine if people can search for loose words
+     *
+     * @return bool
+     */
+    public function isSearchable(): bool
+    {
+        return $this->fullText || $this->getSearchable() !== [];
     }
 
     /**

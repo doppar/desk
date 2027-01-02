@@ -195,6 +195,9 @@
                 </div>
             #endif
         </div>
+        #if ($note !== null)
+            <p class="dk-cut" role="status" data-ripple-key="note">[[! \Doppar\Desk\Support\Icon::svg('search') !]][[ $note ]]</p>
+        #endif
         <footer class="dk-footer">
             <button type="button" class="dk-round" data-dk-keys aria-label="[[ \Doppar\Desk\Support\Words::of('Keyboard shortcuts') ]]" title="[[ \Doppar\Desk\Support\Words::of('Keyboard shortcuts') ]]">[[! \Doppar\Desk\Support\Icon::svg('keyboard') !]]</button>
             <span class="dk-range">

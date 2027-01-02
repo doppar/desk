@@ -824,6 +824,8 @@ return [
     'Search or type a filter' => 'Search or type a filter',
     'Search the library' => 'Search the library',
     'Search to see more.' => 'Search to see more.',
+    'Searching does not work right now. Try it again later.' => 'Searching does not work right now. Try it again later.',
+    'The search found too many rows and only looks at the best :count. Add another word.' => 'The search found too many rows and only looks at the best :count. Add another word.',
     'Searching by meaning does not work right now. Search for a word.' => 'Searching by meaning does not work right now. Search for a word.',
     'Searching the rest…' => 'Searching the rest…',
     'Searching…' => 'Searching…',

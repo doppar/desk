@@ -33,9 +33,9 @@ final readonly class Briefing
             static fn(Column $column): string => "- {$column->getName()} ({$column->getLabel()})",
             array_filter($grid->getColumns(), static fn(Column $column): bool => $column->isSortable())
         ));
-        $words = $grid->getSearchable() === []
-            ? 'This list cannot be searched for loose words.'
-            : 'Text in double quotes on its own, such as "blue shirt", searches the whole row. Use it only when no filter fits.';
+        $words = $grid->isSearchable()
+            ? 'Text in double quotes on its own, such as "blue shirt", searches the whole row. Use it only when no filter fits.'
+            : 'This list cannot be searched for loose words.';
 
         return <<<TEXT
         You turn a question about a list into a filter for that list. The question can be in any language.

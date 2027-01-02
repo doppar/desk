@@ -14,6 +14,7 @@ use Doppar\Desk\Query\Compiler;
 use Doppar\Desk\Query\Nodes\AllOf;
 use Doppar\Desk\Query\Nodes\Phrase;
 use Doppar\Desk\Query\ParsedFilter;
+use Doppar\Desk\Query\Ranked;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Support\Icon;
@@ -179,21 +180,25 @@ class Finder
         $grid = $resource->getGrid();
         $columns = $this->columns($resource, $grid);
 
-        if ($columns === []) {
+        $engine = $this->engine($resource, $grid, implode(' ', $words));
+
+        if ($columns === [] && $engine === null) {
             return [];
         }
 
-        $query = (new Compiler([], $columns))->apply(
+        $query = (new Compiler([], $columns, $engine))->apply(
             $resource->records(),
             new ParsedFilter(new AllOf(array_map(static fn(string $word): Phrase => new Phrase($word), $words)))
         );
         $title = $resource->titleColumn();
 
-        if ($grid->isCounted() && $title !== null && in_array($title, $columns, true)) {
+        if ($engine !== null) {
+            Ranked::sort($query, $resource->newEntity()->getKeyName(), $engine->best(implode(' ', $words), $resource->records()));
+        } elseif ($grid->isCounted() && $title !== null && in_array($title, $columns, true)) {
             $this->rank($query, $title, implode(' ', $words));
         }
 
-        $query->orderBy($resource->newEntity()->getKeyName(), 'DESC');
+        $engine !== null ?: $query->orderBy($resource->newEntity()->getKeyName(), 'DESC');
         $rows = array_values($query->limit(self::ROWS + 1)->get()->all());
         $hasMore = count($rows) > self::ROWS;
         $rows = $this->allowed($resource, array_slice($rows, 0, self::ROWS));
@@ -206,7 +211,7 @@ class Finder
         return $this->group(
             $resource,
             array_map(fn(Model $record): array => $this->item($resource, $grid, $record, $columns, $words), $rows),
-            $hasMore && $grid->getSearchable() !== [] ? $this->desk->resourceUrl($resource) . '?' . http_build_query(['filter' => $this->filter($words)]) : null
+            $hasMore && $grid->isSearchable() ? $this->desk->resourceUrl($resource) . '?' . http_build_query(['filter' => $this->filter($words)]) : null
         );
     }
 
@@ -348,6 +353,22 @@ class Finder
             $chosen => array_values(array_filter($grid->getSearchable(), static fn(string $name): bool => !str_contains($name, '.'))),
             default => [],
         };
+    }
+
+    /**
+     * Get the full-text search of a grid, when it answers and the grid names no other columns to look in
+     *
+     * @param Resource $resource
+     * @param Grid $grid
+     * @param string $text
+     * @return TextSearch|null
+     */
+    private function engine(Resource $resource, Grid $grid, string $text): ?TextSearch
+    {
+        $chosen = $grid->getQuickSearch() ?? $resource->isInMenu();
+        $engine = $chosen === true ? app(FullText::class)->of($resource, $grid) : null;
+
+        return $engine?->answers($text) === true ? $engine : null;
     }
 
     /**

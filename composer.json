@@ -33,11 +33,13 @@
         "doppar/ripple": "4.*"
     },
     "require-dev": {
+        "doppar/compass": "4.*",
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^13.3"
     },
     "suggest": {
         "doppar/ai": "To let people ask for rows in their own words.",
+        "doppar/compass": "To search large tables with a full-text index or a search engine.",
         "doppar/embeds": "To let people find rows by what they are about.",
         "ext-exif": "To turn photos the right way up in the media library.",
         "ext-gd": "To show small copies of pictures in the media library.",

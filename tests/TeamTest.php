@@ -2,6 +2,8 @@
 
 namespace Doppar\Desk\Tests;
 
+use Doppar\Compass\CompassManager;
+use Doppar\Compass\Search\SearchRequest;
 use Doppar\Desk\Account\InvalidInput;
 use Doppar\Desk\Components\GridComponent;
 use Doppar\Desk\Console\LearnCommand;
@@ -40,6 +42,8 @@ use Doppar\Desk\Tests\Support\ArticleResource;
 use Doppar\Desk\Tests\Support\Company;
 use Doppar\Desk\Tests\Support\Country;
 use Doppar\Desk\Tests\Support\CountryResource;
+use Doppar\Desk\Tests\Support\FakeEngine;
+use Doppar\Desk\Tests\Support\FoundProjectResource;
 use Doppar\Desk\Tests\Support\Member;
 use Doppar\Desk\Tests\Support\Project;
 use Doppar\Desk\Tests\Support\ProjectResource;
@@ -73,6 +77,7 @@ class TeamTest extends TestCase
             'hashing' => ['driver' => 'bcrypt', 'bcrypt' => ['rounds' => 4]],
             'auth' => ['default' => 'web', 'actors' => ['web' => ['model' => Member::class, 'session_key' => 'user_id']]],
             'mail' => ['from' => ['address' => 'desk@example.com', 'name' => 'Example']],
+            'compass' => ['driver' => 'fake'],
             'desk' => ['teams' => ['entity' => Company::class]],
         ];
     }
@@ -158,6 +163,23 @@ class TeamTest extends TestCase
         $this->open('globex');
         $this->assertSame(['SECRET one', 'SECRET two'], $this->names('projects'));
         $this->assertSame(['SECRET task'], $this->names('tasks'));
+    }
+
+    public function test_a_full_text_search_finds_only_the_rows_of_the_company_that_is_open(): void
+    {
+        $engine = new FakeEngine();
+        $engine->keys = ['3', '2', '4', '1'];
+        $this->container->instance(CompassManager::class, (new CompassManager())->extend('fake', static fn(): FakeEngine => $engine));
+        $resource = new FoundProjectResource();
+        $search = static fn(): array => array_map(intval(...), (new GridQuery($resource, $resource->getGrid(), 'one'))->keys(GridQuery::CLOSEST));
+
+        $this->assertSame([2, 1], $search());
+        $this->open('globex');
+        $this->assertSame([3, 4], $search());
+        $this->assertSame([['company_id', '1'], ['company_id', '2']], array_map(
+            static fn(SearchRequest $request): array => [$request->filters[0]->field->name, (string) $request->filters[0]->value],
+            $engine->asked
+        ));
     }
 
     public function test_an_or_in_the_query_of_a_resource_cannot_step_over_the_limit(): void
@@ -678,6 +700,7 @@ class TeamTest extends TestCase
             'Grid/Sequence.php' => 'the company is a part of the order',
             'Media/MediaLibrary.php' => 'keeps files that any company uses',
             'Meaning/Meaning.php' => 'learns the rows of every company, and a search only shows those in records()',
+            'Search/TextSearch.php' => 'finds the keys of every company, and a search only shows those in records()',
             'Form/Fields/FileField.php' => 'keeps files that any row uses',
             'Resource.php' => 'the limit is added in records()',
             'Deleted/DeletedResource.php' => 'the limit is added in records()',

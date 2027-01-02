@@ -14,6 +14,7 @@ use Doppar\Desk\Meaning\Meaning;
 use Doppar\Desk\Media\MediaLibrary;
 use Doppar\Desk\Pages\SettingStore;
 use Doppar\Desk\Roles\Roles;
+use Doppar\Desk\Search\FullText;
 use Doppar\Desk\Support\Access;
 use Doppar\Desk\Teams\Teams;
 use Doppar\Desk\Tests\Support\Article;
@@ -121,6 +122,7 @@ abstract class TestCase extends BaseTestCase
         $access = new Access($this->guard, app(Roles::class));
         $this->container->instance(Access::class, $access);
         $this->container->instance(Meaning::class, new Meaning(new Engine(), new Ledger()));
+        $this->container->instance(FullText::class, new FullText());
         $this->container->instance(SettingStore::class, new SettingStore());
         $this->container->instance(ViewStore::class, new ViewStore());
         $this->container->instance(ChangeLog::class, new ChangeLog());

@@ -9,13 +9,15 @@ use Doppar\Desk\Query\Compiler;
 use Doppar\Desk\Query\Nodes\AllOf;
 use Doppar\Desk\Query\Nodes\Condition;
 use Doppar\Desk\Query\Nodes\Node;
-use Doppar\Desk\Query\Nodes\Phrase;
 use Doppar\Desk\Query\ParsedFilter;
 use Doppar\Desk\Query\Parser;
+use Doppar\Desk\Query\Ranked;
 use Doppar\Desk\Query\Related;
 use Doppar\Desk\Query\Unordered;
 use Doppar\Desk\Resource;
 use Doppar\Desk\Roles\Roles;
+use Doppar\Desk\Search\FullText;
+use Doppar\Desk\Search\TextSearch;
 use Doppar\Desk\Teams\Boundary;
 use Phaseolies\Database\Entity\Builder;
 use Phaseolies\Database\Entity\Model;
@@ -34,6 +36,8 @@ final class GridQuery
 
     private ParsedFilter $filter;
 
+    private ?TextSearch $engine;
+
     /**
      * @param Resource $resource
      * @param Grid $grid
@@ -45,7 +49,8 @@ final class GridQuery
         string $filter = '',
     ) {
         $this->filters = $grid->getFilters();
-        $this->compiler = new Compiler($this->filters, $grid->getSearchable());
+        $this->engine = app(FullText::class)->of($resource, $grid);
+        $this->compiler = new Compiler($this->filters, $grid->getSearchable(), $this->engine);
         $this->filter = $this->compiler->check((new Parser())->parse($filter));
     }
 
@@ -70,7 +75,7 @@ final class GridQuery
     }
 
     /**
-     * Get what to sort by: the column that was asked for, or the closest first after a search by meaning, or the usual column
+     * Get what to sort by: the column that was asked for, or the best first after a search, or the usual column
      *
      * @param string $asked
      * @return string
@@ -79,7 +84,7 @@ final class GridQuery
     {
         return match (true) {
             ($this->grid->getColumns()[ltrim($asked, '-')] ?? null)?->isSortable() === true => $asked,
-            $this->meant() !== null => self::CLOSEST,
+            $this->meant() !== null, $this->ranked() !== '' => self::CLOSEST,
             default => $this->grid->getSort(),
         };
     }
@@ -91,13 +96,43 @@ final class GridQuery
      */
     public function words(): string
     {
-        $node = $this->filter->isValid() ? $this->filter->node : null;
-        $words = array_map(
-            static fn(?Node $child): string => $child instanceof Phrase ? $child->text : '',
-            $node instanceof AllOf ? $node->children : [$node]
-        );
+        return array_any($this->filters, static fn(Filter $filter): bool => $filter instanceof MeaningFilter) ? $this->loose() : '';
+    }
 
-        return array_any($this->filters, static fn(Filter $filter): bool => $filter instanceof MeaningFilter) ? implode(' ', array_filter($words)) : '';
+    /**
+     * Get what people should know about the rows that were found
+     *
+     * @return string|null
+     */
+    public function note(): ?string
+    {
+        return $this->compiler->note($this->filter);
+    }
+
+    /**
+     * Get the loose words that every row has to fit
+     *
+     * @return string
+     */
+    private function loose(): string
+    {
+        return $this->filter->isValid() ? Compiler::loose($this->filter->node) : '';
+    }
+
+    /**
+     * Get the loose words when a search engine says which rows fit them best
+     *
+     * @return string
+     */
+    private function ranked(): string
+    {
+        if ($this->engine === null) {
+            return '';
+        }
+
+        $text = $this->loose();
+
+        return $text !== '' && $this->engine->answers($text) ? $text : '';
     }
 
     /**
@@ -292,7 +327,7 @@ final class GridQuery
      * @param string $key
      * @return int|string
      */
-    public function castKey(string $key): int|string
+    public static function castKey(string $key): int|string
     {
         return preg_match('/^(0|[1-9]\d{0,17})$/', $key) === 1 ? (int) $key : $key;
     }
@@ -350,6 +385,12 @@ final class GridQuery
             return;
         }
 
+        if ($sort === self::CLOSEST && $this->engine !== null && $this->ranked() !== '') {
+            Ranked::sort($query, $key, $this->engine->best($this->ranked(), $this->rows()));
+
+            return;
+        }
+
         if ($sequence !== null && $sequence->column() === $name) {
             $sequence->sort($query, $direction);
             $query->orderBy($key, $direction);
@@ -385,15 +426,7 @@ final class GridQuery
     private function sortByCloseness(Builder $query, Condition $condition): void
     {
         $filter = $this->filters[$condition->field];
-        $keys = $filter instanceof MeaningFilter ? $filter->closest($condition) : [];
-        $name = $query->quoteIdentifier($this->keyName());
-
-        if ($keys !== []) {
-            $places = implode(' ', array_map(static fn(int $place): string => "WHEN ? THEN {$place}", array_keys($keys)));
-            $query->orderByRaw("CASE {$name} {$places} ELSE " . count($keys) . ' END ASC', $keys);
-        }
-
-        $query->orderBy($this->keyName(), 'DESC');
+        Ranked::sort($query, $this->keyName(), $filter instanceof MeaningFilter ? $filter->closest($condition) : []);
     }
 
     /**
