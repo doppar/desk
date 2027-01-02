@@ -1,5 +1,13 @@
 # Release Notes
 
+## v4.1.0 - 2027-01-02
+
+### What's Changed
+
+* Add full-text search with Doppar Compass by [@techmahedy](https://github.com/techmahedy) in https://github.com/doppar/desk/pull/28
+
+**Full Changelog**: https://github.com/doppar/desk/compare/v4.0.1...v4.1.0
+
 ## v4.0.1 - 2027-01-01
 
 ### What's Changed
